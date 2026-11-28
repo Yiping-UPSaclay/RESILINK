@@ -50,7 +50,7 @@ phases:
       - { id: P1c, name: "Map layers as vector tiles (PMTiles, tippecanoe + Martin in Docker), Data and Network pages, maps usable on the real release", status: done, done_on: 2026-11-28, refs: ["#50"] }
       - { id: P1d, name: "Knowledge plane v1, document corpus, BM25", status: not_started }
       - { id: P1e, name: "Proving ground v1: score models against an observed event", status: not_started, criteria: [POC/AC3] }
-      - { id: P1f, name: "UI v1 (ADR-0009): France home map, one context for all pages, sections, shared map component with legends and layer panel", status: done, done_on: 2026-11-28 }
+      - { id: P1f, name: "UI v1 (ADR-0009): France home map, one context for all pages, sections, shared map component with legends and layer panel", status: done, done_on: 2026-11-28, refs: ["#53"] }
 
   - id: P2
     name: Analytics and AI MVP (proof-of-concept gate)
