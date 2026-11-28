@@ -1553,14 +1553,36 @@ Pipeline: DuckDB → FlatGeobuf (EPSG:4326) → `tippecanoe -o …pmtiles -l <la
 
 ## 8. Streamlit MVP page plan
 
-The Copilot is the home page; the canonical views remain.
+Structure since UI v1 (ADR-0009, 2026-11-28): the home page is a map of France; the Copilot is a page of its own.
 
 ```
-apps/streamlit/Home.py              # Lab Copilot: chat (st.chat_input / st.chat_message), plan cards with Approve/Edit, rendered ViewSpecs
-apps/streamlit/pages/ 1_Data · 2_Network · 3_Hazards · 4_Cascade · 5_Risk · 6_Sensitivity · 7_Interventions · 8_Runs · 9_Review · 10_Knowledge
+apps/streamlit/Home.py      # router: page config, st.navigation by section, context bar (clearance, release, run)
+apps/streamlit/views/       # Lab: overview (France), copilot · Territory: territory, data, network · Analysis: risk
+                            # Governance: review, ops_console   (P2 adds hazards, cascade, sensitivity, interventions,
+                            # runs, knowledge into these sections)
+apps/streamlit/lib/         # context.py (one context), mapview.py (one map component), style.py (conventions),
+                            # render.py (ViewSpec renderer, loaders, tiles)
 ```
 
-Built (2026-11-28): Home (Copilot; with AI off it points to the other pages), 1 Data and 2 Network (P1c), 5 Risk, 9 Review and an Ops console (forms generated from the Operation Registry). The viewer's clearance is chosen once per session and applies to every page; asset layers are internal on real territories. Pages 3, 4 and 6-8, 10 follow in P2.
+As built (2026-11-28):
+- **Context.** Clearance, territory release and run are chosen once in the sidebar and read by every page
+  (`get_context()`); no page has its own selector. A page asks for another release or run with `request()`, applied
+  on the next run before the widgets are drawn.
+- **Overview.** Territories with a release are drawn on France (core and buffer outlines) and coloured by status
+  (release built, campaign run, scored against an observed event). Selecting one sets the context and opens the
+  territory overview. Below the map: real territories, runs, scored releases, proof-of-concept criteria met.
+- **Territory overview.** QA status, assets per system, inhabited cells, population, the latest campaign's expected
+  annual loss with its 5-95 % band (internal tier) and its benchmark score, then the map.
+- **One map component** (`map_view`), used by every territory and analysis page:
+  - a layer panel grouped as Context, Networks, Hazard and Results, read from the `configs/layers.yaml` tilesets;
+  - a legend with units (flood by depth class, results on one sequential scale);
+  - zoom hints relative to the map's starting zoom; layers above the viewer's clearance listed as hidden;
+  - an asset card whose button opens Network on that asset.
+- **Budgets on Bouches-du-Rhône** (measured 2026-11-28, AppTest): every page under 0.8 s cold and 0.2 s warm. The
+  largest map payload is 636 kB (Risk, the 200 m results grid); the network layers are vector tiles.
+- **Tests.** Every page runs through the router (AppTest), with the map-specification check and the 5 MB cap.
+- **Not yet on `map_view`.** The Copilot's generated views (ViewSpec) still use the older renderer in `render.py`,
+  with the same colours; they move onto `map_view` with the P2c agents.
 
 | Page | Purpose | Key components | Acceptance |
 |---|---|---|---|

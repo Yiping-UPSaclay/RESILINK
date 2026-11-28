@@ -102,5 +102,5 @@ extra = [pdk.Layer("ArcLayer", id="arcs", data=arcs, get_source_position="src", 
          pdk.Layer("ScatterplotLayer", id="ends", data=ends[["rid", "lon", "lat", "color"]], get_position=["lon", "lat"],
                    get_fill_color="color", radius_min_pixels=5, pickable=True)]
 legend = style.swatch((90, 90, 90), "Dependency arc, coloured by the supporter's system, opaque when probable")
-map_view(ctx, "network", default=("communes", "elec_hv", "gas_tx"), focus=(float(asset["lon"]), float(asset["lat"]), 13.0),
+map_view(ctx, "network", default=("communes", "elec_hv", "elec_mv", "elec_mvlv", "gas_tx", "telecom"), focus=(float(asset["lon"]), float(asset["lat"]), 13.0),
          extra_layers=extra, extra_legend=legend)

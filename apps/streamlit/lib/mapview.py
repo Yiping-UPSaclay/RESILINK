@@ -103,8 +103,9 @@ def _flood_fallback(release: str, scenario: str, i: int, notes: list[str]) -> li
     if int(shapely.get_num_coordinates(g.geometry.to_numpy()).sum()) > GEOJSON_MAX_COORDS:
         notes.append(f"Flood {scenario}: too detailed without vector tiles (`resilink tiles build {release}`).")
         return []
-    return [pdk.Layer("GeoJsonLayer", id=f"flood-{i}", data=g[["band", "geometry"]].__geo_interface__, filled=True,
-                      get_fill_color=[*style.FLOOD_COLOR, 70], get_line_color=[*style.FLOOD_COLOR, 160], pickable=True)]
+    return [pdk.Layer("GeoJsonLayer", id=f"flood-{i}", data=g[["band", "im_max", "geometry"]].__geo_interface__,
+                      filled=True, get_fill_color=style.flood_color_js(), get_line_color=[*style.FLOOD_COLOR, 160],
+                      line_width_min_pixels=0.5, pickable=True)]
 
 
 def _grid(release: str, values: pd.Series | None, i: int) -> tuple[pdk.Layer, float, float]:
@@ -131,6 +132,9 @@ def map_view(ctx: Context, key: str, *, default: Sequence[str] = ("communes", "e
         return None
     tiles = served_tilesets(release)
     synthetic = release.startswith("synthetic-")
+    state = view_state(geo(release, "grid_cells"))
+    if focus is not None:
+        state.longitude, state.latitude, state.zoom = focus
     left, panel = st.columns([4, 1])
     chosen: list[Item] = []
     hidden: list[str] = []
@@ -151,8 +155,8 @@ def map_view(ctx: Context, key: str, *, default: Sequence[str] = ("communes", "e
                     hidden.append(f"{it.label} ({it.tier})")
                 elif on:
                     chosen.append(it)
-                    if it.minzoom >= 9:
-                        zoom_hints.append(f"{it.label} from zoom {it.minzoom}")
+                    if it.tileset and it.tileset in tiles_or_split(tiles) and it.minzoom > state.zoom:
+                        zoom_hints.append(f"{it.label}: zoom in to see it (from zoom {it.minzoom})")
         flood_on = any(it.id == "flood" for it in chosen)
         if flood_on and scenarios:
             scenario = st.selectbox("Scenario", list(scenarios), key=f"{key}-scenario",
@@ -169,12 +173,11 @@ def map_view(ctx: Context, key: str, *, default: Sequence[str] = ("communes", "e
                 continue
             name = f"hazard_flood_{scenario}"
             if name in tiles:
-                layers.append(_mvt(release, name, tiles[name], i, filled=True,
-                                   get_fill_color=[*style.FLOOD_COLOR, 70], get_line_color=[*style.FLOOD_COLOR, 160],
-                                   line_width_min_pixels=0.5))
+                layers.append(_mvt(release, name, tiles[name], i, filled=True, get_fill_color=style.flood_color_js(),
+                                   get_line_color=[*style.FLOOD_COLOR, 160], line_width_min_pixels=0.5))
             else:
                 layers += _flood_fallback(release, scenario, i, notes)
-            legend.append(style.swatch(style.FLOOD_COLOR, f"Flooded area, {scenario}"))
+            legend.append(style.flood_legend(scenario))
         elif it.tileset in tiles:
             if it.kind == "outline":
                 layers.append(_mvt(release, it.tileset, tiles[it.tileset], i, filled=False,
@@ -199,9 +202,6 @@ def map_view(ctx: Context, key: str, *, default: Sequence[str] = ("communes", "e
     with left:
         for n in notes:
             st.caption(n)
-        state = view_state(geo(release, "grid_cells"))
-        if focus is not None:
-            state.longitude, state.latitude, state.zoom = focus
         deck = pdk.Deck(layers=layers, initial_view_state=state, map_style=None,
                         tooltip={"text": "{name} {rid} {class} {id} {value} {band}"})
         event = st.pydeck_chart(deck, on_select="rerun", selection_mode="single-object", key=f"deck-{key}")
@@ -209,6 +209,11 @@ def map_view(ctx: Context, key: str, *, default: Sequence[str] = ("communes", "e
     if picked and picked.get("rid") and (synthetic or ctx.allows("internal")):
         _asset_card(picked)
     return picked
+
+
+def tiles_or_split(tiles: dict[str, dict]) -> set[str]:
+    """Tileset names served, with split tilesets (hazard_flood_<scenario>) also under their base name."""
+    return set(tiles) | {"hazard_flood" for n in tiles if n.startswith("hazard_flood_")}
 
 
 def _picked(event: Any) -> dict[str, Any] | None:

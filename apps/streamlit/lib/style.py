@@ -1,7 +1,7 @@
 """Visual conventions of the lab (ADR-0009 rule 5), in one place; the React theme will take the same values (P4).
 
 * Systems: Okabe-Ito colours, colour-blind safe - electricity amber, gas blue, telecom reddish purple.
-* Hazard: one blue, darker for deeper water classes. Results: one sequential scale (light yellow to dark red).
+* Hazard: one blue scale, darker for deeper water classes (TRI depth class upper bound). Results: one sequential scale (light yellow to dark red).
 * Territory status on the France map: grey (release built), amber (campaign run), green (scored against an event).
 * Numbers: people-hours as k / M; estimates with their 5-95 % band where one exists; tiers as badges.
 """
@@ -14,7 +14,10 @@ SYSTEM_COLORS: dict[str, tuple[int, int, int]] = {"elec": (230, 159, 0), "gas": 
                                                   "telecom": (204, 121, 167), "facility": (120, 120, 120)}
 SYSTEM_LABELS = {"elec": "Electricity", "gas": "Gas", "telecom": "Mobile telecom", "facility": "Facilities"}
 COMMUNE_COLOR = (150, 150, 150)
-FLOOD_COLOR = (30, 120, 220)
+FLOOD_COLOR = (33, 113, 181)
+# Flood depth classes by the upper bound of the TRI class (``im_max``, metres): light to dark blue
+FLOOD_STOPS = [(0.5, (158, 202, 225), "up to 0.5 m"), (1.0, (66, 146, 198), "0.5 to 1 m"),
+               (2.0, (33, 113, 181), "1 to 2 m"), (float("inf"), (8, 48, 107), "over 2 m")]
 STATUS_COLORS = {"release": (150, 150, 150), "campaign": (230, 159, 0), "scored": (0, 158, 115)}
 STATUS_LABELS = {"release": "release built", "campaign": "flood campaign run", "scored": "scored against an observed event"}
 # Sequential results scale (5 stops, light to dark): value v in [0, 1]
@@ -27,6 +30,19 @@ def system_color_js(alpha: int = 230) -> str:
     """deck.gl expression colouring a tile feature by its system (property ``layer``). pydeck adds the '@@='."""
     parts = [f"properties.layer === '{k}' ? [{r}, {g}, {b}, {alpha}]" for k, (r, g, b) in SYSTEM_COLORS.items()]
     return " : ".join(parts) + f" : [120, 120, 120, {alpha}]"
+
+
+def flood_color_js(alpha: int = 120, prop: str = "properties.im_max") -> str:
+    """deck.gl expression colouring a flood polygon by its depth class (pydeck adds the '@@=')."""
+    expr = f"[{', '.join(map(str, FLOOD_STOPS[-1][1]))}, {alpha}]"
+    for hi, (r, g, b), _ in reversed(FLOOD_STOPS[:-1]):
+        expr = f"{prop} <= {hi} ? [{r}, {g}, {b}, {alpha}] : {expr}"
+    return expr
+
+
+def flood_legend(scenario: str) -> str:
+    rows = "".join(swatch(c, label) for _, c, label in FLOOD_STOPS)
+    return f'<div style="font-size:0.85em;margin:4px 0">Flood {scenario}: water depth</div>{rows}'
 
 
 def result_color(v: float) -> tuple[int, int, int]:
