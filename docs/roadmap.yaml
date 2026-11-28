@@ -47,7 +47,7 @@ phases:
       - { id: D7, name: "First flood risk campaign on Bouches-du-Rhône: 6 TRI scenarios, 60,520 worlds in 29 min on 12 workers, Monte Carlo error under 3.3 %; exposure, cascade and connectivity made fast enough", status: done, done_on: 2026-11-28, target: 2027-01-15, criteria: [POC/AC2], refs: ["#49"] }
       - { id: OPX, name: "Operator-data readiness: switch-state field in the elec pack; generic mapping importer", status: not_started }
       - { id: P1b, name: "Steward agent (drift, mappings, entity resolution) + Review page", status: not_started }
-      - { id: P1c, name: "Map layers as vector tiles (PMTiles, tippecanoe + Martin in Docker), Data and Network pages, maps usable on the real release", status: done, done_on: 2026-11-28 }
+      - { id: P1c, name: "Map layers as vector tiles (PMTiles, tippecanoe + Martin in Docker), Data and Network pages, maps usable on the real release", status: done, done_on: 2026-11-28, refs: ["#50"] }
       - { id: P1d, name: "Knowledge plane v1, document corpus, BM25", status: not_started }
       - { id: P1e, name: "Proving ground v1: score models against an observed event", status: not_started, criteria: [POC/AC3] }
 
