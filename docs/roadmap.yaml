@@ -50,6 +50,7 @@ phases:
       - { id: P1c, name: "PMTiles map layers, canonical views 1-2", status: not_started, blocked_by: [D-DOCKER] }
       - { id: P1d, name: "Knowledge plane v1, document corpus, BM25", status: not_started }
       - { id: P1e, name: "Proving ground v1: score models against an observed event", status: not_started, criteria: [POC/AC3] }
+      - { id: P1f, name: "UI v1 (ADR-0009): France home map, one context for all pages, sections, shared map component with legends and layer panel", status: not_started }
 
   - id: P2
     name: Analytics and AI MVP (proof-of-concept gate)
