@@ -309,7 +309,7 @@ def validate_experiment(inp: ExperimentIn, ctx: OpContext) -> ValidateOut:
     except (FileNotFoundError, CompositionError) as exc:
         return ValidateOut(valid=False, run_id=None, already_computed=False, cascade_simulations=0,
                            estimated_seconds=0, within_quota=False, errors=[str(exc)])
-    est = estimate(cfg)
+    est = estimate(cfg, _store(ctx))
     rid = compute_run_id(cfg, release, composition)
     return ValidateOut(valid=True, run_id=rid, already_computed=_store(ctx).exists(rid),
                        cascade_simulations=est["cascade_simulations"], estimated_seconds=est["estimated_seconds"],

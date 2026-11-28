@@ -184,3 +184,10 @@ assumptions:
     grade: C
     sensitivity: true
     evidence_ids: []
+  - id: A-RISK-02
+    title: Expected annual loss over several hazard sets
+    statement: A run's expected annual loss is the sum of the EAL of each scenario set (for Bouches-du-Rhône, river floods and marine floods), each integrated over its own return periods with A-RISK-01. Sets are taken as independent hazards. A climate-change variant is an alternative world, not an extra hazard, so it is run as a separate experiment and never added.
+    rationale: Summing per-peril annual losses is the usual convention; river and marine floods share some exposure (Rhône delta, Camargue), where a joint event would count less than the sum. The TRI climate-change scenarios exist for one return period only (100 years) and cover fewer TRIs than the current-climate ones, so they cannot be integrated into an EAL.
+    grade: C
+    sensitivity: true
+    evidence_ids: []

@@ -78,3 +78,19 @@ def test_horizon_truncates_downtime():
     net, tr = run({1: 100.0}, backup=2.0, horizon=24.0)
     total, _ = tr.downtime(net.n)
     assert total[1] == pytest.approx(24.0) and total[4] == pytest.approx(22.0)
+
+
+def test_time_step_puts_events_on_the_grid_and_delays_them_by_less_than_one_step():
+    net = toy()
+    rep = np.zeros(5)
+    rep[1] = 5.1  # A repaired at 5.1 h
+    damage, plan = outage(rep, np.zeros(3))
+    exact = TopologicalTemporalCascade(net, ConnectivityService(net)).run(deps(2.05), damage, plan, 72.0)
+    grid = TopologicalTemporalCascade(net, ConnectivityService(net), time_step_h=0.25).run(deps(2.05), damage, plan, 72.0)
+    assert np.allclose(np.mod(grid.t, 0.25), 0) or np.allclose(np.mod(grid.t, 0.25), 0.25)
+    up = {net.rid[n]: t for t, n, k in zip(grid.t, grid.node, grid.kind, strict=True) if k == -1}
+    down = {net.rid[n]: t for t, n, k in zip(grid.t, grid.node, grid.kind, strict=True) if k == 1}
+    assert up["elec.sub_mv_lv:t:A"] == 5.25 and down["telecom.mobile_site:t:T"] == 2.25  # next grid times
+    assert len(np.unique(grid.t)) <= len(np.unique(exact.t))
+    zero = TopologicalTemporalCascade(net, ConnectivityService(net), time_step_h=0.0).run(deps(2.05), damage, plan, 72.0)
+    assert np.array_equal(zero.t, exact.t) and np.array_equal(zero.node, exact.node)  # 0 is the exact model

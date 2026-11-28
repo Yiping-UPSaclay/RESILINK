@@ -121,14 +121,16 @@ tables:
     columns:
       scenario_id: Scenario id.
       asset_rid: Exposed asset rid.
-      im_value: Intensity value (unit per im_type, e.g. metres of water).
-      exposed_length_m: For lines, exposed length (m).
+      im_value: Intensity value (unit per im_type, e.g. metres of water); for lines the maximum along the line.
+      exposed_length_m: >-
+        For lines, the length inside any footprint of the scenario (m), measured on points every 10 m so that
+        overlapping footprints count once; at most one step of error per flood boundary crossed.
   metrics:
     tier: internal
     description: Risk metrics of a run (values with 5/50/95 % epistemic bands where available).
     columns:
-      metric: mean_loss | mean_direct_loss | var_95 | cvar_95 | eal | amplification_ratio | mc_rel_se.
-      scenario_id: Scenario id, or 'annual' for EAL.
+      metric: mean_loss | mean_direct_loss | var_95 | cvar_95 | eal | eal_set | amplification_ratio | mc_rel_se.
+      scenario_id: Scenario id; 'annual' for eal (sum over scenario sets, A-RISK-02); the set id for eal_set.
       sector: elec | gas | telecom | all.
       value: Point estimate.
       p05: 5th percentile over the epistemic (outer) loop.

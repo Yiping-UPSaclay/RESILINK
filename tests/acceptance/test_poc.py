@@ -51,6 +51,7 @@ def test_poc_ac2_flood_risk_campaign_on_the_real_territory(real_data_root):
             if r["release"] == BDR_RELEASE and r["experiment"].startswith(FLOOD_EXPERIMENT_PREFIX)]
     if not runs:
         pytest.xfail(f"no {FLOOD_EXPERIMENT_PREFIX}* campaign on {BDR_RELEASE} yet")
+    runs.sort(key=lambda r: r["created"] or "")  # the latest campaign (run ids are hashes, not dates)
     m = store.manifest(runs[-1]["run_id"])
     assert m["elapsed_s"] / m["cascade_simulations"] <= BUDGET_S_PER_WORLD, "over the time budget per world"
     metrics = store.read(runs[-1]["run_id"], "metrics")
