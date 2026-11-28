@@ -28,7 +28,9 @@ from resilink.io.paths import load_yaml
 from resilink.views import ViewSpec, resolve
 
 LAYER_COLORS = {"elec": [230, 159, 0], "gas": [0, 114, 178], "telecom": [204, 121, 167], "facility": [120, 120, 120]}
-SYSTEM_COLOR_JS = ("@@=properties.layer === 'elec' ? [230, 159, 0, 230] : properties.layer === 'gas' ? "
+# pydeck turns every plain string argument into a deck.gl expression (it adds "@@=" itself); a literal string
+# must be quoted, e.g. "'pixels'".
+SYSTEM_COLOR_JS = ("properties.layer === 'elec' ? [230, 159, 0, 230] : properties.layer === 'gas' ? "
                    "[0, 114, 178, 230] : properties.layer === 'telecom' ? [204, 121, 167, 230] : [120, 120, 120, 230]")
 MARTIN = os.environ.get("RESILINK_TILES_URL", "http://127.0.0.1:3000")
 GEOJSON_MAX_COORDS = 300_000  # above this a layer is sent to the browser as vector tiles only
@@ -108,7 +110,7 @@ def deck_layers(spec: ViewSpec, viewer: str = "internal") -> tuple[list[pdk.Laye
             data = pd.DataFrame({"id": cells["cell_id"], "x": cells["lon"], "y": cells["lat"],
                                  "value": np.round(raw, 4), "v": np.round(raw / top, 3)})
             layers.append(pdk.Layer("GridCellLayer", id=f"grid-{i}", data=data, get_position=["x", "y"], cell_size=200,
-                                    extruded=False, get_fill_color="@@=[255 * v, 80 * (1 - v), 60 + 120 * (1 - v), 200]",
+                                    extruded=False, get_fill_color="[255 * v, 80 * (1 - v), 60 + 120 * (1 - v), 200]",
                                     pickable=True, opacity=0.55))
             continue
         names = [f"hazard_flood_{ml.scenario_id}"] if ml.layer_id == "flood_footprints" and ml.scenario_id \
@@ -127,7 +129,7 @@ def deck_layers(spec: ViewSpec, viewer: str = "internal") -> tuple[list[pdk.Laye
                 else:
                     layers.append(_mvt(spec.release, n, tiles[n], i, get_line_color=SYSTEM_COLOR_JS,
                                        get_fill_color=SYSTEM_COLOR_JS, line_width_min_pixels=1.5,
-                                       point_radius_min_pixels=3, point_radius_units="pixels"))
+                                       point_radius_min_pixels=3, point_radius_units="'pixels'"))
             continue
         table = cfg["table"]
         g = geo(spec.release, table)
