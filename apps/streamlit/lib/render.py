@@ -124,7 +124,7 @@ def deck_layers(spec: ViewSpec, viewer: str = "internal") -> tuple[list[pdk.Laye
                     layers.append(_mvt(spec.release, n, tiles[n], i, filled=True, get_fill_color=[30, 120, 220, 70],
                                        get_line_color=[30, 120, 220, 160], line_width_min_pixels=0.5))
                 elif ml.layer_id == "communes":
-                    layers.append(_mvt(spec.release, n, tiles[n], i, filled=False, get_line_color=[90, 90, 90, 160],
+                    layers.append(_mvt(spec.release, n, tiles[n], i, filled=False, get_line_color=[150, 150, 150, 200],
                                        line_width_min_pixels=1, pickable=False))
                 else:
                     layers.append(_mvt(spec.release, n, tiles[n], i, get_line_color=SYSTEM_COLOR_JS,
@@ -147,7 +147,7 @@ def deck_layers(spec: ViewSpec, viewer: str = "internal") -> tuple[list[pdk.Laye
                                     get_line_color=[30, 120, 220, 160]))
         elif ml.layer_id == "communes":
             layers.append(pdk.Layer("GeoJsonLayer", id=f"communes-{i}", data=g[["name", "geometry"]].__geo_interface__,
-                                    filled=False, get_line_color=[90, 90, 90, 160], line_width_min_pixels=1))
+                                    filled=False, get_line_color=[150, 150, 150, 200], line_width_min_pixels=1))
         elif ml.layer_id == "infrastructure_edges":
             g = g.assign(path=[list(map(list, ls.coords)) for ls in g.geometry],
                          color=[LAYER_COLORS.get(lyr, [100, 100, 100]) for lyr in g["layer"]])
