@@ -1459,6 +1459,28 @@ components:
 - **Greedy ranking with common random numbers [E].** Interventions are either parameter deltas on components (hardening = fragility parameters; backup autonomy = dependency parameters) or, once the slot exists, `policy` actions. §6.11 guarantees the common random numbers.
 - **CVaR-MILP [D]** via `scipy.optimize.milp` (HiGHS) on an additive surrogate, then re-simulation.
 
+### 6.20 First campaign on a real territory (D7, as built 2026-11-28)
+
+`configs/experiments/bdr_flood_tri2020.yaml` runs the flood campaign on `bdr-2027.01.0`: the six current-climate TRI
+scenarios (river and marine floods at 10, 100 and 1000 years), the synthetic demo's models and priors, a 72 h
+episode. Risk figures stay in the results store (tier `internal`; asset-level tables `restricted`); this section
+records how the engine was made to run on 73,504 nodes and 85,965 edges.
+
+| Step | Problem on the real territory | Change (results identical unless stated) | Effect |
+|---|---|---|---|
+| Exposure | Lines cut by TRI polygons of up to 100,000 vertices; overlapping depth polygons summed | Footprints as the query side (GEOS prepares each polygon once); exposed length from points every 10 m, a point counting once however many footprints cover it (exact intervals agree at 1 m); logical links skipped | 384 s → 19 s; exposed length no longer above line length (8,187 edges before) |
+| Cascade time | A river RP1000 world: ~6,400 failed nodes and 8,800 failed edges, 31,800 events, 61,000 connectivity solves | Optional `time_step_h` (events on a 15-minute grid; **approximation**: within 0.6 % of exact event times on a 10-year river world); the service re-solved only when a dependency removes a served node | 397 s → 5.6 s per world |
+| Connectivity | Each solve over the whole network (~4 ms) | `prepare` hook: what neither fails nor depends on another system is contracted once per world; each solve covers only what can change (identical traces, property test) | 5.6 s → 0.8 s per world (one core) |
+| Monte Carlo | A 10-year sea flood touches an asset in ~3 % of worlds (coefficient of variation ~8) | Inner draws per scenario (`design.inner_by_scenario`): 6,000 for that scenario, 8 for the river ones | Relative SE ≤ 3.2 % in every scenario |
+| Expected annual loss | River and marine sets mixed in one integration over return periods | One EAL per set, summed (A-RISK-02, metric `eal_set`); climate-change variants (100 years only, fewer TRIs) left to a separate experiment | — |
+
+Campaign of record: `run-b1792a94924aee29` (clean commit cc81169), 60,520 worlds in 1,731 s on 12 workers
+(0.03 s per world on average). Processor seconds per world under that load: river 0.67 / 1.63 / 2.35 (10 / 100 /
+1000 years), sea 0.27 / 0.74 / 1.08; alone on one core, river worlds take 0.35 / 0.65 / 0.8 s. Results do not depend
+on the number of workers (checked on the real release with 1 and 4). Known limits, for P2: line fragility uses the
+deepest water along a contracted edge whatever the flooded length (a length-aware curve is the next step); rare
+scenarios would be cheaper with importance sampling; gas losses are an upper bound (A-SVC-03).
+
 **Acceptance (§6):**
 - Analytic synthetic cases match exactly.
 - Property tests pass: monotonicity, the no-dependency case equals single-layer results, relabel invariance, worker-count invariance.
