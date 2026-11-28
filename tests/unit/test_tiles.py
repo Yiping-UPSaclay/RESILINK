@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
 from pathlib import Path
 
 import geopandas as gpd
@@ -44,7 +45,17 @@ def test_tilesets_are_exported_split_and_recorded(tmp_path: Path):
         build_tiles(SYNTHETIC_RELEASE_ID, root=tmp_path, only=["nope"], runner=fake_tippecanoe)
 
 
-@pytest.mark.skipif(shutil.which("docker") is None, reason="needs Docker (decision D-DOCKER)")
+def _tippecanoe_image_present() -> bool:
+    """Only where the image was built (`docker compose -f docker/compose.yaml --profile tools build`): CI runners
+    have Docker but must not build images inside the test suite."""
+    docker = shutil.which("docker")
+    if docker is None:
+        return False
+    done = subprocess.run([docker, "image", "inspect", "resilink/tippecanoe:2.79.0"], capture_output=True, check=False)
+    return done.returncode == 0
+
+
+@pytest.mark.skipif(not _tippecanoe_image_present(), reason="needs Docker and the tippecanoe image (D-DOCKER)")
 def test_tippecanoe_container_builds_a_real_pmtiles(tmp_path: Path):
     ensure_synthetic_release(tmp_path)
     build_tiles(SYNTHETIC_RELEASE_ID, root=tmp_path, only=["admin"])
