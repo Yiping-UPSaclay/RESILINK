@@ -103,5 +103,5 @@ layers = [*base,
                     radius_min_pixels=5, pickable=True)]
 state = view_state(geo(release_id, "grid_cells"))
 state.latitude, state.longitude, state.zoom = float(asset["lat"]), float(asset["lon"]), 13.0
-st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=state, map_provider=None,
+st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=state, map_style=None,
                          tooltip={"text": "{label} {rid} {name}"}), key="netmap")

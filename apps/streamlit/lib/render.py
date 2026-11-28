@@ -3,7 +3,8 @@
 Map layers come from vector tiles (PMTiles served by Martin, P1c) when the release has them and Martin answers;
 otherwise from the release table as GeoJSON, which only small releases can afford (``GEOJSON_MAX`` features). A
 layer above the viewer's clearance is never drawn. Run values (e.g. disruption probability per cell) colour the
-200 m grid, sent with its id and value only.
+200 m grid, sent with its id and value only. The base map is CARTO's (Positron or Dark Matter, following the
+Streamlit theme; free for research up to 5 million requests a month, attribution kept): ``map_style=None``.
 """
 
 from __future__ import annotations
@@ -174,7 +175,7 @@ def render_view(spec: ViewSpec, key: str, viewer: str = "internal") -> None:
         layers, anchor, notes = deck_layers(spec, viewer)
         for note in notes:
             st.caption(note)
-        st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=view_state(anchor), map_provider=None,
+        st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=view_state(anchor), map_style=None,
                                  tooltip={"text": "{name} {rid} {class} {id} {value} {band}"}), key=f"deck-{key}")
     for j, ch in enumerate(spec.charts):
         df = resolve(ch.data)
