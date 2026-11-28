@@ -93,8 +93,10 @@ def compose(cfg: ExperimentConfig | dict[str, Any], registry: PluginRegistry | N
         comps[f"consequence.{i}"] = _resolve(registry, "consequence", f"consequence.{i}", spec)
     comps["orchestrator"] = _resolve(registry, "orchestrator", "orchestrator", cfg.orchestrator)
     d = cfg.design
-    comps["sampler"] = _resolve(registry, "sampler", "sampler",
-                                ComponentSpec(model=d.sampler, params={"outer": d.outer, "inner": d.inner, "seed": d.seed}))
+    sampler_params: dict[str, Any] = {"outer": d.outer, "inner": d.inner, "seed": d.seed}
+    if d.inner_by_scenario:  # only when set, so that existing designs keep their identity
+        sampler_params["inner_by_scenario"] = dict(sorted(d.inner_by_scenario.items()))
+    comps["sampler"] = _resolve(registry, "sampler", "sampler", ComponentSpec(model=d.sampler, params=sampler_params))
     return Composition(cfg, comps)
 
 

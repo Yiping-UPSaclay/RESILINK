@@ -70,3 +70,31 @@ def test_layer_codes_follow_the_systems_present_in_the_release(net, release):
     """Codes are internal to a compiled network: the release's systems, sorted (installing packs never shifts them)."""
     assert net.layer_names == tuple(sorted(set(release.read("nodes")["layer"])))
     assert all(net.layer_code(name) == i for i, name in enumerate(net.layer_names))
+
+
+def test_contracting_what_stays_working_changes_no_trace(release):
+    """The connectivity service's prepare hook (one contraction per world) gives exactly the traces of the full graph."""
+    from resilink.network.compiled import compile_network
+    from resilink.plugin_api import outage
+
+    net = compile_network(release)
+    rng = np.random.default_rng(5)
+    deps = DependencyRealisation(np.array([net.idx(r) for r in net.rid if r.startswith("telecom.mobile_site")][:6]),
+                                 np.array([net.idx(r) for r in net.rid if r.startswith("elec.sub_mv_lv")][:6]),
+                                 np.full(6, 1.5), np.zeros(6, dtype=np.int64))
+
+    class Plain:  # the same service without the hook
+        def __init__(self, inner):
+            self.inner = inner
+
+        def served(self, node_ok, edge_ok):
+            return self.inner.served(node_ok, edge_ok)
+
+    for _ in range(25):
+        node_rep = np.where(rng.random(net.n) < 0.08, rng.uniform(0.5, 30, net.n), 0.0)
+        edge_rep = np.where(rng.random(net.e) < 0.08, rng.uniform(0.5, 30, net.e), 0.0)
+        damage, plan = outage(node_rep, edge_rep)
+        fast = TopologicalTemporalCascade(net, ConnectivityService(net)).run(deps, damage, plan, 72.0)
+        full = TopologicalTemporalCascade(net, Plain(ConnectivityService(net))).run(deps, damage, plan, 72.0)
+        for a, b in ((fast.t, full.t), (fast.node, full.node), (fast.kind, full.kind), (fast.cause, full.cause)):
+            assert np.array_equal(a, b)

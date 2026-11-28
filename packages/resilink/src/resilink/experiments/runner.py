@@ -28,7 +28,7 @@ from resilink.plugin_api import PLUGIN_API_VERSION
 from resilink.registry import get_registry
 from resilink.synthetic.territory import SYNTHETIC_RELEASE_ID, ensure_synthetic_release
 
-SECONDS_PER_SAMPLE_HINT = 0.025  # measured on the synthetic territory (Sprint 0); refined per release in P1
+SECONDS_PER_SAMPLE_HINT = 0.025  # measured on the synthetic territory (Sprint 0); used until a release has runs
 
 
 @dataclass(frozen=True)
@@ -68,11 +68,28 @@ def compute_run_id(cfg: ExperimentConfig, release: Release, composition: Composi
     return "run-" + stable_hash(payload, n=16)
 
 
-def estimate(cfg: ExperimentConfig) -> dict[str, Any]:
+def cpu_seconds_per_world(release_id: str, store: ResultsStore | None) -> float:
+    """Median CPU seconds per simulated world of the earlier runs on this release (wall time x workers), or the
+    synthetic hint when there are none: one world of Bouches-du-Rhône costs about 200 times one synthetic world."""
+    if store is not None:
+        seen = []
+        for r in store.list_runs():
+            if r.get("release") != release_id:
+                continue
+            m = store.manifest(r["run_id"])
+            workers = int(m.get("config", {}).get("design", {}).get("workers", 1) or 1)
+            if m.get("cascade_simulations"):
+                seen.append(m["elapsed_s"] * workers / m["cascade_simulations"])
+        if seen:
+            return float(np.median(seen))
+    return SECONDS_PER_SAMPLE_HINT
+
+
+def estimate(cfg: ExperimentConfig, store: ResultsStore | None = None) -> dict[str, Any]:
     scenarios = cfg.components.hazard.params.get("scenarios")
-    n_scen = len(scenarios) if scenarios else 3
-    n = n_scen * cfg.design.outer * cfg.design.inner
-    seconds = n * SECONDS_PER_SAMPLE_HINT / max(1, cfg.design.workers)
+    d = cfg.design
+    n = sum(d.outer * d.inner_for(s) for s in scenarios) if scenarios else 3 * d.outer * d.inner
+    seconds = n * cpu_seconds_per_world(cfg.release, store) / max(1, cfg.design.workers)
     return {"cascade_simulations": n, "estimated_seconds": round(seconds, 1)}
 
 
@@ -90,13 +107,17 @@ def run_experiment(
     t0 = time.perf_counter()
     net = compile_network(release)
     live = instantiate(composition, release, net, get_registry().system_catalog().systems)
+    scenario_ids = [s.scenario_id for s in live.hazard.scenarios()]
+    unknown = sorted(set(cfg.design.inner_by_scenario) - set(scenario_ids))
+    if unknown:
+        raise ValueError(f"design.inner_by_scenario names scenarios this run does not have: {unknown}")
     tables = live.orchestrator.run(live, workers=cfg.design.workers, keep_traces=cfg.outputs.keep_traces)
     tables["exposure"] = live.hazard.exposure_table()
     dependencies = live.dependency.table()
     if dependencies is not None:
         tables["dependencies"] = dependencies
     elapsed = time.perf_counter() - t0
-    n_scenarios = len(live.hazard.scenarios())
+    n_worlds = sum(cfg.design.outer * cfg.design.inner_for(s) for s in scenario_ids)
 
     with store.writer(run_id) as w:
         for name, df in sorted(tables.items()):
@@ -112,8 +133,9 @@ def run_experiment(
             "systems": _system_pins(release),
             "maturity": composition.lowest_maturity,
             "seed_entropy": np.random.SeedSequence(cfg.design.seed).entropy,
-            "cascade_simulations": n_scenarios * cfg.design.outer * cfg.design.inner,
+            "cascade_simulations": n_worlds,
             "elapsed_s": round(elapsed, 2),
+            "timings_by_scenario": getattr(live.orchestrator, "timings", {}),  # processor seconds per world
             "started_at": started.isoformat(),
             "finished_at": datetime.now(UTC).isoformat(),
             "tables": w.tables,

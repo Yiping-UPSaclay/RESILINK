@@ -41,6 +41,10 @@ class DependencyModel(Protocol):
 
 
 class ServiceModel(Protocol):
+    """Within-system service. Optional: ``prepare(fixed_nodes, fixed_edges)``, called by a propagation model once
+    per world with the nodes and edges that keep working (a fixed node is passed as not working only after a call
+    found it unserved), and ``prepare(None, None)`` at the end; a service may use it to solve only what changes."""
+
     def served(self, node_ok: np.ndarray, edge_ok: np.ndarray) -> np.ndarray: ...  # within-system service
 
 

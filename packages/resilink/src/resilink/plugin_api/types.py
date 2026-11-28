@@ -21,6 +21,7 @@ CAUSE_LABEL: dict[int, str] = {CAUSE_DIRECT: "direct", CAUSE_INTRA: "intra", CAU
 class ScenarioInfo:
     scenario_id: str
     return_period_y: float
+    set_id: str = ""  # scenarios integrated together over return periods (e.g. river floods); "" = one set
 
 
 @dataclass(frozen=True)

@@ -9,6 +9,15 @@ Semantics at every event time t:
 
 Event-driven: the state is recomputed only at t=0, repair completions and backup expiries, which keeps the
 per-sample cost low. Nodes that are non-functional in the undamaged baseline are excluded from accounting.
+
+``time_step_h`` > 0 evaluates the state on a grid instead: each event takes effect at the next multiple of the step
+(repairs complete and backups run out up to one step late), which bounds the number of evaluations by
+``horizon / step`` on real territories where thousands of assets fail (D7). 0 (the default) is exact.
+
+Within one evaluation, the service model is called again only when a dependency failure removed a node that was
+still served: removing unserved nodes never changes anyone else's service, so the result is unchanged. A service
+model with a ``prepare`` hook is told, once per world, which nodes and edges stay working (neither damaged nor
+dependent on another system), so that it can solve only what changes.
 Plugin module: imports only ``resilink.plugin_api`` from the core (ADR-0008, import contract).
 """
 
@@ -35,11 +44,12 @@ __all__ = ["CascadeTrace", "TopologicalTemporalCascade"]
 
 class TopologicalTemporalCascade:
     model_id = "topological_temporal"
-    version = "1.0.0"
+    version = "1.1.0"
 
-    def __init__(self, net: NetworkView, service: ServiceModel) -> None:
+    def __init__(self, net: NetworkView, service: ServiceModel, time_step_h: float = 0.0) -> None:
         self.net = net
         self.service = service
+        self.time_step_h = time_step_h
 
     def _fixed_point(
         self, t: float, phys: np.ndarray, eok: np.ndarray, deps: DependencyRealisation,
@@ -48,8 +58,10 @@ class TopologicalTemporalCascade:
         n = self.net.n
         f = phys.copy()
         violated = np.zeros(len(deps), dtype=bool)
+        srv: np.ndarray | None = None
         while True:
-            srv = self.service.served(f, eok)
+            if srv is None:
+                srv = self.service.served(f, eok)
             dep_bad = np.zeros(n, dtype=bool)
             if len(deps):
                 sup_down = ~f[deps.dep_j]
@@ -59,10 +71,25 @@ class TopologicalTemporalCascade:
             f_new = phys & srv & ~dep_bad
             if np.array_equal(f_new, f):
                 return f, dep_bad, violated
+            # a served node fell through a dependency: service may change for others; otherwise it cannot
+            srv = None if (srv & dep_bad).any() else srv & f_new
             f = f_new
 
     def run(self, deps: DependencyRealisation, damage: DamageState, plan: RepairPlan,
             horizon_h: float) -> CascadeTrace:
+        prepare = getattr(self.service, "prepare", None)  # optional service hook: what stays working this world
+        if prepare is None:
+            return self._run(deps, damage, plan, horizon_h)
+        dependent = np.zeros(self.net.n, dtype=bool)
+        dependent[deps.dep_i] = True
+        prepare(~(plan.node_repair_h > 0) & ~dependent, ~(plan.edge_repair_h > 0))
+        try:
+            return self._run(deps, damage, plan, horizon_h)
+        finally:
+            prepare(None, None)
+
+    def _run(self, deps: DependencyRealisation, damage: DamageState, plan: RepairPlan,
+             horizon_h: float) -> CascadeTrace:
         net = self.net
         n = net.n
         node_repair_t, edge_repair_t = plan.node_repair_h, plan.edge_repair_h
@@ -117,6 +144,8 @@ class TopologicalTemporalCascade:
             if nxt.size == 0:
                 break
             t_next = float(nxt.min())
+            if self.time_step_h > 0:  # the next grid time at or after the event
+                t_next = max(t + self.time_step_h, float(np.ceil(t_next / self.time_step_h - _EPS)) * self.time_step_h)
             if t_next > horizon_h:
                 break
             t = t_next

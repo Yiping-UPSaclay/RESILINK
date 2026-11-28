@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from resilink.experiments import compute_run_id, run_experiment
 from resilink.experiments.runner import results_hash
@@ -56,3 +57,22 @@ def test_metrics_are_sane(small_run):
     assert (cv["cvar_95"] >= cv["var_95"] - 1e-9).all()
     mean = m[(m.metric == "mean_loss") & (m.sector == "all")].set_index("scenario_id")["value"]
     assert mean["flood_rp10"] <= mean["flood_rp100"] <= mean["flood_rp1000"]  # bigger floods, bigger losses
+
+
+def test_scenarios_can_have_their_own_number_of_inner_draws(small_cfg):
+    design = small_cfg.design.model_copy(update={"inner_by_scenario": {"flood_rp10": 20}})
+    cfg = small_cfg.model_copy(update={"design": design})
+    store = ResultsStore(Path(tempfile.mkdtemp()))
+    run = run_experiment(cfg, store=store, force=True)
+    losses = pd.read_parquet(run.path / "sample_losses.parquet")
+    per = losses[losses["sector"] == "elec"].groupby("scenario_id").size()
+    assert per["flood_rp10"] == 3 * 20 and per["flood_rp100"] == 3 * 8
+    assert run.manifest["cascade_simulations"] == 3 * 20 + 2 * 3 * 8
+    base = run_experiment(small_cfg, store=ResultsStore(Path(tempfile.mkdtemp())), force=True)
+    same = pd.read_parquet(base.path / "sample_losses.parquet")
+    keep = losses["scenario_id"] != "flood_rp10"  # the other scenarios draw exactly the same worlds
+    pd.testing.assert_frame_equal(losses[keep].reset_index(drop=True),
+                                  same[same["scenario_id"] != "flood_rp10"].reset_index(drop=True))
+    bad = small_cfg.model_copy(update={"design": small_cfg.design.model_copy(update={"inner_by_scenario": {"nope": 2}})})
+    with pytest.raises(ValueError, match="names scenarios this run does not have"):
+        run_experiment(bad, store=store, force=True)

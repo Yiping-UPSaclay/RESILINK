@@ -21,7 +21,7 @@ def _factory(params: ConnectivityParams, setup: SetupContext) -> ConnectivitySer
 
 connectivity = ModelPlugin(
     card=ModelCard(
-        id="connectivity", version="1.0.0", slot="service",
+        id="connectivity", version="1.0.1", slot="service",
         summary="A node is served when it works and is connected, through working assets, to a working source of "
                 "its own system (all-or-nothing service, meshed-optimistic topology). The default service model; "
                 "flow models such as DC-OPF replace it for a subsystem when line data exists.",

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -65,12 +65,17 @@ class DesignSpec(_Strict):
     sampler: str = "nested_mc"
     outer: int = Field(10, ge=1, le=10_000)
     inner: int = Field(50, ge=1, le=100_000)
+    inner_by_scenario: dict[str, Annotated[int, Field(ge=1, le=100_000)]] = Field(
+        default_factory=dict, description="Inner draws for named scenarios (rare, cheap scenarios need many more)")
     seed: int = 20270115
     workers: int = Field(1, ge=1, le=64)
 
     @property
     def samples_per_scenario(self) -> int:
         return self.outer * self.inner
+
+    def inner_for(self, scenario_id: str) -> int:
+        return self.inner_by_scenario.get(scenario_id, self.inner)
 
 
 class OutputSpec(_Strict):

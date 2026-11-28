@@ -1,0 +1,39 @@
+# First flood risk campaign on Bouches-du-Rhône (roadmap D7, criterion POC/AC2), on release bdr-2027.01.0.
+# Hazard: the Floods Directive TRI mapping of 2020, current climate - river and marine floods at 10, 100 and
+# 1000 years (A-HAZ-01..04). The expected annual loss sums the river and marine sets (A-RISK-02); the climate-change
+# variants (100 years only) belong in a separate experiment. Models and priors as in the synthetic demo.
+schema: 2
+experiment: bdr_flood_tri2020
+release: bdr-2027.01.0
+orchestrator: {model: episode, params: {horizon_h: 72.0}}
+# Monte Carlo error under 5 % for every scenario (POC/AC2): a 10-year sea flood touches an asset in about 3 % of
+# worlds (coefficient of variation ~8, measured on 1,000 worlds, 2026-11-28) but each world is cheap, hence its draws.
+design:
+  sampler: nested_mc
+  outer: 10
+  inner: 8
+  inner_by_scenario: {tri2020_sea_rp10: 6000, tri2020_sea_rp100: 20}
+  seed: 20270115
+  workers: 12
+components:
+  hazard:
+    model: flood_footprints
+    params:
+      scenarios: [tri2020_river_rp10, tri2020_river_rp100, tri2020_river_rp1000,
+                  tri2020_sea_rp10, tri2020_sea_rp100, tri2020_sea_rp1000]
+      skip_edge_classes: [backhaul_logical]   # logical links: no flood damages them
+  fragility: {model: lognormal_library, params: {library: configs/fragility/v1.yaml}}
+  dependency:
+    model: proximity_softmax
+    version: "==1.0.0"
+    params:
+      rules: knowledge/dependency_rules.yaml
+      lambda_scale: {prior: lognormal, median: 1.0, gsd: 1.5}   # A-DEP-03 epistemic spread
+      backup_scale: {prior: lognormal, median: 1.0, gsd: 1.4}   # A-TEL-01..03 epistemic spread
+  service: {default: {model: connectivity}}
+  # Thousands of assets fail in one world: events take effect on a 15-minute grid (repairs and backup expiries up
+  # to 15 minutes late), measured within 0.6 % of the exact event times on a 10-year river world (2026-11-28).
+  propagation: {model: topological_temporal, params: {time_step_h: 0.25}}
+  restoration: {model: independent_repair}
+  consequence: [{model: people_hours, params: {disruption_threshold_h: 4}}]
+outputs: {keep_traces: 5, tier: internal}
