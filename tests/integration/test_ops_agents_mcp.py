@@ -108,3 +108,21 @@ def test_staged_tables_lists_real_data_by_clearance(human):
     assert out.tables[0].qa == {"cells": 3}
     full = call("etl.staged_tables", {"territory": "optest"}, human).output
     assert {t.table for t in full.tables} == {"grid_cells", "nodes"} and full.withheld == 0
+
+
+def test_benchmark_scores_are_listed_for_internal_clearance_only(tmp_path):
+    from resilink.io.hashing import canonical_json
+    from resilink.ops.registry import OpDenied
+
+    human = make_context("human:test", tier=Tier.INTERNAL, autonomy=SideEffect.READ, data=tmp_path, record=False)
+    d = tmp_path / "benchmarks" / "optest_event"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "run-0000000000000002.json").write_text(canonical_json({
+        "benchmark": "optest_event", "release_id": "optest-2026.10.0", "run_id": "run-0000000000000002",
+        "computed_at": "2026-11-28T00:00:00+00:00", "truth": {"observed": 3},
+        "scenarios": {"s_rp10": {"all": {"auc": 0.6}}}}), encoding="utf-8")
+    out = call("benchmarks.scores", {"benchmark": "optest_event"}, human).output
+    assert [s.run_id for s in out.scores] == ["run-0000000000000002"] and out.scores[0].truth == {"observed": 3}
+    public = make_context("agent:copilot", tier=Tier.PUBLIC, autonomy=SideEffect.READ, data=tmp_path, record=False)
+    with pytest.raises(OpDenied):
+        call("benchmarks.scores", {}, public)

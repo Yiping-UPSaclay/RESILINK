@@ -1,0 +1,22 @@
+# Proving ground v1 (blueprint §6.16, roadmap P1e, criterion POC/AC3): a flood campaign scored against the mobile
+# sites that actually went down. `uv run resilink benchmark score bdr_flood_2026_10` writes the aggregate scores to
+# data/benchmarks/bdr_flood_2026_10/<run_id>.json; site-by-site comparisons are never stored (asset-level, restricted).
+id: bdr_flood_2026_10
+event:
+  name: Floods and mudflows of 18-20 October 2026, Bouches-du-Rhône
+  start: 2026-10-18
+  end: 2026-10-20
+  decrees: [INTE2628736A, INTE2630374A]   # CatNat decrees of the event (85 communes; table stg_catnat_decrees)
+territory: bdr
+release: bdr-2027.01.0
+run: {experiment_prefix: bdr_flood}       # the latest finished campaign of that prefix on the release
+truth:
+  table: obs_mobile_outages_2026_10       # ARCEP's daily record of unavailable sites, staged for the territory
+  node_class: mobile_site                 # the sites of the release's core are the population scored
+  reason: INT                             # unplanned (incident); planned maintenance is not an outage of the event
+  baseline: [2026-10-11, 2026-10-17]      # background rate of new outages, the week before
+  window: [2026-10-18, 2026-10-24]        # a site down in the window and not on the eve counts as down
+# What is compared: each scenario's probability that a site is down within the episode (run table node_stats)
+# against the observed outages. The event is not one of the TRI scenarios (much of it was runoff and storm damage,
+# assumption A-HAZ-03), so the scores also say which return period the event most resembles.
+scores: [auc, brier, brier_skill, predicted, observed, excess_over_background]

@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
@@ -37,6 +38,8 @@ def _utf8_output() -> None:
 app.add_typer(ops_app, name="ops")
 app.add_typer(kn_app, name="knowledge")
 app.add_typer(etl_app, name="etl")
+bench_app = typer.Typer(no_args_is_help=True, help="Proving ground: score runs against observed events")
+app.add_typer(bench_app, name="benchmark")
 app.add_typer(plugins_app, name="plugins")
 
 
@@ -129,6 +132,31 @@ def etl_release(version: str = typer.Option(..., help="CalVer of the release, e.
         raise typer.Exit(1)
     rel = publish(build)
     typer.echo(f"published {rel.release_id} at {rel.root} (content hash {rel.manifest.content_hash()[:16]})")
+
+
+@bench_app.command("score")
+def benchmark_score(benchmark_id: str,
+                    run: Annotated[str | None, typer.Option(help="Run id (default: latest campaign)")] = None) -> None:
+    """Score a run against the observed event of benchmarks/<id>/benchmark.yaml; aggregates go to data/benchmarks/."""
+    from resilink.benchmarks import score_benchmark
+
+    s = score_benchmark(benchmark_id, run_id=run)
+    typer.echo(f"{s.benchmark} - run {s.run_id} on {s.release_id}")
+    typer.echo("truth: " + json.dumps(s.truth, ensure_ascii=False))
+    for sid, v in s.scenarios.items():
+        a = v["all"]
+        typer.echo(f"  {sid:24s} AUC {a.get('auc')}  Brier skill {a.get('brier_skill')}  predicted {a['predicted']}"
+                   f"  observed {a['observed']}  commune rho {a.get('commune_spearman')}")
+    typer.echo(f"written: {s.path}")
+
+
+@bench_app.command("list")
+def benchmark_list() -> None:
+    """Scores written so far (aggregates only)."""
+    from resilink.benchmarks import list_scores
+
+    for s in list_scores():
+        typer.echo(f"{s.computed_at}  {s.benchmark}  {s.release_id}  {s.run_id}  {s.path}")
 
 
 @app.command()

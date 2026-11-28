@@ -1,0 +1,211 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - georisques.gouv.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://georisques.gouv.fr/api/v1/gaspar/catnat?code_insee=75056&page=1&page_size=500
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAEA6pWKkotLs0pKVayMjLQUSpITE9VsjLUUSrJL0nMiQdxi8H8lMSSRCWr6Gql5PyU
+        1Pi8xJLM/DygguTEEiBbyUrJ0y/E1cDQwMDEzMBRCaw8NT4lNam0JD61DCRvYKZvYK5vZGBgCJNN
+        y8yDyZmjyxWUJuVkJoMtiU8sKkotSQUpAxphgVNZVj5QiaEhkpKczKTUnJzU+KLM4sLSVIgCz7z8
+        vBSwhmKF1BL9/FIF5/zSnMMrU4sVUlIVnPJLU4EawV7MzCtOBdlqbmpgaqaEMC05Pze3NA8kE5AI
+        NFmpVqcaoiEPbCxGmBgbGJhaGmENE2Oga01BrjWGySLCBFMO2bOIMDHWNzTAqQzsZUNLJCUwXxQN
+        aJiYASPIGHuYGBhC04IxTBYpTAz0DSxR5JA9iwgTI31gsACVmWFTBvYyKJ3AlcB8UYQUJsGHVyZn
+        pAKzRjFNPG9hhtXzRsb6wEQOdJYpTBbheUw5ZF/BPQ/ymQlImRk2ZWC/GRkhKYH5ogjJ83RPEIZm
+        hqYmFhbYw8QCkhEMzWCyiDABSoDDBCGH7Fl4mBhY4FMG9jIwXSGUwHxRNKBhYmFgYmyCPUwMgf42
+        BLnWAiaLGiZGKHLInoWHiaEJPmVgLxsimwTzRdHAhomxoYkJjrwDrUTArgXLIsIEUw7Zs/AwMTLT
+        NzTEqQzsZaAxhkMnTECpGuxvc5gsIkyAdQKaHLJnh3aYWAILNxML7BWMsSGoPDG0tDSCySLCxMAQ
+        VAogyyF7FhEmBqAaFZcysJcNTEHBBlUC80XRQIeJqbEx1jAxMsUdJphyyJ5FhIkJKBHgUgb2sqEZ
+        qNQCKgFV3zBfFA1omIAaZ4Y4wsQSVEtCXQuWRYQJqCGCKofsWUSYWIDaK7iUgb0MSkcGMCUwXxQN
+        aJiYAMMER94xtNAHZXZLSxOYLCJMDC3R5QqQPAsPE1D+MsKpDOxlQ3MkJTBfFA1omFgC25w4ylhQ
+        WgDnD0uYLCJMMOWQPQsPEyNDaNBhVQb2MjB7AVsxUCUwXxQNdJiYGZljDRMjU2gMWsJkEWECzFdo
+        csieRYQJXmVgLwNDF6EE5oui0TCBK4H5oggpTHzzS8tSc1PzSkBBEJJaVJSYmadEvVDwdfF0BQaC
+        gSH2hiuoIWYGcp4BTBYpEDDkkH0HDwRQTjHCqQzsR0NLJCUwTxQhBQJdE4aff5ChpYWxgQWi24oc
+        JAamEG9bwGURQQKUMECVQ/YrIkiMIYUDdmVgHxuYIimBeaJooIPE0hAUQykgF1M5SICVKrjqxa4M
+        7GNDQyQlME8UjQYJTAnME0VIQRKSmltweFXJyPO4e9HhVTmkeztWBzS8WpAPVB8P0gkaZAWOsuYC
+        x5US04G8vNKcHB2lvNSKEhi7oCi1LDO/tFjJKq80J6cWEAAA//+KfSgunxUAAA==
+    headers:
+      access-control-allow-credentials:
+      - 'true'
+      access-control-allow-headers:
+      - DNT,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization
+      access-control-allow-methods:
+      - GET, PUT, POST, DELETE, PATCH, OPTIONS
+      access-control-allow-origin:
+      - '*'
+      access-control-max-age:
+      - '1728000'
+      cache-control:
+      - no-cache, no-store, max-age=0, must-revalidate
+      connection:
+      - keep-alive
+      content-encoding:
+      - gzip
+      content-length:
+      - '1072'
+      content-type:
+      - application/json
+      date:
+      - Sat, 28 Nov 2026 22:32:55 GMT
+      expires:
+      - '0'
+      pragma:
+      - no-cache
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains
+      vary:
+      - Origin
+      - Access-Control-Request-Method
+      - Access-Control-Request-Headers, Accept-Encoding
+      via:
+      - 1.1 kong/3.9.4
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-kong-proxy-latency:
+      - '0'
+      x-kong-request-id:
+      - f8534c77f3d53b122f3a567d976eb04e
+      x-kong-upstream-latency:
+      - '20'
+      x-xss-protection:
+      - '0'
+    status:
+      code: 200
+      message: ''
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - georisques.gouv.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://georisques.gouv.fr/api/v1/gaspar/catnat?code_insee=13055%2C13001&page_size=500
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAEA6pWKkotLs0pKVaysjDUUSpITE9VsgIySvJLEnPiQdxiMD8lsSRRySq6Wik5PyU1
+        Pi+xJDM/D6ggObEEyFayUvL0C3E1AAJDQ3NHJbDy1PiU1KTSkvjUMpC8kYG+IRBZWlrCZNMy82By
+        huhyBaVJOZnJYEviE4uKUktSgcoMjPWByAhoCzZlWflAJYaWSEpyMpNSc3JS44syiwtLUyEKPPPy
+        81LAGooVUkv080sVnPNLcw6vTC1WSElVcMovTQVqBHsxM684FWSrobGBqakSwrTk/Nzc0jyQjG9i
+        UXFqJlBMqVanGqIpD2w0tnAxMzLDGi4gF1vCXAyWRYQLphyyhxHhYqZvaIhTGdjbRkZISmA+GRTh
+        Ym5uiDVcDAz1gQiYJixgsohwMTbQB/kZSQ7Zw/BwMTLXNzSCeRpDGdjbRpZISmA+QQ6X4MMrkzNS
+        gVmkGFsAGBgqIbQhAsAxs0I3NU83oCi/LDUvmTrBYAyTxRIMcDlk/w3PYDCCyQ7CYBjx2YHiADAG
+        BoCJAa4AgDgNHsuIADAwQpcrQPIZPAAM8SoD+8/QGEkJzCfIAUBWOUml/GE8PEOH4lRjAqxdTbHX
+        rgbgbAN0Mc5yA1kO2cPwcDEy1TewACkzwaYM7G0jMyQlMJ8ghwuNsw0wACwNLWgVAIYwI0yxKQP7
+        DyhvYARTAvMJ8QFApfxhagA0CXvrE5hsIS0pE5gsIhgw5ZD9R9VgGJj8AQwXM0vsycPQAOp3U5gs
+        UrhgyCF7GBEuBvpAhEsZ2NuGJkhKYD6hOFyok2qABpkAwxhX6BiCotwQnkGQQscQXa4Aydvw0DEy
+        gCQJQ2NsysCeN7JAUgLzD8WhQ2mqMcQTLsDyztAA5GK43xHhgimH7OFhEC7mhpbmBthzEyj/m4Nc
+        bAaTRYQLqLC1RJFD9jAiXEyhRphjUwb2NsgWS5gSmE+QwwV/YUvrADABOQ3uyUEYAFQqNywMLSwM
+        jHEGgyHMgWBZpGAwhLShEHLI/oMHg6EBNBiwtunBvgS25xFKYP4ZbMFgDnIg3KtIwWCAFIdgOWT/
+        0TEYKM4OlsaGRgbYWx2gURdwWQgf10IEgJExulwBks/gAQAMJzzKwP4DpSi4EphPkANgQMpJUG1v
+        YY6/t2JoCZNFhAumHLKH4eECrBnAA31GBtiUgb1taIykBOYTisOFOtkG6D8DYLrBFTqQQhQeAojQ
+        ASYHcJMdIYfsbXjoAPvxYCPAXsdQBvY8MJDBJoGVwPyDHDr4sw3VgsHSyAz3iAc4X8O9ihoMlihy
+        yP5DBIMFxAiwHzGUgX0JTCFgk8BKYP4hPhgoziVAM8zMLbEHALSEMDKEySICwMAUXa6gFOEzeAAY
+        4lUG9p+hOZISmE+QA4CsXDIaLtjDhUrZxsTY2NwUR7aBJWh4bxYpdDDkkL2NEjpGOJWBPW9kgKQE
+        5h+KQ4fiVGMK7CzgGkCFxacJTBYpXDDkkD2MCBdLSLPOyBSbMrC3DUwhfRawEphPBj5czIzMjSyw
+        j5AZmUDLSHizHBEumHLIHkaEiyk0+LAqA3sb1hICK4H5ZDCEi4W5MfZwMbRAcjFYFhEuwISAJofs
+        YXi4wLrC2JWBvW2EbAvMJwMeLsAWPbCkwt52MzQEZQJDSwt4wx0pXDDkkD0MDxdgDjE0wqkM7G1D
+        M6hJuBr1gy9cTKAuhnsKKVww5JA9PAzCxdLAAJiGsYaLAbhwgLoYLIsIF0w5ZA/DwwVY2QBbs0Bl
+        WFt7YG+D2vqmMCUwnwyOcLHEMYYGrimgLgbLIsLFyAxdrqAU4WF4uIA8bYZTGdjbRoZISmA+GfBw
+        AQYLEGIfNDA0ALVRoC4GyyLCBVS+oMohexgeLgYWkExiaYBNGdjbwGoNHMJgJTCfDHy4ADvNJrjG
+        XE0hfrc0hMkiwgWUXlDlkD0MDxdQYrAAKcM6NAv2tpExkhKYTwZ1uABLTDS/I8IFUw7Zw8MkXEyx
+        D8UaGkPKVoTfkcLFBF2uAMnDKOECDj4jbMrA3oY0/aBKYD4Z+HAxNgACHP0AQ6SaAiyLCBfQSJoR
+        UI5QuJhCyxdjbMrA3oaXLyAlMJ8ghwtthxXAAWCMPWGAGvVmIKcZwWQRAYAph+wzeAAYmCD5DkMZ
+        2H9GhALAc6ASBnBoAWu4GFCeMAwtIEaAPY2hDOxtoDGQEAYpgfkEOVzwJwzqjB+AgsHU3ARrMBgZ
+        QTO9MUwWEQyg5IEqh+w/RDAYQgsFrMrAvgQGA0IJzD/IwUBW8hgNnWI8oUNx5jEBFiom2HvLwDRt
+        YAhyMXwEBREuoFyBKofsYXi4GGEYgawM7G1goEAKFZASmE8oDhcqpRpg6Bgb465zwF6DF6uI0DGy
+        gPrJGCaH7G146IBGvMHlhgk2ZWDPAxMfsNqBKoH5Bzl06FK0AIPB1AJ7FxlYbRgawhwIlkUEA8hz
+        qHLI/oMHg5EhPmVgXxqZIimB+Qc5GAYykZiClvDhqJcNoU1MU5gsInTgzU+4HLK34aEDVANJZ2bY
+        lIE9b4SsBOYfikOH4qLFDFgvm2Jv4AOdawAuVk1gsohwAeUKVDlkD8PDxdAcmnnMsCkDe9sAlnlA
+        SmA+QQ4X3/zSstTc1LwSUDCEpBYVJWbmKdE/JMCpAO5bpJDAkEP24nAMCSOQG+G+RYQEKIWjyiF7
+        cRiGhCG4qQD3LSIkjDHkkL04DEMCiAyRfIsSEmhyyF4cjiEB9gbct0ghYYAuV4DkxaEaEiZG2Bte
+        oDalBcyNYFlESGDKIXsRHhLAwIRkIqzKwB4FBhZCCcwnyCExMHUqaLLCDPvCJFDcgl0Mn2lAhAum
+        HLKH4eEC7KMAp5MNcWw6AXsbVBLDlcB8MijCxdQQR84xh7YnLGCySOGCIYfsYXi4GFlChwqwKgN7
+        29AYWhqBRhpgPhkNFyXahAsVWu7+zq4GFsCurzGO3GQIcreRAXh5O1gWETqgmscYRQ7Z24jQMQA1
+        WoDKcIcOaOgBrgTmH+TQoXn3DhwMhsBCBfcAGjgYzGCyWIIBLofsP3gwgIYKTEDKLLApA/sS1BWC
+        K4H5ZwCCwQTnhKch5cFgCKp9jSB+xFAG9iVwCB+hBOYf4oOBosKC2ACANzGwBABcDtlnwy0ATGGy
+        WAIALofss6EVAJZmOOaegL43MAc5Dd6EQAoAA1B1gSyH7DN4AAD1G4C31FlgUwb2H6i6gCuB+WTw
+        BAA4BcA9iRQAhtAUAJdD9tloANAvAKhWF+ANhkGfEagUDJYGFpbG2JuPwKLKEN50AcsiggFTDtl/
+        8GAwNIdW+5bYlIF9CWogwZXA/IMcDGQ1HynOJeSGiym6XAGShwc+XKiVaoxMjHBNFxhCyxB4CCBC
+        B16GwOWQvY0IHXBf1gjidQxlYM8bGSIpgfkHOXTwZx7Kk4eRGa4ZAUMzaAlhCZNFBACmHLLPEAFg
+        AJoMwaUM7D9QIoQrgfkEOQDISh6UhYuvq5ERcHGuKfb2FSjNg8o7IyzTaZhyyB5GhIslJPiwKwN7
+        G5j7DA1gSmA+GfhwMQYuQLXEHi7A3AKOSbCLwbKIcMGUQ/YwIlzMIHnOCOtsJNjbwOAF90PBSmA+
+        oThcqFGcgEPHwtwEe2EL9Be4GESEACJ0YHUxQg7Z2/DQARY5ECOMsSkDex6kxBSmBOYf5NDBX5yM
+        BgM4GCjPJcbGZrhKVWNIvwnsNLAsIgAMTdDlCkoRPoMHAHCYwtAIpzKw/4yQlcB8ghwAA5lLTAxN
+        LSywj5jDk4cxTBYROqDkQVzoQJRh7eODPQ8sQAzMYUpg/kEOHRonj6EeAAYUpwM//yDgUjcjQ0ND
+        eAsKJRTMQNUFSAVMFhEKhgbocgVI3kMOBTzKwJ4E1sIIJTDvIIfCAGWSoRE4Iam5BYdXlWALAkoy
+        yNDwPFkpY/gHC540Qa1sYWYIDAQlqAuRgwA2oWoBH9xGBIGRObpcAZLfEEFgCKo1cSkD+xDYQDEw
+        BCkBDZvAvIMcBAOUMoZlsBCbZmJ1QKfIFuQDdcaDzFCyAvYndZRygdVXYjqQl1eak6OjlJdaUQJj
+        FxSllmXmlxYrWeWV5uTUAgIAAP//P7ukrYZWAAA=
+    headers:
+      access-control-allow-credentials:
+      - 'true'
+      access-control-allow-headers:
+      - DNT,Keep-Alive,User-Agent,X-Requested-With,If-Modified-Since,Cache-Control,Content-Type,Range,Authorization
+      access-control-allow-methods:
+      - GET, PUT, POST, DELETE, PATCH, OPTIONS
+      access-control-allow-origin:
+      - '*'
+      access-control-max-age:
+      - '1728000'
+      cache-control:
+      - no-cache, no-store, max-age=0, must-revalidate
+      connection:
+      - keep-alive
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - Sat, 28 Nov 2026 22:32:55 GMT
+      expires:
+      - '0'
+      pragma:
+      - no-cache
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains
+      transfer-encoding:
+      - chunked
+      vary:
+      - Origin
+      - Access-Control-Request-Method
+      - Access-Control-Request-Headers, Accept-Encoding
+      via:
+      - 1.1 kong/3.9.4
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - DENY
+      x-kong-proxy-latency:
+      - '0'
+      x-kong-request-id:
+      - d3cf3c7358e46960dd34ef2e16d13f5e
+      x-kong-upstream-latency:
+      - '36'
+      x-xss-protection:
+      - '0'
+    status:
+      code: 200
+      message: ''
+version: 1
