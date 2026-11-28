@@ -1527,6 +1527,8 @@ scenarios would be cheaper with importance sampling; gas losses are an upper bou
 
 Pipeline: DuckDB → FlatGeobuf (EPSG:4326) → `tippecanoe -o …pmtiles -l <layer> -Z… -z… --drop-densest-as-needed -y …` ✔.
 
+**As built (P1c, 2026-11-28).** `resilink tiles build <release>` reads the tilesets declared in `configs/layers.yaml` (`tilesets:` - table or node and edge classes, zooms, tier, attribution), writes each as FlatGeobuf in WGS84 and runs tippecanoe 2.79.0 in its pinned container (`docker/tippecanoe.Dockerfile`, built from the release tag). Output: `data/tiles/<release>__<name>.pmtiles` plus `<release>__tiles.json` (tier, zooms, features), which the UI reads. Martin 1.16.1 (`docker/compose.yaml`, profile `tiles`) serves every file on 127.0.0.1:3000 only, since asset tilesets are internal. Polygon tables are written as MultiPolygons only (tippecanoe reads one FlatGeobuf geometry type; 50 repaired TRI footprints were geometry collections). Logical links are never tiled. Floods get one tileset per scenario. On `bdr-2027.01.0`: communes 2.0 MB, electricity HV 1.0 MB, MV lines 26 MB, MV/LV substations 4.1 MB, gas 0.4 MB, telecom 1.1 MB, 8 flood tilesets of 5-51 MB (175 MB in all, built in 7 minutes). Run values (cell disruption) colour the 200 m grid in the browser, sent with id and value only; pages fall back to GeoJSON for small releases (under 300,000 points per layer), so the synthetic territory needs no Docker.
+
 **Filtering:**
 - Server side: DuckDB bbox (covering column) plus whitelisted attribute filters. GeoJSON is capped at 5k features or 5 MB, returning 413 beyond that.
 - Client side: MapLibre `filter` expressions on tile attributes.
@@ -1557,6 +1559,8 @@ The Copilot is the home page; the canonical views remain.
 apps/streamlit/Home.py              # Lab Copilot: chat (st.chat_input / st.chat_message), plan cards with Approve/Edit, rendered ViewSpecs
 apps/streamlit/pages/ 1_Data · 2_Network · 3_Hazards · 4_Cascade · 5_Risk · 6_Sensitivity · 7_Interventions · 8_Runs · 9_Review · 10_Knowledge
 ```
+
+Built (2026-11-28): Home (Copilot; with AI off it points to the other pages), 1 Data and 2 Network (P1c), 5 Risk, 9 Review and an Ops console (forms generated from the Operation Registry). The viewer's clearance is chosen once per session and applies to every page; asset layers are internal on real territories. Pages 3, 4 and 6-8, 10 follow in P2.
 
 | Page | Purpose | Key components | Acceptance |
 |---|---|---|---|

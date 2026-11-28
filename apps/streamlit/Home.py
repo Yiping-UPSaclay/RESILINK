@@ -8,6 +8,7 @@ import os
 
 import streamlit as st
 
+from lib.session import clearance as clearance_choice
 from resilink.domain.vocab import Tier
 from resilink_ai.policy import ai_enabled
 
@@ -17,7 +18,7 @@ st.caption("Digital lab for risk & resilience of interdependent infrastructures.
            "deterministic core; answers are grounding-checked and fully traced.")
 
 with st.sidebar:
-    clearance = st.selectbox("Your clearance", ["public", "internal", "restricted"], index=1)
+    clearance = clearance_choice()
     has_key = bool(os.environ.get("ANTHROPIC_API_KEY")) or os.environ.get("RESILINK_AI_FORCE") == "1"
     st.markdown(f"**AI**: {'on' if ai_enabled() and has_key else 'off'}")
     if not has_key:
@@ -31,9 +32,9 @@ if not (ai_enabled() and has_key):
 from lib.render import render_view  # noqa: E402  (import only when AI is on)
 from resilink_ai.gateway import AgentSession  # noqa: E402
 
-if "session" not in st.session_state or st.session_state.get("clearance") != clearance:
+if "session" not in st.session_state or st.session_state.get("session_clearance") != clearance:
     st.session_state.session = AgentSession("copilot", user_clearance=Tier.parse(clearance), principal="agent:copilot")
-    st.session_state.clearance = clearance
+    st.session_state.session_clearance = clearance
     st.session_state.turns = []
 
 session: AgentSession = st.session_state.session

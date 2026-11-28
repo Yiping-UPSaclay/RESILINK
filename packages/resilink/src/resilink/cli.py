@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
@@ -37,6 +38,8 @@ def _utf8_output() -> None:
 app.add_typer(ops_app, name="ops")
 app.add_typer(kn_app, name="knowledge")
 app.add_typer(etl_app, name="etl")
+tiles_app = typer.Typer(no_args_is_help=True, help="Vector tiles of a release (PMTiles, served by Martin)")
+app.add_typer(tiles_app, name="tiles")
 app.add_typer(plugins_app, name="plugins")
 
 
@@ -129,6 +132,27 @@ def etl_release(version: str = typer.Option(..., help="CalVer of the release, e.
         raise typer.Exit(1)
     rel = publish(build)
     typer.echo(f"published {rel.release_id} at {rel.root} (content hash {rel.manifest.content_hash()[:16]})")
+
+
+@tiles_app.command("build")
+def tiles_build(release_id: str,
+                only: Annotated[list[str] | None, typer.Option(help="Build only these tilesets")] = None) -> None:
+    """Build the vector tilesets of a release (configs/layers.yaml `tilesets`) into data/tiles/ with tippecanoe
+    (Docker). Serve them with: docker compose -f docker/compose.yaml --profile tiles up -d"""
+    from resilink.etl.tiles import build_tiles
+
+    for ts in build_tiles(release_id, only=only or ()):
+        typer.echo(f"{ts.file}  tier={ts.tier}  zooms={ts.zooms[0]}-{ts.zooms[1]}  features={ts.features}")
+    typer.echo("Martin reads new files at start: docker compose -f docker/compose.yaml --profile tiles restart martin")
+
+
+@tiles_app.command("list")
+def tiles_list(release_id: str) -> None:
+    """Show the tilesets built for a release."""
+    from resilink.etl.tiles import load_manifest
+
+    m = load_manifest(release_id)
+    typer.echo(json.dumps(m, indent=2, ensure_ascii=False) if m else f"no tiles built for {release_id}")
 
 
 @app.command()

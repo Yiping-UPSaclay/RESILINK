@@ -19,15 +19,28 @@ def test_home_without_ai(monkeypatch):
 
 @pytest.mark.usefixtures("small_run")
 def test_risk_page_renders():
-    at = AppTest.from_file(str(APP / "pages" / "1_Risk.py"), default_timeout=120).run()
+    at = AppTest.from_file(str(APP / "pages" / "5_Risk.py"), default_timeout=120).run()
     assert not at.exception, at.exception
 
 
 def test_ops_console_renders():
-    at = AppTest.from_file(str(APP / "pages" / "3_Ops_console.py"), default_timeout=60).run()
+    at = AppTest.from_file(str(APP / "pages" / "11_Ops_console.py"), default_timeout=60).run()
     assert not at.exception, at.exception
 
 
 def test_review_page_renders():
-    at = AppTest.from_file(str(APP / "pages" / "2_Review.py"), default_timeout=60).run()
+    at = AppTest.from_file(str(APP / "pages" / "9_Review.py"), default_timeout=60).run()
     assert not at.exception, at.exception
+
+
+def test_data_page_renders():
+    at = AppTest.from_file(str(APP / "pages" / "1_Data.py"), default_timeout=120).run()
+    assert not at.exception, at.exception
+    assert any("QA" in str(m.label) for m in at.metric)
+
+
+@pytest.mark.usefixtures("small_run")
+def test_network_page_renders_and_shows_dependencies():
+    at = AppTest.from_file(str(APP / "pages" / "2_Network.py"), default_timeout=120).run()
+    assert not at.exception, at.exception
+    assert any("Relies on" in m.value or "Relied on by" in m.value for m in at.markdown)
