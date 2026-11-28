@@ -26,7 +26,13 @@ with st.sidebar:
                 "the lab is fully usable without AI).")
 
 if not (ai_enabled() and has_key):
-    st.warning("AI is off. Use **Ops console** for the same operations, **Risk** for results, **Review** for proposals.")
+    st.warning("AI is off: the Copilot chat needs an Anthropic key. Everything else works - the maps are on the "
+               "pages below (also in the sidebar).")
+    st.page_link("pages/1_Data.py", label="Data - what a release holds, its sources and QA, on the map", icon="🗺️")
+    st.page_link("pages/2_Network.py", label="Network - an asset and its dependencies, as arcs on the map", icon="🔗")
+    st.page_link("pages/5_Risk.py", label="Risk - losses of a run and the disruption map per scenario", icon="📈")
+    st.page_link("pages/9_Review.py", label="Review - proposals waiting for a human decision", icon="✅")
+    st.page_link("pages/11_Ops_console.py", label="Ops console - every lab operation as a form", icon="🛠️")
     st.stop()
 
 from lib.render import render_view  # noqa: E402  (import only when AI is on)
