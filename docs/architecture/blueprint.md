@@ -1574,8 +1574,8 @@ scenarios would be cheaper with importance sampling; gas losses are an upper bou
 
 **Wildfire campaign (W2, 2026-11-29).** `configs/experiments/bdr_wildfire_effis.yaml` on `bdr-2027.02.0`: the 132 fires
 of the EFFIS catalogue (A-FIRE-01), each at 1/11 a year, EAL = sum of rate x loss (A-RISK-03). Campaign of record
-`run-323b1c40e7c12070` (commit fb01109): 50,960 worlds in 955 s on 12 workers, median 0.037 processor seconds per
-world. 56 events expose at least one asset, 14 cost any service, five carry 94 % of the summed loss. Monte Carlo
+`run-323b1c40e7c12070` (clean commit 721836f): 50,960 worlds in 738 s on 12 workers (955 s for a first run of the
+same code, whose results it reproduced identically), median 0.037 processor seconds per world. 56 events expose at least one asset, 14 cost any service, five carry 94 % of the summed loss. Monte Carlo
 relative error of the EAL: 1.9 % (all sectors), 2.4 % electricity, 2.3 % telecom, 4.3 % gas. The gas error comes from
 one event, the only one with a gas station in its burnt area (the station fails in about 2 % of worlds and then cuts
 a supply area): it gets 30,000 draws (`inner_by_scenario`), the others 160. Known limits: placeholder fragility
