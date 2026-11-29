@@ -54,6 +54,52 @@ def dependency_candidates(nodes: gpd.GeoDataFrame, rules_path: str = "knowledge/
     return out
 
 
+def hazard_summary(scenarios: pd.DataFrame, zones: gpd.GeoDataFrame | None) -> dict[str, Any]:
+    """Scenarios per hazard and set (with how each set is integrated), and the hazard maps' area per class."""
+    sets = {str(k): {"hazard": str(g["hazard"].iloc[0]), "kind": str(g["set_kind"].iloc[0]), "scenarios": len(g)}
+            for k, g in scenarios.groupby("set_id", sort=True)}
+    out: dict[str, Any] = {"scenarios_by_hazard": scenarios.groupby("hazard").size().to_dict(), "sets": sets}
+    if zones is not None:
+        km2 = zones.assign(km2=shapely.area(zones.geometry.to_numpy()) / 1e6).groupby(["map_id", "class"])["km2"].sum()
+        out["zones_km2"] = {f"{m}|{c}": round(float(v), 1) for (m, c), v in km2.items()}
+    return out
+
+
+def wildfire_check(scenarios: pd.DataFrame, records: pd.DataFrame | None) -> dict[str, Any]:
+    """The wildfire event catalogue against the fire record: burnt area inside the core (from the footprints) over
+    the seasons both cover, and the change of fire regime (A-FIRE-01, A-FIRE-03)."""
+    from resilink.etl.adapters.wildfire import regime
+
+    ev = scenarios[scenarios["set_kind"] == "event_catalogue"]
+    first, last = int(ev["season"].min()), int(ev["season"].max())
+    out: dict[str, Any] = {"events": len(ev), "seasons": [first, last],
+                           "annual_rate_per_event": round(float(ev["annual_rate"].iloc[0]), 6),
+                           "events_in_core": int((ev["core_area_ha"] > 0).sum()), "catalogue_vs_bdiff": None}
+    if records is None:
+        return out
+    by = (records.groupby("campaign")["area_m2"].sum() / 1e4).to_dict()
+    shared = [y for y in range(first, last + 1) if y in by]
+    if shared:
+        effis = float(ev.loc[ev["season"].isin(shared), "core_area_ha"].sum())
+        bdiff = float(sum(by[y] for y in shared))
+        out["catalogue_vs_bdiff"] = {"seasons": [min(shared), max(shared)], "catalogue_core_ha": round(effis, 1),
+                                     "bdiff_ha": round(bdiff, 1), "ratio": round(effis / bdiff, 3) if bdiff else None}
+        out["regime"] = regime(records, first, max(shared))
+    return out
+
+
+def wildfire_gates(qa: dict[str, Any]) -> list[Gate]:
+    """Only for releases with a wildfire event catalogue: it must burn about what the fire record says it burnt.
+    BDIFF records forest fires by the commune they started in, EFFIS maps every burnt area where it lies, hence
+    the tolerance (2016-2025, Bouches-du-Rhône: 0.98, single seasons 0.85 to 9.4)."""
+    if "wildfire" not in qa:
+        return []
+    check = qa["wildfire"]["catalogue_vs_bdiff"]
+    return [Gate("wildfire_catalogue_vs_bdiff",
+                 "Burnt area of the wildfire catalogue in the core / BDIFF burnt area, over the seasons both cover",
+                 check["ratio"] if check else None, 0.8, 1.25)]
+
+
 def evaluate(qa: dict[str, Any], nodes: gpd.GeoDataFrame, links: pd.DataFrame, grid: gpd.GeoDataFrame,
              insee_pop: float | None) -> list[Gate]:
     sites = nodes[(nodes["class"] == "mobile_site") & nodes["in_core"]]

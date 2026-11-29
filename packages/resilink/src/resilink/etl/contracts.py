@@ -17,7 +17,7 @@ class SourceSpec(BaseModel):
     id: str
     provider: str
     connector: Literal["opendatasoft", "datafair", "wfs", "http_file", "georisques_api", "datagouv_series",
-                       "local_file"]
+                       "local_file", "bdiff"]
     base_url: str
     dataset: str = Field(description="Dataset id (portals), feature type (WFS), file path under base_url (http_file) "
                          "or under data/imports/ (local_file)")
@@ -31,14 +31,23 @@ class SourceSpec(BaseModel):
         "bounding box of the staged territory extent (stage ign.admin_express first); communes: the staged communes "
         "of the territory's core (APIs queried per commune); none: whole file")
     territory_layer: str | None = Field(None, description="WFS feature type holding the territory's départements")
+    wfs_output_format: str = Field(
+        "application/json", description="WFS: GetFeature output format, as the server names GeoJSON (MapServer: geojson)")
+    wfs_srs: str | None = Field(
+        None, description="WFS: CRS to request when the server cannot reproject to the territory's metric CRS (EFFIS "
+        "serves EPSG:4326 only); the adapter reprojects")
     members: list[str] = Field(default_factory=list, description="http_file archives: members to inspect and use")
     delimiter: str = Field(",", description="CSV field separator (static CSV files and CSV members of archives)")
     geo_point_field: str = Field("geo_point_2d", description="Opendatasoft: point field used by extent_bbox (in_bbox)")
+    tls_intermediates: list[str] = Field(
+        default_factory=list, description="PEM files (under configs/certs/) of intermediate certificates the server "
+        "fails to send; verification still chains to a trusted root")
     checksum: Literal["none", "md5_sidecar"] = Field(
         "none", description="http_file: md5_sidecar checks the download against '<final url>.md5' (Geofabrik)")
     vintage: str | None = Field(None, description="Publisher edition pinned by this entry (e.g. COG 2026)")
     period: tuple[date, date] | None = Field(
-        None, description="datagouv_series: first and last day of the dated resources to fetch (both included)")
+        None, description="datagouv_series: first and last day of the dated resources to fetch (both included); "
+        "bdiff: first and last year of the fire campaigns to export")
     docs_url: str | None = Field(None, description="Publisher page documenting the dataset")
     role: str = ""
     licence: str = "Licence Ouverte 2.0"

@@ -12,6 +12,7 @@ from resilink.etl.adapters import (  # noqa: F401  (registration)
     osm_power,
     osm_telecom,
     rte,
+    wildfire,
 )
 from resilink.etl.staging import ADAPTERS
 

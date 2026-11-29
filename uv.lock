@@ -2092,6 +2092,7 @@ name = "resilink"
 version = "0.1.0"
 source = { editable = "packages/resilink" }
 dependencies = [
+    { name = "certifi" },
     { name = "duckdb" },
     { name = "geopandas" },
     { name = "httpx" },
@@ -2114,6 +2115,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "certifi", specifier = ">=2024.2.2" },
     { name = "duckdb", specifier = ">=2.0,<2.1" },
     { name = "geopandas", specifier = ">=1.2" },
     { name = "httpx", specifier = ">=0.27" },

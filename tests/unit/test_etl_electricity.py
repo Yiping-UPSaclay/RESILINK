@@ -64,7 +64,7 @@ def test_datafair_refuses_a_truncated_download(portal, tmp_path: Path, monkeypat
         r.headers.pop("Link", None)
         return r
 
-    monkeypatch.setattr(conn_mod, "_client", lambda: httpx.Client(transport=httpx.MockTransport(no_links)))
+    monkeypatch.setattr(conn_mod, "_client", lambda *a: httpx.Client(transport=httpx.MockTransport(no_links)))
     with pytest.raises(ValueError, match="received 1 features, the portal announced 4"):
         fetch_snapshot(load_sources()["enedis.poste_electrique"], TERR, root=tmp_path)
 

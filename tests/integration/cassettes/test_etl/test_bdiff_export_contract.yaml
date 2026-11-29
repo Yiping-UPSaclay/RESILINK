@@ -1,0 +1,1278 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - bdiff.agriculture.gouv.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://bdiff.agriculture.gouv.fr/incendies?if%5BperiodeAnnees%5D%5BanneeDeb%5D=2025&if%5BperiodeAnnees%5D%5BanneeFin%5D=2025&if%5Bdeprts%5D%5Bvalue%5D=13
+  response:
+    body:
+      string: "<!DOCTYPE html>\n<html lang=\"fr\">\n\t<head>\n\t\t<meta charset=\"UTF-8\">\n\t\t\t\t\t\t\t<meta
+        name=\"csrf-token\" content=\"e82ad9e4a3b675830ad.UsrxOJeEChjfL0CCTeYgxjYB8OFRkMroBbIxdEB9xCg.EKCBCKLWO3LtWyLoF9J0qHR3u64_yqGAVvB9EQo79mMkrbYM3Mg7fp5HcA\">\n\t\t\t\t<title>\n\t\t\tBDIFF
+        :\n\t\t\t\t\t\t\tRecherche et consultation des incendies de for\xEAt\n\t\t\t\t\t</title>\n\t\t<link
+        rel=\"icon\" type=\"image/x-icon\" href=\"/favicon.ico\">\n\t\t<link rel=\"preconnect\"
+        href=\"https://fonts.googleapis.com\">\n\t\t<link rel=\"preconnect\" href=\"https://fonts.gstatic.com\"
+        crossorigin>\n\t\t<link href=\"https://fonts.googleapis.com/css2?family=Open+Sans:ital,wght@0,300..800;1,300..800&display=swap\"
+        rel=\"stylesheet\">\n\t\t    \t\t\t<link rel=\"stylesheet\" href=\"/build/193.ddf4bf46.css\"><link
+        rel=\"stylesheet\" href=\"/build/app.929417d4.css\">\n\t\t\n    <link rel=\"stylesheet\"
+        href=\"/build/36.178b94ae.css\"><link rel=\"stylesheet\" href=\"/build/999.34d7de9d.css\">\n\t\t<style></style>\n\t</head>\n\t<body>\n\t\t\n<nav
+        class=\"navbar navbar-expand-lg navbar-default bg-primary shadow-sm \">\n
+        \   <div class=\"container\">\n\n        <button class=\"navbar-toggler\"
+        type=\"button\" data-bs-toggle=\"collapse\" data-bs-target=\"#navbarSupportedContent\"
+        aria-controls=\"navbarSupportedContent\" aria-expanded=\"false\" aria-label=\"Toggle
+        navigation\">\n            <span class=\"navbar-toggler-icon\"></span>\n        </button>\n\n
+        \       <div class=\"collapse navbar-collapse\" id=\"navbarSupportedContent\">\n
+        \                   <ul class=\"navbar-nav me-auto mb-2 mb-lg-0\">\n            \t\t\t\n\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t<li
+        icon=\"bi bi-house-door-fill\" class=\"nav-item first\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n\t<a
+        href=\"/\"  class=\" nav-link\">\n\t\t\t\t\t<i class=\"bi bi-house-door-fill\"></i>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tBDIFF\n\t\n\t\t\t</a>\n\t\t\t\t\t</li>\n\t\n    \t\t\t\n\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t<li
+        icon=\"bi\" class=\"nav-item active\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n\t<a
+        href=\"/incendies\"  class=\" nav-link\">\n\t\t\t\t\t<i class=\"bi\"></i>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tConsultation des incendies\n\t\n\t\t\t</a>\n\t\t\t\t\t</li>\n\t\n
+        \   \t\t\t\n\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t<li icon=\"bi\" class=\"nav-item
+        dropdown\">\n\t\t\t\t\t\t\t\t\t<a href=\"#\"  class=\"dropdown-toggle nav-link\"
+        data-bs-toggle=\"dropdown\">\n\t\t\t\t\t<i class=\"bi\"></i>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tIndicateurs feux de for\xEAt\n\t\n\t\t<b class=\"caret\"></b>\n\t</a>\n\t\t\t\t\t\t\t\t\t\t\t<div
+        class=\"dropdown-menu\">\n\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\t\t\n\t<a
+        href=\"/indicateurs/cartes\"  class=\" dropdown-item nav-link\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tCartes\n\t\n\t\t\t</a>\n\n\t\t\n\n\t\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\t\t\n\t<a
+        href=\"/indicateurs/graphiques\"  class=\" dropdown-item nav-link\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tGraphiques\n\t\n\t\t\t</a>\n\n\t\t\n\n\t\t\t\t\t\t\t\t\t\t\t\t\t</div>\n\t\n\t\t\t\t\t</li>\n\t\n
+        \   \t\t\t\n\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t<li icon=\"bi\" class=\"nav-item
+        last dropdown\">\n\t\t\t\t\t\t\t\t\t<a href=\"#\"  class=\"dropdown-toggle
+        nav-link\" data-bs-toggle=\"dropdown\">\n\t\t\t\t\t<i class=\"bi\"></i>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tAide \xE0 la navigation\n\t\n\t\t<b class=\"caret\"></b>\n\t</a>\n\t\t\t\t\t\t\t\t\t\t\t<div
+        class=\"dropdown-menu\">\n\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\t\t\n\t<a
+        href=\"/aide/generalites\"  class=\" dropdown-item nav-link\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tG\xE9n\xE9ralit\xE9s\n\t\n\t\t\t</a>\n\n\t\t\n\n\t\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\t\t\n\t<a
+        href=\"/aide/recherche\"  class=\" dropdown-item nav-link\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tRecherche et consultation des donn\xE9es\n\t\n\t\t\t</a>\n\n\t\t\n\n\t\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\t\t\n\t<a
+        href=\"/aide/indicateurs\"  class=\" dropdown-item nav-link\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tIndicateurs feux de for\xEAt\n\t\n\t\t\t</a>\n\n\t\t\n\n\t\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\t\t\n\t<a
+        href=\"/aide/definitions\"  class=\" dropdown-item nav-link\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tD\xE9finitions\n\t\n\t\t\t</a>\n\n\t\t\n\n\t\t\t\t\t\t\t\t\t\t\t\t\t</div>\n\t\n\t\t\t\t\t</li>\n\t\n\n
+        \   </ul>\n\n                    <ul class=\"navbar-nav\">\n            \t\t\t\n\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t<li
+        dropdown_end=\"dropdown_end\" icon=\"bi bi-person-fill\" class=\"nav-item
+        first dropdown\">\n\t\t\t\t\t\t\t\t\t<a href=\"#\"  aria-label=\"Menu utilisateur\"
+        class=\"dropdown-toggle nav-link\" data-bs-toggle=\"dropdown\">\n\t\t\t\t\t<i
+        class=\"bi bi-person-fill\"></i>\n\t\t\t\t\t\t\t\t\t\t\t\t\t\n    \t\t\n\t\n\t\t<b
+        class=\"caret\"></b>\n\t</a>\n\t\t\t\t\t\t\t\t\t\t\t<div class=\"dropdown-menu
+        dropdown-menu-end\">\n\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\t\t\n\t<a
+        href=\"/login\"  class=\" dropdown-item nav-link\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tS&#039;authentifier / s&#039;inscrire\n\t\n\t\t\t</a>\n\n\t\t\n\n\t\t\t\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\n\t\t\t\t\t\t\t\t\t\t\t\n\t<a
+        href=\"/reset-password\"  class=\" dropdown-item nav-link\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n
+        \   \t\tMot de passe perdu\n\t\n\t\t\t</a>\n\n\t\t\n\n\t\t\t\t\t\t\t\t\t\t\t\t\t</div>\n\t\n\t\t\t\t\t</li>\n\t\n
+        \   \t\t\t\n\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t\n\t\t<li icon=\"bi bi-envelope-fill\"
+        title=\"Contact\" data-bs-toggle=\"tooltip\" data-bs-placement=\"bottom\"
+        class=\"nav-item last\">\n\t\t\t\t\t\t\t\t\t\t\t\t\t\t\t\n\t<a href=\"/contact\"
+        \ class=\" nav-link\">\n\t\t\t\t\t<i class=\"bi bi-envelope-fill\"></i>\n\t\t\t\t\t\t<span
+        \ class=\"hide\">\n\t\t\t\t\t\t\t\t\t\t\t\t\n    \t\tContact\n\t\n\t\t</span>\n\t\t\t</a>\n\t\t\t\t\t</li>\n\t\n\n
+        \   </ul>\n\n        </div>\n    </div>\n</nav>\n\n\t\t\t\t<header>\n\t\t\t<div
+        class=\"container\">\n\t\t\t\t<div class=\"moveToTop\" style=\"display: none\">\n\t\t\t\t\t<a
+        title=\"Retour en haut de la page\" href=\"#top\"><i class=\"bi bi-arrow-up\"></i></a>\n\t\t\t\t</div>\n\t\t\t\tRecherche
+        et consultation des incendies de for\xEAt\n\t\t\t\t<div class=\"context\">\n\t\t\t\t\t\t\t\t\t</div>\n\t\t\t</div>\n\t\t</header>\n\t\t\n\t\t<div
+        id=\"flash\">\n\t\t\t\t\t\t\t\t\t\t\t\t</div>\n\n\t\t<div class=\"container
+        container-fixed\">\n\t\t\t\t\t</div>\n\n\t\t<div class=\"container-fluid\">\n\t\t\t
+        \   <main>\n        <div class=\"row space-after\">\n            <div class=\"col-md-7
+        order-5\">\n                <div id=\"map\" style=\"height: 570px;\">\n                    <div
+        class=\"mapLoading\">\n                        Chargement de la carte ...\n
+        \                   </div>\n                </div>\n            </div>\n\n
+        \           <div id=\"formCriteresContainer\" class=\"col-md-5 order-7\">\n
+        \               <h1>\n                    Crit\xE8res de s\xE9lection\n                </h1>\n
+        \                   <form name=\"if\" method=\"get\" novalidate=\"novalidate\"
+        autocomplete=\"off\" class=\"form-horizontal form-horizontal\">\n                <div
+        id=\"divCriteresSelect\" class=\"row\">\n                    <label class=\"col-md-5
+        col-form-label\" for=\"selectCriteres\">\n                        Ajouter
+        un crit\xE8re :\n                    </label>\n                    <div class=\"col-md-7\">\n
+        \                       <div class=\"form-inline\">\n                            <select
+        id=\"selectCriteres\" class=\"form-control\" aria-label=\"Liste des crit\xE8res
+        de s\xE9lection\">\n                                <option value=\"\">\n
+        \                                   -\n                                </option>\n
+        \                               <option value=\"date\">\n                                    Dates\n
+        \                               </option>\n                                <option
+        value=\"heures\">\n                                    Heures\n                                </option>\n
+        \                               <option value=\"periode\">\n                                    P\xE9riode
+        glissante\n                                </option>\n                                <option
+        value=\"surfaces\">\n                                    Surfaces\n                                </option>\n
+        \                               <option value=\"localisation\">\n                                    Localisation\n
+        \                               </option>\n                            </select>\n
+        \                       </div>\n                    </div>\n                </div>\n
+        \               <hr />\n                \n                <div id=\"divCritere-idIncendie\"\n
+        \                   class=\"div-critere\"\n                    style=\"display:
+        none;\"\n                    data-id=\"idIncendie\">\n                    <div
+        class=\"mb-3 row\"><label class=\"col-form-label col-md-5\" for=\"if_idIncendie\">Identifiant(s)
+        d&#039;incendie :</label><div class=\"col-md-7\"><input type=\"text\" id=\"if_idIncendie\"
+        name=\"if[idIncendie]\" class=\"form-control\" /></div></div>\n                </div>\n
+        \               <div id=\"divCritere-date\"\n                    class=\"div-critere\"\n
+        \                   style=\"display: none;\"\n                    data-id=\"date\">\n
+        \                   <div class=\"mb-3 row\"><legend class=\"col-form-label
+        col-md-5\">Date, du :</legend><div class=\"col-md-7\">                                                                \n
+        \               <div id=\"if_dateAlerteDeb\">    <div class=\"input-group
+        date\"\n        name=\"datepicker\"\n        >\n        <input type=\"text\"
+        id=\"if_dateAlerteDeb_date\" name=\"if[dateAlerteDeb][date]\" aria-label=\"Crit\xE8re
+        date de d\xE9but\" class=\"form-control\" />\n        <button class=\"btn
+        btn-outline-secondary\" type=\"button\" aria-label=\"Calendrier\">\n            <i
+        class=\"bi bi-calendar\"></i>\n        </button>\n                    <i class=\"bi
+        bi-info-circle input-group-text\" data-bs-toggle=\"tooltip\"\n                data-id=\"dateAlerteDeb_tooltip\"\n
+        \               data-bs-html=\"true\"></i>\n            </div>\n<div class=\"visually-hidden\"><label
+        class=\"col-form-label col-md-5\" for=\"if_dateAlerteDeb_time_hour\">Heure</label><label
+        class=\"col-form-label col-md-5\" for=\"if_dateAlerteDeb_time_minute\">Minute</label></div>
+        \           <div class=\"input-group\">\n                                                                                <select
+        id=\"if_dateAlerteDeb_time_hour\" name=\"if[dateAlerteDeb][time][hour]\" aria-label=\"Heure
+        de la date de d\xE9but\" class=\"form-select\"><option value=\"\"></option><option
+        value=\"0\">00</option><option value=\"1\">01</option><option value=\"2\">02</option><option
+        value=\"3\">03</option><option value=\"4\">04</option><option value=\"5\">05</option><option
+        value=\"6\">06</option><option value=\"7\">07</option><option value=\"8\">08</option><option
+        value=\"9\">09</option><option value=\"10\">10</option><option value=\"11\">11</option><option
+        value=\"12\">12</option><option value=\"13\">13</option><option value=\"14\">14</option><option
+        value=\"15\">15</option><option value=\"16\">16</option><option value=\"17\">17</option><option
+        value=\"18\">18</option><option value=\"19\">19</option><option value=\"20\">20</option><option
+        value=\"21\">21</option><option value=\"22\">22</option><option value=\"23\">23</option></select><span
+        class=\"input-group-text\">:</span><select id=\"if_dateAlerteDeb_time_minute\"
+        name=\"if[dateAlerteDeb][time][minute]\" aria-label=\"Minute de la date de
+        d\xE9but\" class=\"form-select\"><option value=\"\"></option><option value=\"0\">00</option><option
+        value=\"1\">01</option><option value=\"2\">02</option><option value=\"3\">03</option><option
+        value=\"4\">04</option><option value=\"5\">05</option><option value=\"6\">06</option><option
+        value=\"7\">07</option><option value=\"8\">08</option><option value=\"9\">09</option><option
+        value=\"10\">10</option><option value=\"11\">11</option><option value=\"12\">12</option><option
+        value=\"13\">13</option><option value=\"14\">14</option><option value=\"15\">15</option><option
+        value=\"16\">16</option><option value=\"17\">17</option><option value=\"18\">18</option><option
+        value=\"19\">19</option><option value=\"20\">20</option><option value=\"21\">21</option><option
+        value=\"22\">22</option><option value=\"23\">23</option><option value=\"24\">24</option><option
+        value=\"25\">25</option><option value=\"26\">26</option><option value=\"27\">27</option><option
+        value=\"28\">28</option><option value=\"29\">29</option><option value=\"30\">30</option><option
+        value=\"31\">31</option><option value=\"32\">32</option><option value=\"33\">33</option><option
+        value=\"34\">34</option><option value=\"35\">35</option><option value=\"36\">36</option><option
+        value=\"37\">37</option><option value=\"38\">38</option><option value=\"39\">39</option><option
+        value=\"40\">40</option><option value=\"41\">41</option><option value=\"42\">42</option><option
+        value=\"43\">43</option><option value=\"44\">44</option><option value=\"45\">45</option><option
+        value=\"46\">46</option><option value=\"47\">47</option><option value=\"48\">48</option><option
+        value=\"49\">49</option><option value=\"50\">50</option><option value=\"51\">51</option><option
+        value=\"52\">52</option><option value=\"53\">53</option><option value=\"54\">54</option><option
+        value=\"55\">55</option><option value=\"56\">56</option><option value=\"57\">57</option><option
+        value=\"58\">58</option><option value=\"59\">59</option></select>            </div>\n
+        \       </div></div></div>\n                    <div class=\"mb-3 row\"><legend
+        class=\"col-form-label col-md-5\">Au :</legend><div class=\"col-md-7\">                                                                \n
+        \               <div id=\"if_dateAlerteFin\">    <div class=\"input-group
+        date\"\n        name=\"datepicker\"\n        style=\"margin-right: 21px;\">\n
+        \       <input type=\"text\" id=\"if_dateAlerteFin_date\" name=\"if[dateAlerteFin][date]\"
+        aria-label=\"Crit\xE8re date de fin\" class=\"form-control\" value=\"31/12/2025\"
+        />\n        <button class=\"btn btn-outline-secondary\" type=\"button\" aria-label=\"Calendrier\">\n
+        \           <i class=\"bi bi-calendar\"></i>\n        </button>\n            </div>\n<div
+        class=\"visually-hidden\"><label class=\"col-form-label col-md-5\" for=\"if_dateAlerteFin_time_hour\">Heure</label><label
+        class=\"col-form-label col-md-5\" for=\"if_dateAlerteFin_time_minute\">Minute</label></div>
+        \           <div class=\"input-group\">\n                                                                                <select
+        id=\"if_dateAlerteFin_time_hour\" name=\"if[dateAlerteFin][time][hour]\" aria-label=\"Heure
+        de la date de fin\" class=\"form-select\"><option value=\"\"></option><option
+        value=\"0\">00</option><option value=\"1\">01</option><option value=\"2\">02</option><option
+        value=\"3\">03</option><option value=\"4\">04</option><option value=\"5\">05</option><option
+        value=\"6\">06</option><option value=\"7\">07</option><option value=\"8\">08</option><option
+        value=\"9\">09</option><option value=\"10\">10</option><option value=\"11\">11</option><option
+        value=\"12\">12</option><option value=\"13\">13</option><option value=\"14\">14</option><option
+        value=\"15\">15</option><option value=\"16\">16</option><option value=\"17\">17</option><option
+        value=\"18\">18</option><option value=\"19\">19</option><option value=\"20\">20</option><option
+        value=\"21\">21</option><option value=\"22\">22</option><option value=\"23\"
+        selected=\"selected\">23</option></select><span class=\"input-group-text\">:</span><select
+        id=\"if_dateAlerteFin_time_minute\" name=\"if[dateAlerteFin][time][minute]\"
+        aria-label=\"Minute de la date de fin\" class=\"form-select\"><option value=\"\"></option><option
+        value=\"0\">00</option><option value=\"1\">01</option><option value=\"2\">02</option><option
+        value=\"3\">03</option><option value=\"4\">04</option><option value=\"5\">05</option><option
+        value=\"6\">06</option><option value=\"7\">07</option><option value=\"8\">08</option><option
+        value=\"9\">09</option><option value=\"10\">10</option><option value=\"11\">11</option><option
+        value=\"12\">12</option><option value=\"13\">13</option><option value=\"14\">14</option><option
+        value=\"15\">15</option><option value=\"16\">16</option><option value=\"17\">17</option><option
+        value=\"18\">18</option><option value=\"19\">19</option><option value=\"20\">20</option><option
+        value=\"21\">21</option><option value=\"22\">22</option><option value=\"23\">23</option><option
+        value=\"24\">24</option><option value=\"25\">25</option><option value=\"26\">26</option><option
+        value=\"27\">27</option><option value=\"28\">28</option><option value=\"29\">29</option><option
+        value=\"30\">30</option><option value=\"31\">31</option><option value=\"32\">32</option><option
+        value=\"33\">33</option><option value=\"34\">34</option><option value=\"35\">35</option><option
+        value=\"36\">36</option><option value=\"37\">37</option><option value=\"38\">38</option><option
+        value=\"39\">39</option><option value=\"40\">40</option><option value=\"41\">41</option><option
+        value=\"42\">42</option><option value=\"43\">43</option><option value=\"44\">44</option><option
+        value=\"45\">45</option><option value=\"46\">46</option><option value=\"47\">47</option><option
+        value=\"48\">48</option><option value=\"49\">49</option><option value=\"50\">50</option><option
+        value=\"51\">51</option><option value=\"52\">52</option><option value=\"53\">53</option><option
+        value=\"54\">54</option><option value=\"55\">55</option><option value=\"56\">56</option><option
+        value=\"57\">57</option><option value=\"58\">58</option><option value=\"59\"
+        selected=\"selected\">59</option></select>            </div>\n        </div></div></div>\n
+        \               </div>\n                <div id=\"divCritere-periode\"\n                    class=\"div-critere\"\n
+        \                   style=\"display: none;\"\n                    data-id=\"periode\">\n
+        \                   <div class=\"mb-3 row\"><legend class=\"col-form-label
+        col-md-5\">D\xE9but de p\xE9riode :</legend><div class=\"col-md-7\">\t<div
+        class=\"row form-inline align-items-center\">\n\t\t<div class=\"col-auto\">\n\t\t\t<select
+        id=\"if_periodeDeb_jour\" name=\"if[periodeDeb][jour]\" aria-label=\"Jour
+        du d\xE9but de p\xE9riode\" class=\"form-select\"><option value=\"\">Jour
+        :</option><option value=\"01\">01</option><option value=\"02\">02</option><option
+        value=\"03\">03</option><option value=\"04\">04</option><option value=\"05\">05</option><option
+        value=\"06\">06</option><option value=\"07\">07</option><option value=\"08\">08</option><option
+        value=\"09\">09</option><option value=\"10\">10</option><option value=\"11\">11</option><option
+        value=\"12\">12</option><option value=\"13\">13</option><option value=\"14\">14</option><option
+        value=\"15\">15</option><option value=\"16\">16</option><option value=\"17\">17</option><option
+        value=\"18\">18</option><option value=\"19\">19</option><option value=\"20\">20</option><option
+        value=\"21\">21</option><option value=\"22\">22</option><option value=\"23\">23</option><option
+        value=\"24\">24</option><option value=\"25\">25</option><option value=\"26\">26</option><option
+        value=\"27\">27</option><option value=\"28\">28</option><option value=\"29\">29</option><option
+        value=\"30\">30</option><option value=\"31\">31</option></select></div>\n\t\t<div
+        class=\"col-auto\">&nbsp;/&nbsp;</div>\n\t\t<div class=\"col-auto\">\n            <select
+        id=\"if_periodeDeb_mois\" name=\"if[periodeDeb][mois]\" aria-label=\"Mois
+        du d\xE9but de p\xE9riode\" class=\"form-select\"><option value=\"\">Mois
+        :</option><option value=\"01\">01</option><option value=\"02\">02</option><option
+        value=\"03\">03</option><option value=\"04\">04</option><option value=\"05\">05</option><option
+        value=\"06\">06</option><option value=\"07\">07</option><option value=\"08\">08</option><option
+        value=\"09\">09</option><option value=\"10\">10</option><option value=\"11\">11</option><option
+        value=\"12\">12</option></select>\n        </div>\n    </div>\n</div></div>\n
+        \                   <div class=\"mb-3 row\"><legend class=\"col-form-label
+        col-md-5\">Fin de p\xE9riode :</legend><div class=\"col-md-7\">\t<div class=\"row
+        form-inline align-items-center\">\n\t\t<div class=\"col-auto\">\n\t\t\t<select
+        id=\"if_periodeFin_jour\" name=\"if[periodeFin][jour]\" aria-label=\"Jour
+        du fin de p\xE9riode\" class=\"form-select\"><option value=\"\">Jour :</option><option
+        value=\"01\">01</option><option value=\"02\">02</option><option value=\"03\">03</option><option
+        value=\"04\">04</option><option value=\"05\">05</option><option value=\"06\">06</option><option
+        value=\"07\">07</option><option value=\"08\">08</option><option value=\"09\">09</option><option
+        value=\"10\">10</option><option value=\"11\">11</option><option value=\"12\">12</option><option
+        value=\"13\">13</option><option value=\"14\">14</option><option value=\"15\">15</option><option
+        value=\"16\">16</option><option value=\"17\">17</option><option value=\"18\">18</option><option
+        value=\"19\">19</option><option value=\"20\">20</option><option value=\"21\">21</option><option
+        value=\"22\">22</option><option value=\"23\">23</option><option value=\"24\">24</option><option
+        value=\"25\">25</option><option value=\"26\">26</option><option value=\"27\">27</option><option
+        value=\"28\">28</option><option value=\"29\">29</option><option value=\"30\">30</option><option
+        value=\"31\">31</option></select></div>\n\t\t<div class=\"col-auto\">&nbsp;/&nbsp;</div>\n\t\t<div
+        class=\"col-auto\">\n            <select id=\"if_periodeFin_mois\" name=\"if[periodeFin][mois]\"
+        aria-label=\"Mois du fin de p\xE9riode\" class=\"form-select\"><option value=\"\">Mois
+        :</option><option value=\"01\">01</option><option value=\"02\">02</option><option
+        value=\"03\">03</option><option value=\"04\">04</option><option value=\"05\">05</option><option
+        value=\"06\">06</option><option value=\"07\">07</option><option value=\"08\">08</option><option
+        value=\"09\">09</option><option value=\"10\">10</option><option value=\"11\">11</option><option
+        value=\"12\">12</option></select>\n        </div>\n    </div>\n</div></div>\n
+        \                   <div class=\"mb-3 row\"><legend class=\"col-form-label
+        col-md-5\">P\xE9riode de r\xE9p\xE9tition de la s\xE9lection :</legend><div
+        class=\"col-md-7\"><div class=\"row form-inline align-items-center\">\n\t<div
+        class=\"col-auto\"><select id=\"if_periodeAnnees_anneeDeb\" name=\"if[periodeAnnees][anneeDeb]\"
+        aria-label=\"Ann\xE9e de d\xE9but de p\xE9riode\" class=\"form-select\"><option
+        value=\"\">D\xE9but :</option><option value=\"1973\">1973</option><option
+        value=\"1974\">1974</option><option value=\"1975\">1975</option><option value=\"1976\">1976</option><option
+        value=\"1977\">1977</option><option value=\"1978\">1978</option><option value=\"1979\">1979</option><option
+        value=\"1980\">1980</option><option value=\"1981\">1981</option><option value=\"1982\">1982</option><option
+        value=\"1983\">1983</option><option value=\"1984\">1984</option><option value=\"1985\">1985</option><option
+        value=\"1986\">1986</option><option value=\"1987\">1987</option><option value=\"1988\">1988</option><option
+        value=\"1989\">1989</option><option value=\"1990\">1990</option><option value=\"1991\">1991</option><option
+        value=\"1992\">1992</option><option value=\"1993\">1993</option><option value=\"1994\">1994</option><option
+        value=\"1995\">1995</option><option value=\"1996\">1996</option><option value=\"1997\">1997</option><option
+        value=\"1998\">1998</option><option value=\"1999\">1999</option><option value=\"2000\">2000</option><option
+        value=\"2001\">2001</option><option value=\"2002\">2002</option><option value=\"2003\">2003</option><option
+        value=\"2004\">2004</option><option value=\"2005\">2005</option><option value=\"2006\">2006</option><option
+        value=\"2007\">2007</option><option value=\"2008\">2008</option><option value=\"2009\">2009</option><option
+        value=\"2010\">2010</option><option value=\"2011\">2011</option><option value=\"2012\">2012</option><option
+        value=\"2013\">2013</option><option value=\"2014\">2014</option><option value=\"2015\">2015</option><option
+        value=\"2016\">2016</option><option value=\"2017\">2017</option><option value=\"2018\">2018</option><option
+        value=\"2019\">2019</option><option value=\"2020\">2020</option><option value=\"2021\">2021</option><option
+        value=\"2022\">2022</option><option value=\"2023\">2023</option><option value=\"2024\">2024</option><option
+        value=\"2025\" selected=\"selected\">2025</option></select></div>\n\t<div
+        class=\"col-auto\"><select id=\"if_periodeAnnees_anneeFin\" name=\"if[periodeAnnees][anneeFin]\"
+        aria-label=\"Ann\xE9e de fin de p\xE9riode\" class=\"form-select\"><option
+        value=\"\">Fin :</option><option value=\"2026\">2026</option><option value=\"2025\"
+        selected=\"selected\">2025</option><option value=\"2024\">2024</option><option
+        value=\"2023\">2023</option><option value=\"2022\">2022</option><option value=\"2021\">2021</option><option
+        value=\"2020\">2020</option><option value=\"2019\">2019</option><option value=\"2018\">2018</option><option
+        value=\"2017\">2017</option><option value=\"2016\">2016</option><option value=\"2015\">2015</option><option
+        value=\"2014\">2014</option><option value=\"2013\">2013</option><option value=\"2012\">2012</option><option
+        value=\"2011\">2011</option><option value=\"2010\">2010</option><option value=\"2009\">2009</option><option
+        value=\"2008\">2008</option><option value=\"2007\">2007</option><option value=\"2006\">2006</option><option
+        value=\"2005\">2005</option><option value=\"2004\">2004</option><option value=\"2003\">2003</option><option
+        value=\"2002\">2002</option><option value=\"2001\">2001</option><option value=\"2000\">2000</option><option
+        value=\"1999\">1999</option><option value=\"1998\">1998</option><option value=\"1997\">1997</option><option
+        value=\"1996\">1996</option><option value=\"1995\">1995</option><option value=\"1994\">1994</option><option
+        value=\"1993\">1993</option><option value=\"1992\">1992</option><option value=\"1991\">1991</option><option
+        value=\"1990\">1990</option><option value=\"1989\">1989</option><option value=\"1988\">1988</option><option
+        value=\"1987\">1987</option><option value=\"1986\">1986</option><option value=\"1985\">1985</option><option
+        value=\"1984\">1984</option><option value=\"1983\">1983</option><option value=\"1982\">1982</option><option
+        value=\"1981\">1981</option><option value=\"1980\">1980</option><option value=\"1979\">1979</option><option
+        value=\"1978\">1978</option><option value=\"1977\">1977</option><option value=\"1976\">1976</option><option
+        value=\"1975\">1975</option><option value=\"1974\">1974</option></select></div>\n
+        \   \n    \n</div>\n</div></div>\n                </div>\n                <div
+        id=\"divCritere-heures\"\n                    class=\"div-critere\"\n                    style=\"display:
+        none;\"\n                    data-id=\"heures\">\n                        <div
+        class=\"row mb-3 form-inline\"><label class=\"col-form-label col-md-5\" for=\"if_heureDeb\">Heure,
+        de :</label><div class=\"col-md-7\">\n            <div class=\"row g-1 align-items-center\">\n
+        \               <div class=\"col-auto\"><input type=\"number\" id=\"if_heureDeb\"
+        name=\"if[heureDeb]\" aria-label=\"Heure de d\xE9but de p\xE9riode\" min=\"0\"
+        max=\"23\" maxlength=\"2\" style=\"width: 60px\" class=\"form-control\" /></div>\n
+        \               <div class=\"col-auto\">\n                    <label class=\"col-form-label\"
+        for=\"if_heureFin\">\n                        &nbsp;\xE0 :\n                    </label>\n
+        \               </div>\n                <div class=\"col-auto\">\n                <input
+        type=\"number\" id=\"if_heureFin\" name=\"if[heureFin]\" aria-label=\"Heure
+        de fin de p\xE9riode\" min=\"0\" max=\"23\" maxlength=\"2\" style=\"width:
+        60px\" class=\"form-control\" /></div>\n                <div class=\"col-auto\">\n
+        \                   <span class=\"form-text\">H</span>\n                </div>\n
+        \           </div>\n        </div>\n    </div>\n                </div>\n                <div
+        id=\"divCritere-surfaces\"\n                    class=\"div-critere\"\n                    style=\"display:
+        none;\"\n                    data-id=\"surfaces\">\n                        <div
+        class=\"row mb-3 form-inline\"><label class=\"col-form-label col-md-5\" for=\"if_surfaceDe\">Surface
+        parcourue :</label><div class=\"col-md-7\">\n            <div class=\"row
+        g-1 align-items-center\">\n                <div class=\"col-auto\">\n                    <label
+        for=\"if_surfaceA\">de :</label>\n                </div>\n                <div
+        class=\"col-auto\">\n                    <select id=\"if_surfaceDeInc\" name=\"if[surfaceDeInc]\"
+        aria-label=\"Inclus ou pas la surface minimum\" class=\"ignore form-select\"><option
+        value=\"1\">[</option><option value=\"0\">]</option></select>\n                </div>\n
+        \               <div class=\"col-auto\"><input type=\"text\" id=\"if_surfaceDe\"
+        name=\"if[surfaceDe]\" aria-label=\"Surface minimum\" inputmode=\"decimal\"
+        style=\"width: 70px\" class=\"form-control\" /></div>\n                <div
+        class=\"col-auto\">\n                    <span class=\"form-text\">ha</span>\n
+        \               </div>\n            </div><div class=\"row g-1 align-items-center\">\n
+        \               <div class=\"col-auto\">\n                    <label for=\"if_surfaceA\">&nbsp;&nbsp;\xE0
+        :</label>\n                </div>\n                <div class=\"col-auto\">\n
+        \                   <input type=\"text\" id=\"if_surfaceA\" name=\"if[surfaceA]\"
+        aria-label=\"Surface maximale\" inputmode=\"decimal\" style=\"width: 70px\"
+        class=\"form-control\" /></div>\n                <div class=\"col-auto\">\n
+        \                   <span class=\"form-text\">ha</span>\n                </div>\n
+        \               <div class=\"col-auto\">\n                    <select id=\"if_surfaceAInc\"
+        name=\"if[surfaceAInc]\" aria-label=\"Inclus ou pas la surface maximale\"
+        class=\"ignore form-select\"><option value=\"1\">]</option><option value=\"0\">[</option></select></div>\n
+        \           </div></div>\n    </div>\n                </div>\n                <div
+        id=\"divCritere-localisation\"\n                    class=\"div-critere\"\n
+        \                   style=\"display: none;\"\n                    data-id=\"localisation\">\n
+        \                   <div class=\"row\">\n        <label class=\"col-md-5 col-form-label\">France
+        enti\xE8re :</label>\n        <div class=\"col-md-7 form-control-static\"><input
+        type=\"checkbox\" id=\"if_fr\" name=\"if[fr]\" aria-label=\"Recherche sur
+        la France enti\xE8re\" class=\"ignore\" value=\"1\" /></div>\n    </div>\n
+        \                   <div class=\"mb-3 row\"><label class=\"col-form-label
+        col-md-5\" for=\"if_zone\">Zone :</label><div class=\"col-md-7\"><select id=\"if_zone\"
+        name=\"if[zone]\" aria-label=\"Recherche sur une zone\" class=\"form-select\"><option
+        value=\"\">-</option><option value=\"1\">Aire M\xE9diterran\xE9enne</option><option
+        value=\"19\">Aire M\xE9diterran\xE9enne et Aquitaine/GIP ATGeRi</option><option
+        value=\"3\">Aire M\xE9diterran\xE9enne et d\xE9fense Sud-Ouest</option><option
+        value=\"20\">Aquitaine/GIP ATGeRi</option><option value=\"14\">D\xE9partements
+        d&#039;outre-mer</option><option value=\"16\">France hors aire M\xE9diterran\xE9enne
+        et Aquitaine</option><option value=\"13\">France m\xE9tropolitaine</option><option
+        value=\"15\">France m\xE9tropolitaine hors aire M\xE9diterran\xE9enne et Aquitaine</option><option
+        value=\"4\">France sauf aire M\xE9diterran\xE9enne et d\xE9fense Sud-Ouest</option><option
+        value=\"5\">Sud-Ouest (art. L.321-6 du code forestier)</option><option value=\"21\">Zone
+        de comp\xE9tence DPFM</option><option value=\"9\">Zone de d\xE9fense Est</option><option
+        value=\"7\">Zone de d\xE9fense \xCEle-de-France</option><option value=\"6\">Zone
+        de d\xE9fense Nord</option><option value=\"8\">Zone de d\xE9fense Ouest</option><option
+        value=\"17\">Zone de d\xE9fense Sud</option><option value=\"10\">Zone de d\xE9fense
+        Sud-Est</option><option value=\"18\">Zone de d\xE9fense Sud-Ouest</option></select></div></div>\n
+        \                   <div class=\"mb-3 row\"><label class=\"col-form-label
+        col-md-5\" for=\"if_ra\">R\xE9gion administrative :</label><div class=\"col-md-7\"><select
+        id=\"if_ra\" name=\"if[ra]\" aria-label=\"Recherche sur une r\xE9gion administrative\"
+        class=\"form-select\"><option value=\"\">-</option><option value=\"84\">AUVERGNE-RH\xD4NE-ALPES</option><option
+        value=\"27\">BOURGOGNE-FRANCHE-COMT\xC9</option><option value=\"53\">BRETAGNE</option><option
+        value=\"24\">CENTRE-VAL DE LOIRE</option><option value=\"94\">CORSE</option><option
+        value=\"44\">GRAND-EST</option><option value=\"01\">GUADELOUPE</option><option
+        value=\"03\">GUYANE</option><option value=\"32\">HAUTS-DE-FRANCE</option><option
+        value=\"11\">ILE-DE-FRANCE</option><option value=\"04\">LA R\xC9UNION</option><option
+        value=\"02\">MARTINIQUE</option><option value=\"06\">MAYOTTE</option><option
+        value=\"28\">NORMANDIE</option><option value=\"75\">NOUVELLE-AQUITAINE</option><option
+        value=\"76\">OCCITANIE</option><option value=\"52\">PAYS DE LA LOIRE</option><option
+        value=\"93\">PROVENCE-ALPES-COTE D&#039;AZUR</option></select></div></div>\n
+        \                   <div class=\"mb-3 row\"><legend class=\"col-form-label
+        col-md-5\">D\xE9partement(s) :</legend><div class=\"col-md-7\">    <input
+        type=\"text\" id=\"if_deprts_value_autocomplete\" data-route=\"app-deprts-json\"\n
+        \       class=\"form-control dropdown-toggle\"\n        data-bs-toggle=\"dropdown\"\n
+        \       data-bs-auto-close=\"outside\"\n    >\n    <ul class=\"dropdown-menu
+        scrollable\"></ul>\n    <div id=\"if_deprts_value_selected\"></div>\n    <input
+        type=\"hidden\" id=\"if_deprts_value\" name=\"if[deprts][value]\" value=\"13\"
+        />\n    \n</div></div>\n                    <div class=\"mb-3 row\"><label
+        class=\"col-form-label col-md-5\" for=\"if_commune\">Code INSEE :</label><div
+        class=\"col-md-7\">        <input type=\"text\" id=\"if_commune\" name=\"if[commune]\"
+        aria-label=\"Recherche sur une commune\" data-route=\"app-communes-json\"
+        class=\"form-control\" />\n    <div class=\"hidden no-result\" data-parent=\"if_commune\">\n
+        \       Aucune commune trouv\xE9e\n    </div>\n\n</div></div>\n                    <div
+        class=\"mb-3 row\"><legend class=\"col-form-label col-md-5\">S\xE9lection
+        par un rectangle :</legend><div class=\"col-md-7\">    <div class=\"input-group\">\n
+        \       <input type=\"text\" readonly class=\"form-control ignore\" id=\"if_bbox_state\"
+        value=\"...\"\n            aria-label=\"Coordonn\xE9es de la zone s\xE9lectionn\xE9e
+        sur la carte\">\n        <button id=\"if_bbox_btn_delete\" class=\"btn btn-outline-secondary\"\n
+        \           style=\"display: none\"\n            type=\"button\" data-bs-toggle=\"tooltip\"
+        data-title=\"Supprimer le rectangle de s\xE9lection\"\n        >\n            <i
+        class=\"bi bi-x-circle\"></i>\n        </button>\n        <button id=\"if_bbox_btn_add\"
+        class=\"btn btn-outline-secondary\" type=\"button\"\n            data-bs-toggle=\"tooltip\"
+        data-title=\"S\xE9lectionner les fiches par trac\xE9 d\u2019un rectangle sur
+        la carte\"\n        >\n            <i class=\"bi bi-bounding-box-circles\"></i>\n
+        \       </button>\n    </div>\n    \n    <input type=\"hidden\" id=\"if_bbox_value\"
+        name=\"if[bbox][value]\" />\n</div></div>\n                </div>\n                <div
+        id=\"divCritereAucun\" class=\"hidden\">\n                    Aucun crit\xE8re\n
+        \               </div>\n                <div class=\"btn-toolbar justify-content-end\"
+        role=\"toolbar\"\n                    aria-label=\"Boutons de soumission des
+        crit\xE8res de s\xE9lection\"\n                >\n                    <div
+        id=\"divCriteresSubmit\" class=\"btn-group\" role=\"group\">\n                        <button
+        type=\"submit\" id=\"if_submit\" name=\"if[submit]\" aria-label=\"Soumission
+        du formulaire\" class=\"btn btn-outline-primary btn\">Filtrer</button>\n                        <button
+        type=\"submit\" id=\"if_submitDefault\" name=\"if[submitDefault]\" aria-label=\"Soumission
+        du formulaire avec les crit\xE8res par d\xE9faut\" class=\"btn btn-outline-primary
+        btn\">Par d\xE9faut</button>\n                    </div>\n                </div>\n
+        \               </form>\n            </div>\n        </div>\n\n        <div
+        id=\"dateAlerteDeb_tooltip\" class=\"hidden\">\n            <b>Premi\xE8re
+        campagne de saisie :</b> 1973<br />\n            <b>Ann\xE9e(s) en cours de
+        saisie :</b> 2026<br />\n            Les ann\xE9es en cours de saisie ne sont
+        pas diffus\xE9es.\n        </div>\n\n        <h1 class=\"cached\">\n            R\xE9sultat
+        de la s\xE9lection\n        </h1>\n\n        <a id=\"tab\"></a>\n        <div
+        class=\"table-container\">\n            <table id=\"incendies-table\" class=\"table
+        table-striped table-borderless\">\n                <thead class=\"sticky-top\">\n
+        \                   <tr>\n                        <td>\n                            <input
+        class=\"form-check-input\" type=\"checkbox\"\n                                value=\"1\"
+        \                               aria-label=\"S\xE9lectionner ou d\xE9s\xE9lectionner
+        tous les incendies du tableau\"\n                            >\n                        </td>\n
+        \                       <td></td>\n                        <th>\n                            <a
+        href=\"/incendies?sort=i.annee&amp;direction=desc#tab\" class=\"asc\">Ann\xE9e</a>\n\n
+        \                       </th>\n                        <th>\n                            <a
+        href=\"/incendies?sort=i.premAlerte#tab\" class=\"sortable\">Alerte</a>\n\n
+        \                       </th>\n                        <th>\n                            <a
+        href=\"/incendies?sort=i.deprt#tab\" class=\"sortable\">D\xE9partement</a>\n\n
+        \                       </th>\n                        <th>\n                            <a
+        href=\"/incendies?sort=libCommune#tab\" class=\"sortable\">Commune</a>\n\n
+        \                       </th>\n                        <th class=\"right\">\n
+        \                           <a href=\"/incendies?sort=i.sTotal#tab\" class=\"sortable\">Surface
+        (ha)</a>\n\n                        </th>\n                        <th>\n
+        \                           <a href=\"/incendies?sort=libPCauseGp#tab\" class=\"sortable\">Nature</a>\n\n
+        \                       </th>\n                        <th>\n                            Pr\xE9cision
+        de la donn\xE9e\n\n                        </th>\n                    </tr>\n
+        \               </thead>\n                <tbody>\n                                                                        <tr>\n
+        \                               <td>\n                                    <input
+        class=\"form-check-input\" type=\"checkbox\" value=\"1\"\n                                        aria-label=\"S\xE9lectionner
+        ou d\xE9s\xE9lectionner l'incendie 2025-421\"\n                                    >\n
+        \                               </td>\n                                <td>\n
+        \                                   <a href=\"#\" class=\"eye\" data-bs-toggle=\"tooltip\"\n
+        \                                       data-annee=\"2025\" data-n=\"421\"\n
+        \                                       title=\"Aper\xE7u de la fiche 2025-421\"\n
+        \                                       role=\"button\" aria-haspopup=\"dialog\"
+        aria-controls=\"modalIncendie\"\n                                    >\n                                        <span
+        class=\"bi bi-eye\"></span><span class=\"hide\">Aper\xE7u de la fiche 2025-421\"</span>\n
+        \                                   </a>\n                                    <a
+        href=\"/incendie/2025/421\"\n                                        data-bs-toggle=\"tooltip\"\n
+        \                                       title=\"Consulter la fiche\">\n                                        <span
+        class=\"bi bi-search\"></span><span class=\"hide\">Consulter la fiche 2025-421</span>\n
+        \                                   </a>\n                                                                            <a
+        data-id=\"635237\"\n                                            data-insee=\"13047\"\n
+        \                                           data-bs-toggle=\"tooltip\"\n                                            title=\"Centrer
+        la carte sur le chef-lieu\"\n                                            data-wkt=\"SRID=4326;POINT(4.989813266490418
+        43.51696496138736)\"\n                                            class=\"targetIncendie
+        disabled\">\n                                            <span class=\"bi
+        bi-bank\"></span><span class=\"hide\">Centrer la carte sur le chef-lieu</span>\n
+        \                                       </a>\n                                                                    </td>\n
+        \                               <td>\n                                    2025\n
+        \                               </td>\n                                <td>\n
+        \                                   <span>\n                                        04/01/2025
+        21:48\n                                    </span>\n                                </td>\n
+        \                               <td>\n                                    <span
+        data-bs-toggle=\"tooltip\"\n                                        title=\"BOUCHES-DU-RHONE\">\n
+        \                                       13\n                                    </span>\n
+        \                               </td>\n                                <td>\n
+        \                                   <span data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n
+        \                                       Istres\n                                    </span>\n
+        \                                   <div class=\"hidden\">\n                                        <div>\n
+        \                                           <strong>INSEE :</strong>\n                                            13047\n
+        \                                       </div>\n                                    </div>\n
+        \                               </td>\n                                <td
+        class=\"right\">\n                                                                            <span
+        data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n                                            0.0200\n
+        \                                       </span>\n                                        <div
+        class=\"hidden\">\n                                            <div class=\"text-right\">\n
+        \                                               <div>\n                                                    <strong>For\xEAt
+        :</strong>\n                                                    0.0173 ha\n
+        \                                               </div>\n                                                <div>\n
+        \                                                   <strong>\n                                                        Autres
+        terres bois\xE9es :\n                                                    </strong>\n
+        \                                                   0.0000 ha\n                                                </div>\n
+        \                                                                                                   <div>\n
+        \                                                       <strong>Non bois\xE9es
+        :</strong>\n                                                        0.0000
+        ha\n                                                    </div>\n                                                                                            </div>\n
+        \                                       </div>\n                                                                    </td>\n
+        \                               <td>\n                                                                            Malveillance\n
+        \                                                                   </td>\n
+        \                               <td>\n                                                                            -\n
+        \                                                                   </td>\n
+        \                           </tr>\n                                                    <tr>\n
+        \                               <td>\n                                    <input
+        class=\"form-check-input\" type=\"checkbox\" value=\"1\"\n                                        aria-label=\"S\xE9lectionner
+        ou d\xE9s\xE9lectionner l'incendie 2025-1492\"\n                                    >\n
+        \                               </td>\n                                <td>\n
+        \                                   <a href=\"#\" class=\"eye\" data-bs-toggle=\"tooltip\"\n
+        \                                       data-annee=\"2025\" data-n=\"1492\"\n
+        \                                       title=\"Aper\xE7u de la fiche 2025-1492\"\n
+        \                                       role=\"button\" aria-haspopup=\"dialog\"
+        aria-controls=\"modalIncendie\"\n                                    >\n                                        <span
+        class=\"bi bi-eye\"></span><span class=\"hide\">Aper\xE7u de la fiche 2025-1492\"</span>\n
+        \                                   </a>\n                                    <a
+        href=\"/incendie/2025/1492\"\n                                        data-bs-toggle=\"tooltip\"\n
+        \                                       title=\"Consulter la fiche\">\n                                        <span
+        class=\"bi bi-search\"></span><span class=\"hide\">Consulter la fiche 2025-1492</span>\n
+        \                                   </a>\n                                                                            <a
+        data-id=\"637794\"\n                                            data-insee=\"13091\"\n
+        \                                           data-bs-toggle=\"tooltip\"\n                                            title=\"Centrer
+        la carte sur le chef-lieu\"\n                                            data-wkt=\"SRID=4326;POINT(5.298032726519053
+        43.62096085136307)\"\n                                            class=\"targetIncendie
+        disabled\">\n                                            <span class=\"bi
+        bi-bank\"></span><span class=\"hide\">Centrer la carte sur le chef-lieu</span>\n
+        \                                       </a>\n                                                                    </td>\n
+        \                               <td>\n                                    2025\n
+        \                               </td>\n                                <td>\n
+        \                                   <span>\n                                        06/01/2025
+        17:09\n                                    </span>\n                                </td>\n
+        \                               <td>\n                                    <span
+        data-bs-toggle=\"tooltip\"\n                                        title=\"BOUCHES-DU-RHONE\">\n
+        \                                       13\n                                    </span>\n
+        \                               </td>\n                                <td>\n
+        \                                   <span data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n
+        \                                       Saint-Cannat\n                                    </span>\n
+        \                                   <div class=\"hidden\">\n                                        <div>\n
+        \                                           <strong>INSEE :</strong>\n                                            13091\n
+        \                                       </div>\n                                    </div>\n
+        \                               </td>\n                                <td
+        class=\"right\">\n                                                                            <span
+        data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n                                            0.0020\n
+        \                                       </span>\n                                        <div
+        class=\"hidden\">\n                                            <div class=\"text-right\">\n
+        \                                               <div>\n                                                    <strong>For\xEAt
+        :</strong>\n                                                    0.0020 ha\n
+        \                                               </div>\n                                                <div>\n
+        \                                                   <strong>\n                                                        Autres
+        terres bois\xE9es :\n                                                    </strong>\n
+        \                                                   0.0000 ha\n                                                </div>\n
+        \                                                                                                   <div>\n
+        \                                                       <strong>Non bois\xE9es
+        :</strong>\n                                                        0.0000
+        ha\n                                                    </div>\n                                                                                            </div>\n
+        \                                       </div>\n                                                                    </td>\n
+        \                               <td>\n                                                                            Accidentelle\n
+        \                                                                   </td>\n
+        \                               <td>\n                                                                            -\n
+        \                                                                   </td>\n
+        \                           </tr>\n                                                    <tr>\n
+        \                               <td>\n                                    <input
+        class=\"form-check-input\" type=\"checkbox\" value=\"1\"\n                                        aria-label=\"S\xE9lectionner
+        ou d\xE9s\xE9lectionner l'incendie 2025-1495\"\n                                    >\n
+        \                               </td>\n                                <td>\n
+        \                                   <a href=\"#\" class=\"eye\" data-bs-toggle=\"tooltip\"\n
+        \                                       data-annee=\"2025\" data-n=\"1495\"\n
+        \                                       title=\"Aper\xE7u de la fiche 2025-1495\"\n
+        \                                       role=\"button\" aria-haspopup=\"dialog\"
+        aria-controls=\"modalIncendie\"\n                                    >\n                                        <span
+        class=\"bi bi-eye\"></span><span class=\"hide\">Aper\xE7u de la fiche 2025-1495\"</span>\n
+        \                                   </a>\n                                    <a
+        href=\"/incendie/2025/1495\"\n                                        data-bs-toggle=\"tooltip\"\n
+        \                                       title=\"Consulter la fiche\">\n                                        <span
+        class=\"bi bi-search\"></span><span class=\"hide\">Consulter la fiche 2025-1495</span>\n
+        \                                   </a>\n                                                                            <a
+        data-id=\"637797\"\n                                            data-insee=\"13005\"\n
+        \                                           data-bs-toggle=\"tooltip\"\n                                            title=\"Centrer
+        la carte sur le chef-lieu\"\n                                            data-wkt=\"SRID=4326;POINT(5.569489622564783
+        43.29236802790372)\"\n                                            class=\"targetIncendie
+        disabled\">\n                                            <span class=\"bi
+        bi-bank\"></span><span class=\"hide\">Centrer la carte sur le chef-lieu</span>\n
+        \                                       </a>\n                                                                    </td>\n
+        \                               <td>\n                                    2025\n
+        \                               </td>\n                                <td>\n
+        \                                   <span>\n                                        14/01/2025
+        07:17\n                                    </span>\n                                </td>\n
+        \                               <td>\n                                    <span
+        data-bs-toggle=\"tooltip\"\n                                        title=\"BOUCHES-DU-RHONE\">\n
+        \                                       13\n                                    </span>\n
+        \                               </td>\n                                <td>\n
+        \                                   <span data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n
+        \                                       Aubagne\n                                    </span>\n
+        \                                   <div class=\"hidden\">\n                                        <div>\n
+        \                                           <strong>INSEE :</strong>\n                                            13005\n
+        \                                       </div>\n                                    </div>\n
+        \                               </td>\n                                <td
+        class=\"right\">\n                                                                            <span
+        data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n                                            0.0100\n
+        \                                       </span>\n                                        <div
+        class=\"hidden\">\n                                            <div class=\"text-right\">\n
+        \                                               <div>\n                                                    <strong>For\xEAt
+        :</strong>\n                                                    0.0100 ha\n
+        \                                               </div>\n                                                <div>\n
+        \                                                   <strong>\n                                                        Autres
+        terres bois\xE9es :\n                                                    </strong>\n
+        \                                                   0.0000 ha\n                                                </div>\n
+        \                                                                                                   <div>\n
+        \                                                       <strong>Non bois\xE9es
+        :</strong>\n                                                        0.0000
+        ha\n                                                    </div>\n                                                                                            </div>\n
+        \                                       </div>\n                                                                    </td>\n
+        \                               <td>\n                                                                            Involontaire
+        (travaux)\n                                                                    </td>\n
+        \                               <td>\n                                                                            -\n
+        \                                                                   </td>\n
+        \                           </tr>\n                                                    <tr>\n
+        \                               <td>\n                                    <input
+        class=\"form-check-input\" type=\"checkbox\" value=\"1\"\n                                        aria-label=\"S\xE9lectionner
+        ou d\xE9s\xE9lectionner l'incendie 2025-1491\"\n                                    >\n
+        \                               </td>\n                                <td>\n
+        \                                   <a href=\"#\" class=\"eye\" data-bs-toggle=\"tooltip\"\n
+        \                                       data-annee=\"2025\" data-n=\"1491\"\n
+        \                                       title=\"Aper\xE7u de la fiche 2025-1491\"\n
+        \                                       role=\"button\" aria-haspopup=\"dialog\"
+        aria-controls=\"modalIncendie\"\n                                    >\n                                        <span
+        class=\"bi bi-eye\"></span><span class=\"hide\">Aper\xE7u de la fiche 2025-1491\"</span>\n
+        \                                   </a>\n                                    <a
+        href=\"/incendie/2025/1491\"\n                                        data-bs-toggle=\"tooltip\"\n
+        \                                       title=\"Consulter la fiche\">\n                                        <span
+        class=\"bi bi-search\"></span><span class=\"hide\">Consulter la fiche 2025-1491</span>\n
+        \                                   </a>\n                                                                            <a
+        data-id=\"637793\"\n                                            data-insee=\"13001\"\n
+        \                                           data-bs-toggle=\"tooltip\"\n                                            title=\"Centrer
+        la carte sur le chef-lieu\"\n                                            data-wkt=\"SRID=4326;POINT(5.447376270651019
+        43.529850239736376)\"\n                                            class=\"targetIncendie
+        disabled\">\n                                            <span class=\"bi
+        bi-bank\"></span><span class=\"hide\">Centrer la carte sur le chef-lieu</span>\n
+        \                                       </a>\n                                                                    </td>\n
+        \                               <td>\n                                    2025\n
+        \                               </td>\n                                <td>\n
+        \                                   <span>\n                                        19/01/2025
+        13:50\n                                    </span>\n                                </td>\n
+        \                               <td>\n                                    <span
+        data-bs-toggle=\"tooltip\"\n                                        title=\"BOUCHES-DU-RHONE\">\n
+        \                                       13\n                                    </span>\n
+        \                               </td>\n                                <td>\n
+        \                                   <span data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n
+        \                                       Aix-en-Provence\n                                    </span>\n
+        \                                   <div class=\"hidden\">\n                                        <div>\n
+        \                                           <strong>INSEE :</strong>\n                                            13001\n
+        \                                       </div>\n                                    </div>\n
+        \                               </td>\n                                <td
+        class=\"right\">\n                                                                            <span
+        data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n                                            0.0005\n
+        \                                       </span>\n                                        <div
+        class=\"hidden\">\n                                            <div class=\"text-right\">\n
+        \                                               <div>\n                                                    <strong>For\xEAt
+        :</strong>\n                                                    0.0005 ha\n
+        \                                               </div>\n                                                <div>\n
+        \                                                   <strong>\n                                                        Autres
+        terres bois\xE9es :\n                                                    </strong>\n
+        \                                                   0.0000 ha\n                                                </div>\n
+        \                                                                                                   <div>\n
+        \                                                       <strong>Non bois\xE9es
+        :</strong>\n                                                        0.0000
+        ha\n                                                    </div>\n                                                                                            </div>\n
+        \                                       </div>\n                                                                    </td>\n
+        \                               <td>\n                                                                            Involontaire
+        (particulier)\n                                                                    </td>\n
+        \                               <td>\n                                                                            -\n
+        \                                                                   </td>\n
+        \                           </tr>\n                                                    <tr>\n
+        \                               <td>\n                                    <input
+        class=\"form-check-input\" type=\"checkbox\" value=\"1\"\n                                        aria-label=\"S\xE9lectionner
+        ou d\xE9s\xE9lectionner l'incendie 2025-1506\"\n                                    >\n
+        \                               </td>\n                                <td>\n
+        \                                   <a href=\"#\" class=\"eye\" data-bs-toggle=\"tooltip\"\n
+        \                                       data-annee=\"2025\" data-n=\"1506\"\n
+        \                                       title=\"Aper\xE7u de la fiche 2025-1506\"\n
+        \                                       role=\"button\" aria-haspopup=\"dialog\"
+        aria-controls=\"modalIncendie\"\n                                    >\n                                        <span
+        class=\"bi bi-eye\"></span><span class=\"hide\">Aper\xE7u de la fiche 2025-1506\"</span>\n
+        \                                   </a>\n                                    <a
+        href=\"/incendie/2025/1506\"\n                                        data-bs-toggle=\"tooltip\"\n
+        \                                       title=\"Consulter la fiche\">\n                                        <span
+        class=\"bi bi-search\"></span><span class=\"hide\">Consulter la fiche 2025-1506</span>\n
+        \                                   </a>\n                                                                            <a
+        data-id=\"637808\"\n                                            data-insee=\"13063\"\n
+        \                                           data-bs-toggle=\"tooltip\"\n                                            title=\"Centrer
+        la carte sur le chef-lieu\"\n                                            data-wkt=\"SRID=4326;POINT(5.001167399586616
+        43.58051896363649)\"\n                                            class=\"targetIncendie
+        disabled\">\n                                            <span class=\"bi
+        bi-bank\"></span><span class=\"hide\">Centrer la carte sur le chef-lieu</span>\n
+        \                                       </a>\n                                                                    </td>\n
+        \                               <td>\n                                    2025\n
+        \                               </td>\n                                <td>\n
+        \                                   <span>\n                                        25/01/2025
+        17:32\n                                    </span>\n                                </td>\n
+        \                               <td>\n                                    <span
+        data-bs-toggle=\"tooltip\"\n                                        title=\"BOUCHES-DU-RHONE\">\n
+        \                                       13\n                                    </span>\n
+        \                               </td>\n                                <td>\n
+        \                                   <span data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n
+        \                                       Miramas\n                                    </span>\n
+        \                                   <div class=\"hidden\">\n                                        <div>\n
+        \                                           <strong>INSEE :</strong>\n                                            13063\n
+        \                                       </div>\n                                    </div>\n
+        \                               </td>\n                                <td
+        class=\"right\">\n                                                                            <span
+        data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n                                            0.0001\n
+        \                                       </span>\n                                        <div
+        class=\"hidden\">\n                                            <div class=\"text-right\">\n
+        \                                               <div>\n                                                    <strong>For\xEAt
+        :</strong>\n                                                    0.0001 ha\n
+        \                                               </div>\n                                                <div>\n
+        \                                                   <strong>\n                                                        Autres
+        terres bois\xE9es :\n                                                    </strong>\n
+        \                                                   0.0000 ha\n                                                </div>\n
+        \                                                                                                   <div>\n
+        \                                                       <strong>Non bois\xE9es
+        :</strong>\n                                                        0.0000
+        ha\n                                                    </div>\n                                                                                            </div>\n
+        \                                       </div>\n                                                                    </td>\n
+        \                               <td>\n                                                                            Malveillance\n
+        \                                                                   </td>\n
+        \                               <td>\n                                                                            -\n
+        \                                                                   </td>\n
+        \                           </tr>\n                                                    <tr>\n
+        \                               <td>\n                                    <input
+        class=\"form-check-input\" type=\"checkbox\" value=\"1\"\n                                        aria-label=\"S\xE9lectionner
+        ou d\xE9s\xE9lectionner l'incendie 2025-1511\"\n                                    >\n
+        \                               </td>\n                                <td>\n
+        \                                   <a href=\"#\" class=\"eye\" data-bs-toggle=\"tooltip\"\n
+        \                                       data-annee=\"2025\" data-n=\"1511\"\n
+        \                                       title=\"Aper\xE7u de la fiche 2025-1511\"\n
+        \                                       role=\"button\" aria-haspopup=\"dialog\"
+        aria-controls=\"modalIncendie\"\n                                    >\n                                        <span
+        class=\"bi bi-eye\"></span><span class=\"hide\">Aper\xE7u de la fiche 2025-1511\"</span>\n
+        \                                   </a>\n                                    <a
+        href=\"/incendie/2025/1511\"\n                                        data-bs-toggle=\"tooltip\"\n
+        \                                       title=\"Consulter la fiche\">\n                                        <span
+        class=\"bi bi-search\"></span><span class=\"hide\">Consulter la fiche 2025-1511</span>\n
+        \                                   </a>\n                                                                            <a
+        data-id=\"637813\"\n                                            data-insee=\"13004\"\n
+        \                                           data-bs-toggle=\"tooltip\"\n                                            title=\"Centrer
+        la carte sur le chef-lieu\"\n                                            data-wkt=\"SRID=4326;POINT(4.627381977374776
+        43.67680557440144)\"\n                                            class=\"targetIncendie
+        disabled\">\n                                            <span class=\"bi
+        bi-bank\"></span><span class=\"hide\">Centrer la carte sur le chef-lieu</span>\n
+        \                                       </a>\n                                                                    </td>\n
+        \                               <td>\n                                    2025\n
+        \                               </td>\n                                <td>\n
+        \                                   <span>\n                                        12/02/2025
+        02:22\n                                    </span>\n                                </td>\n
+        \                               <td>\n                                    <span
+        data-bs-toggle=\"tooltip\"\n                                        title=\"BOUCHES-DU-RHONE\">\n
+        \                                       13\n                                    </span>\n
+        \                               </td>\n                                <td>\n
+        \                                   <span data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n
+        \                                       Arles\n                                    </span>\n
+        \                                   <div class=\"hidden\">\n                                        <div>\n
+        \                                           <strong>INSEE :</strong>\n                                            13004\n
+        \                                       </div>\n                                    </div>\n
+        \                               </td>\n                                <td
+        class=\"right\">\n                                                                            <span
+        data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n                                            0.0001\n
+        \                                       </span>\n                                        <div
+        class=\"hidden\">\n                                            <div class=\"text-right\">\n
+        \                                               <div>\n                                                    <strong>For\xEAt
+        :</strong>\n                                                    0.0000 ha\n
+        \                                               </div>\n                                                <div>\n
+        \                                                   <strong>\n                                                        Autres
+        terres bois\xE9es :\n                                                    </strong>\n
+        \                                                   0.0000 ha\n                                                </div>\n
+        \                                                                                                   <div>\n
+        \                                                       <strong>Non bois\xE9es
+        :</strong>\n                                                        0.0000
+        ha\n                                                    </div>\n                                                                                            </div>\n
+        \                                       </div>\n                                                                    </td>\n
+        \                               <td>\n                                                                                                                        -\n
+        \                                                                                                           </td>\n
+        \                               <td>\n                                                                            -\n
+        \                                                                   </td>\n
+        \                           </tr>\n                                                    <tr>\n
+        \                               <td>\n                                    <input
+        class=\"form-check-input\" type=\"checkbox\" value=\"1\"\n                                        aria-label=\"S\xE9lectionner
+        ou d\xE9s\xE9lectionner l'incendie 2025-1540\"\n                                    >\n
+        \                               </td>\n                                <td>\n
+        \                                   <a href=\"#\" class=\"eye\" data-bs-toggle=\"tooltip\"\n
+        \                                       data-annee=\"2025\" data-n=\"1540\"\n
+        \                                       title=\"Aper\xE7u de la fiche 2025-1540\"\n
+        \                                       role=\"button\" aria-haspopup=\"dialog\"
+        aria-controls=\"modalIncendie\"\n                                    >\n                                        <span
+        class=\"bi bi-eye\"></span><span class=\"hide\">Aper\xE7u de la fiche 2025-1540\"</span>\n
+        \                                   </a>\n                                    <a
+        href=\"/incendie/2025/1540\"\n                                        data-bs-toggle=\"tooltip\"\n
+        \                                       title=\"Consulter la fiche\">\n                                        <span
+        class=\"bi bi-search\"></span><span class=\"hide\">Consulter la fiche 2025-1540</span>\n
+        \                                   </a>\n                                                                            <a
+        data-id=\"637842\"\n                                            data-insee=\"13062\"\n
+        \                                           data-bs-toggle=\"tooltip\"\n                                            title=\"Centrer
+        la carte sur le chef-lieu\"\n                                            data-wkt=\"SRID=4326;POINT(5.504723511894436
+        43.41395968667471)\"\n                                            class=\"targetIncendie
+        disabled\">\n                                            <span class=\"bi
+        bi-bank\"></span><span class=\"hide\">Centrer la carte sur le chef-lieu</span>\n
+        \                                       </a>\n                                                                    </td>\n
+        \                               <td>\n                                    2025\n
+        \                               </td>\n                                <td>\n
+        \                                   <span>\n                                        13/02/2025
+        14:20\n                                    </span>\n                                </td>\n
+        \                               <td>\n                                    <span
+        data-bs-toggle=\"tooltip\"\n                                        title=\"BOUCHES-DU-RHONE\">\n
+        \                                       13\n                                    </span>\n
+        \                               </td>\n                                <td>\n
+        \                                   <span data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n
+        \                                       Mimet\n                                    </span>\n
+        \                                   <div class=\"hidden\">\n                                        <div>\n
+        \                                           <strong>INSEE :</strong>\n                                            13062\n
+        \                                       </div>\n                                    </div>\n
+        \                               </td>\n                                <td
+        class=\"right\">\n                                                                            <span
+        data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n                                            0.0080\n
+        \                                       </span>\n                                        <div
+        class=\"hidden\">\n                                            <div class=\"text-right\">\n
+        \                                               <div>\n                                                    <strong>For\xEAt
+        :</strong>\n                                                    0.0080 ha\n
+        \                                               </div>\n                                                <div>\n
+        \                                                   <strong>\n                                                        Autres
+        terres bois\xE9es :\n                                                    </strong>\n
+        \                                                   0.0000 ha\n                                                </div>\n
+        \                                                                                                   <div>\n
+        \                                                       <strong>Non bois\xE9es
+        :</strong>\n                                                        0.0000
+        ha\n                                                    </div>\n                                                                                            </div>\n
+        \                                       </div>\n                                                                    </td>\n
+        \                               <td>\n                                                                            Accidentelle\n
+        \                                                                   </td>\n
+        \                               <td>\n                                                                            -\n
+        \                                                                   </td>\n
+        \                           </tr>\n                                                    <tr>\n
+        \                               <td>\n                                    <input
+        class=\"form-check-input\" type=\"checkbox\" value=\"1\"\n                                        aria-label=\"S\xE9lectionner
+        ou d\xE9s\xE9lectionner l'incendie 2025-1499\"\n                                    >\n
+        \                               </td>\n                                <td>\n
+        \                                   <a href=\"#\" class=\"eye\" data-bs-toggle=\"tooltip\"\n
+        \                                       data-annee=\"2025\" data-n=\"1499\"\n
+        \                                       title=\"Aper\xE7u de la fiche 2025-1499\"\n
+        \                                       role=\"button\" aria-haspopup=\"dialog\"
+        aria-controls=\"modalIncendie\"\n                                    >\n                                        <span
+        class=\"bi bi-eye\"></span><span class=\"hide\">Aper\xE7u de la fiche 2025-1499\"</span>\n
+        \                                   </a>\n                                    <a
+        href=\"/incendie/2025/1499\"\n                                        data-bs-toggle=\"tooltip\"\n
+        \                                       title=\"Consulter la fiche\">\n                                        <span
+        class=\"bi bi-search\"></span><span class=\"hide\">Consulter la fiche 2025-1499</span>\n
+        \                                   </a>\n                                                                            <a
+        data-id=\"637801\"\n                                            data-insee=\"13118\"\n
+        \                                           data-bs-toggle=\"tooltip\"\n                                            title=\"Centrer
+        la carte sur le chef-lieu\"\n                                            data-wkt=\"SRID=4326;POINT(5.251236949473655
+        43.55808476970572)\"\n                                            class=\"targetIncendie
+        disabled\">\n                                            <span class=\"bi
+        bi-bank\"></span><span class=\"hide\">Centrer la carte sur le chef-lieu</span>\n
+        \                                       </a>\n                                                                    </td>\n
+        \                               <td>\n                                    2025\n
+        \                               </td>\n                                <td>\n
+        \                                   <span>\n                                        17/02/2025
+        15:22\n                                    </span>\n                                </td>\n
+        \                               <td>\n                                    <span
+        data-bs-toggle=\"tooltip\"\n                                        title=\"BOUCHES-DU-RHONE\">\n
+        \                                       13\n                                    </span>\n
+        \                               </td>\n                                <td>\n
+        \                                   <span data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n
+        \                                       Coudoux\n                                    </span>\n
+        \                                   <div class=\"hidden\">\n                                        <div>\n
+        \                                           <strong>INSEE :</strong>\n                                            13118\n
+        \                                       </div>\n                                    </div>\n
+        \                               </td>\n                                <td
+        class=\"right\">\n                                                                            <span
+        data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n                                            0.0005\n
+        \                                       </span>\n                                        <div
+        class=\"hidden\">\n                                            <div class=\"text-right\">\n
+        \                                               <div>\n                                                    <strong>For\xEAt
+        :</strong>\n                                                    0.0005 ha\n
+        \                                               </div>\n                                                <div>\n
+        \                                                   <strong>\n                                                        Autres
+        terres bois\xE9es :\n                                                    </strong>\n
+        \                                                   0.0000 ha\n                                                </div>\n
+        \                                                                                                   <div>\n
+        \                                                       <strong>Non bois\xE9es
+        :</strong>\n                                                        0.0000
+        ha\n                                                    </div>\n                                                                                            </div>\n
+        \                                       </div>\n                                                                    </td>\n
+        \                               <td>\n                                                                                                                        -\n
+        \                                                                                                           </td>\n
+        \                               <td>\n                                                                            -\n
+        \                                                                   </td>\n
+        \                           </tr>\n                                                    <tr>\n
+        \                               <td>\n                                    <input
+        class=\"form-check-input\" type=\"checkbox\" value=\"1\"\n                                        aria-label=\"S\xE9lectionner
+        ou d\xE9s\xE9lectionner l'incendie 2025-1507\"\n                                    >\n
+        \                               </td>\n                                <td>\n
+        \                                   <a href=\"#\" class=\"eye\" data-bs-toggle=\"tooltip\"\n
+        \                                       data-annee=\"2025\" data-n=\"1507\"\n
+        \                                       title=\"Aper\xE7u de la fiche 2025-1507\"\n
+        \                                       role=\"button\" aria-haspopup=\"dialog\"
+        aria-controls=\"modalIncendie\"\n                                    >\n                                        <span
+        class=\"bi bi-eye\"></span><span class=\"hide\">Aper\xE7u de la fiche 2025-1507\"</span>\n
+        \                                   </a>\n                                    <a
+        href=\"/incendie/2025/1507\"\n                                        data-bs-toggle=\"tooltip\"\n
+        \                                       title=\"Consulter la fiche\">\n                                        <span
+        class=\"bi bi-search\"></span><span class=\"hide\">Consulter la fiche 2025-1507</span>\n
+        \                                   </a>\n                                                                            <a
+        data-id=\"637809\"\n                                            data-insee=\"13001\"\n
+        \                                           data-bs-toggle=\"tooltip\"\n                                            title=\"Centrer
+        la carte sur le chef-lieu\"\n                                            data-wkt=\"SRID=4326;POINT(5.447376270651019
+        43.529850239736376)\"\n                                            class=\"targetIncendie
+        disabled\">\n                                            <span class=\"bi
+        bi-bank\"></span><span class=\"hide\">Centrer la carte sur le chef-lieu</span>\n
+        \                                       </a>\n                                                                    </td>\n
+        \                               <td>\n                                    2025\n
+        \                               </td>\n                                <td>\n
+        \                                   <span>\n                                        17/02/2025
+        16:31\n                                    </span>\n                                </td>\n
+        \                               <td>\n                                    <span
+        data-bs-toggle=\"tooltip\"\n                                        title=\"BOUCHES-DU-RHONE\">\n
+        \                                       13\n                                    </span>\n
+        \                               </td>\n                                <td>\n
+        \                                   <span data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n
+        \                                       Aix-en-Provence\n                                    </span>\n
+        \                                   <div class=\"hidden\">\n                                        <div>\n
+        \                                           <strong>INSEE :</strong>\n                                            13001\n
+        \                                       </div>\n                                    </div>\n
+        \                               </td>\n                                <td
+        class=\"right\">\n                                                                            <span
+        data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n                                            0.0015\n
+        \                                       </span>\n                                        <div
+        class=\"hidden\">\n                                            <div class=\"text-right\">\n
+        \                                               <div>\n                                                    <strong>For\xEAt
+        :</strong>\n                                                    0.0015 ha\n
+        \                                               </div>\n                                                <div>\n
+        \                                                   <strong>\n                                                        Autres
+        terres bois\xE9es :\n                                                    </strong>\n
+        \                                                   0.0000 ha\n                                                </div>\n
+        \                                                                                                   <div>\n
+        \                                                       <strong>Non bois\xE9es
+        :</strong>\n                                                        0.0000
+        ha\n                                                    </div>\n                                                                                            </div>\n
+        \                                       </div>\n                                                                    </td>\n
+        \                               <td>\n                                                                            Accidentelle\n
+        \                                                                   </td>\n
+        \                               <td>\n                                                                            -\n
+        \                                                                   </td>\n
+        \                           </tr>\n                                                    <tr>\n
+        \                               <td>\n                                    <input
+        class=\"form-check-input\" type=\"checkbox\" value=\"1\"\n                                        aria-label=\"S\xE9lectionner
+        ou d\xE9s\xE9lectionner l'incendie 2025-1529\"\n                                    >\n
+        \                               </td>\n                                <td>\n
+        \                                   <a href=\"#\" class=\"eye\" data-bs-toggle=\"tooltip\"\n
+        \                                       data-annee=\"2025\" data-n=\"1529\"\n
+        \                                       title=\"Aper\xE7u de la fiche 2025-1529\"\n
+        \                                       role=\"button\" aria-haspopup=\"dialog\"
+        aria-controls=\"modalIncendie\"\n                                    >\n                                        <span
+        class=\"bi bi-eye\"></span><span class=\"hide\">Aper\xE7u de la fiche 2025-1529\"</span>\n
+        \                                   </a>\n                                    <a
+        href=\"/incendie/2025/1529\"\n                                        data-bs-toggle=\"tooltip\"\n
+        \                                       title=\"Consulter la fiche\">\n                                        <span
+        class=\"bi bi-search\"></span><span class=\"hide\">Consulter la fiche 2025-1529</span>\n
+        \                                   </a>\n                                                                            <a
+        data-id=\"637831\"\n                                            data-insee=\"13010\"\n
+        \                                           data-bs-toggle=\"tooltip\"\n                                            title=\"Centrer
+        la carte sur le chef-lieu\"\n                                            data-wkt=\"SRID=4326;POINT(4.746960148468542
+        43.8995947719022)\"\n                                            class=\"targetIncendie
+        disabled\">\n                                            <span class=\"bi
+        bi-bank\"></span><span class=\"hide\">Centrer la carte sur le chef-lieu</span>\n
+        \                                       </a>\n                                                                    </td>\n
+        \                               <td>\n                                    2025\n
+        \                               </td>\n                                <td>\n
+        \                                   <span>\n                                        28/02/2025
+        15:47\n                                    </span>\n                                </td>\n
+        \                               <td>\n                                    <span
+        data-bs-toggle=\"tooltip\"\n                                        title=\"BOUCHES-DU-RHONE\">\n
+        \                                       13\n                                    </span>\n
+        \                               </td>\n                                <td>\n
+        \                                   <span data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n
+        \                                       Barbentane\n                                    </span>\n
+        \                                   <div class=\"hidden\">\n                                        <div>\n
+        \                                           <strong>INSEE :</strong>\n                                            13010\n
+        \                                       </div>\n                                    </div>\n
+        \                               </td>\n                                <td
+        class=\"right\">\n                                                                            <span
+        data-bs-toggle=\"tooltip\" data-bs-html=\"true\">\n                                            0.1000\n
+        \                                       </span>\n                                        <div
+        class=\"hidden\">\n                                            <div class=\"text-right\">\n
+        \                                               <div>\n                                                    <strong>For\xEAt
+        :</strong>\n                                                    0.1000 ha\n
+        \                                               </div>\n                                                <div>\n
+        \                                                   <strong>\n                                                        Autres
+        terres bois\xE9es :\n                                                    </strong>\n
+        \                                                   0.0000 ha\n                                                </div>\n
+        \                                                                                                   <div>\n
+        \                                                       <strong>Non bois\xE9es
+        :</strong>\n                                                        0.0000
+        ha\n                                                    </div>\n                                                                                            </div>\n
+        \                                       </div>\n                                                                    </td>\n
+        \                               <td>\n                                                                            Malveillance\n
+        \                                                                   </td>\n
+        \                               <td>\n                                                                            -\n
+        \                                                                   </td>\n
+        \                           </tr>\n                                                            </tbody>\n
+        \               <tfoot>\n                    <tr>\n                        <td>\n
+        \                           <button id=\"btnTargets\" class=\"btn btn-primary
+        btnAction\" disabled=\"disabled\"\n                                title='Centrer
+        la carte sur les incendies s\xE9lectionn\xE9s' data-bs-toggle=\"tooltip\">\n
+        \                               <i class=\"bi bi-aspect-ratio\"></i>\n                            </bouton>\n
+        \                       </td>\n                        <td colspan=\"11\"></td>\n
+        \                   </tr>\n                </tfoot>\n            </table>\n
+        \       </div>\n\n        <div class=\"row\">\n            <div class=\"col-md-3\">\n
+        \               264 incendies\n                                                                            <div>\n
+        \                       <strong>\n                            T\xE9l\xE9charger
+        :\n                            <span class=\"d-inline-block\" tabindex=\"0\"
+        data-bs-toggle=\"tooltip\" title=\"S\xE9parateur point-virgule, nombre au
+        format fran\xE7ais\">\n                                <a href=\"/incendies/zip\"
+        class=\"btn btn-primary btn-xs \">CSV</a>\n                            </span>\n
+        \                       </strong>\n                    </div>\n                            </div>\n
+        \           <div class=\"col-md-6 center\">\n                <nav aria-label=\"Navigation
+        entre les pages du tableau\">\n    <ul class=\"pagination justify-content-center\">\n\n
+        \           <li class=\"page-item disabled\">\n            <span class=\"page-link\">&laquo;&nbsp;</span>\n
+        \       </li>\n    \n    \n                        <li class=\"page-item active\">\n
+        \               <span class=\"page-link\">1</span>\n            </li>\n        \n
+        \                       <li class=\"page-item\">\n                <a class=\"page-link\"
+        href=\"/incendies?sort=i.annee&amp;direction=asc&amp;page=2#tab\">2</a>\n
+        \           </li>\n        \n                        <li class=\"page-item\">\n
+        \               <a class=\"page-link\" href=\"/incendies?sort=i.annee&amp;direction=asc&amp;page=3#tab\">3</a>\n
+        \           </li>\n        \n                        <li class=\"page-item\">\n
+        \               <a class=\"page-link\" href=\"/incendies?sort=i.annee&amp;direction=asc&amp;page=4#tab\">4</a>\n
+        \           </li>\n        \n    \n                                        <li
+        class=\"page-item disabled\">\n                    <span class=\"page-link\">&hellip;</span>\n
+        \               </li>\n                            <li class=\"page-item\">\n
+        \           <a class=\"page-link\" href=\"/incendies?sort=i.annee&amp;direction=asc&amp;page=27#tab\">27</a>\n
+        \       </li>\n    \n            <li class=\"page-item\">\n            <a
+        class=\"page-link\" rel=\"next\" href=\"/incendies?sort=i.annee&amp;direction=asc&amp;page=2#tab\">&nbsp;&raquo;</a>\n
+        \       </li>\n        </ul>\n</nav>\n            </div>\n            <div
+        class=\"col-md-3 right\">\n                <label class=\"hide\" for=\"selectMaxLine\">Nombre
+        de ligne du tableau</label>\n<select id=\"selectMaxLine\" class=\"form-select\"
+        title=\"Nombre de lignes du tableau\" data-bs-toggle=\"tooltip\">\n            <option
+        value=\"10\"selected=\"selected\">10</option>\n        <option value=\"20\">20</option>\n
+        \       <option value=\"50\">50</option>\n        <option value=\"100\">100</option>\n
+        \       <option value=\"150\">150</option>\n        <option value=\"200\">200</option>\n
+        \   </select>\n\n<script>\n    document.getElementById(\"selectMaxLine\").addEventListener('change',\n
+        \                   function () {\n                document.location.href
+        = \"/incendies?max=\" + this.options[this.selectedIndex].value + \"#tab\";\n
+        \           }\n            );\n</script>\n            </div>\n        </div>\n\n
+        \       <h1 class=\"space-before\">\n            Synth\xE8se du tableau\n
+        \       </h1>\n\n        <!-- Synth\xE8se -->\n        <div id=\"synthese\"
+        class=\"row form-horizontal\">\n            <div class=\"col-md-6\">\n                <div
+        class=\"row\">\n                    <div class=\"col-md-6 col-form-label\">Surface
+        totale parcourue :</div>\n                    <div class=\"col-md-6 form-control-static\">\n
+        \                       1 002,5267 ha\n                        (&cong; 10,03
+        km<sup>2</sup>)\n                    </div>\n                </div>\n                            </div>\n
+        \           <div class=\"col-md-6\">\n                                            </div>\n
+        \       </div>\n        <!-- Fin Synth\xE8se -->\n    </main>\n\n    <div
+        id=\"modalIncendie\" class=\"modal\" tabindex=\"-1\" role=\"dialog\" aria-modal=\"true\"\n
+        \       aria-labelledby=\"Fiche incendie\" aria-hidden=\"true\"\n    >\n        <div
+        class=\"modal-dialog modal-lg modal-dialog-scrollable\" role=\"document\">\n
+        \           <div class=\"modal-content\">\n                <div class=\"modal-header\">\n
+        \                   <h1 class=\"modal-title\">Fiche incendie</h1>\n                    <div
+        class=\"navigation\">\n                        <button type=\"button\" class=\"btn
+        prev\" aria-label=\"Fiche incendie pr\xE9c\xE9dente\">\n                            <i
+        class=\"bi bi-caret-left-square\"></i>\n                        </button>\n
+        \                       <button type=\"button\" class=\"btn next\" aria-label=\"Fiche
+        incendie suivante\">\n                            <i class=\"bi bi-caret-right-square\"></i>\n
+        \                       </button>\n                    </div>\n                    <button
+        type=\"button\" class=\"btn-close\" data-dismiss=\"dialog\" data-bs-dismiss=\"modal\"
+        aria-label=\"Fermer la fen\xEAtre\"></button>\n                </div>\n                <div
+        class=\"modal-body\"></div>\n                <div class=\"modal-footer\">\n
+        \                   <button type=\"button\" class=\"btn btn-secondary\" data-bs-dismiss=\"modal\"
+        aria-label=\"Fermer la fen\xEAtre\">Fermer</button>\n                    <button
+        id=\"modalIncendieBtnView\" type=\"button\" class=\"btn btn-primary\" aria-label=\"Consulter
+        la fiche incendie\">Consulter</button>\n                </div>\n            </div>\n
+        \       </div>\n    </div>\n\n    <input type=\"hidden\" value=\"515117.80542733136,5338424.3736667475,632726.9210375751,5449917.3675168175\"
+        id=\"incendies_extent\" />\n    <input type=\"hidden\" value=\"470912.71403428924,5336715.535624922,647128.26071862,5453698.143222827\"
+        id=\"zonegeo_extent\" />\n\t\t</div>\n\n\t\t<footer role=\"contentinfo\">\n\t\t\t<div
+        class=\"container container-fixed\">\n\t\t\t\t<div class=\"mb-3\">\n\t\t\t\t\tCon\xE7u
+        et d\xE9velopp\xE9 par l'<a href=\"https://www.ign.fr/\" target=\"_blank\">\n\t\t\t\t\t\tIGN\n\t\t\t\t\t</a>.\n\t\t\t\t</div>\n\t\t\t\t<ul>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"/contact\">Contact</a>\n\t\t\t\t\t</li>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"/cookies\">\n\t\t\t\t\t\t\tCookies et statistiques\n\t\t\t\t\t\t</a>\n\t\t\t\t\t</li>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"/mentions-legales\">\n\t\t\t\t\t\t\tMentions l\xE9gales\n\t\t\t\t\t\t</a>\n\t\t\t\t\t</li>\n\t\t\t\t\t\t\t\t\t</ul>\n\t\t\t\t<ul>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"https://agriculture.gouv.fr/\" target=\"_blank\">\n\t\t\t\t\t\t\tAgriculture\n\t\t\t\t\t\t</a>\n\t\t\t\t\t</li>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"https://www.interieur.gouv.fr/\" target=\"_blank\">\n\t\t\t\t\t\t\tInt\xE9rieur\n\t\t\t\t\t\t</a>\n\t\t\t\t\t</li>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"https://www.data.gouv.fr/\" target=\"_blank\">\n\t\t\t\t\t\t\tdata.gouv.fr\n\t\t\t\t\t\t</a>\n\t\t\t\t\t</li>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"https://www.elysee.fr/\" target=\"_blank\">\n\t\t\t\t\t\t\tElysee.fr\n\t\t\t\t\t\t</a>\n\t\t\t\t\t</li>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"https://www.france.fr\" target=\"_blank\">\n\t\t\t\t\t\t\tfrance.fr\n\t\t\t\t\t\t</a>\n\t\t\t\t\t</li>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"https://www.gouvernement.fr\" target=\"_blank\">\n\t\t\t\t\t\t\tgouvernement.fr\n\t\t\t\t\t\t</a>\n\t\t\t\t\t</li>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"https://www.legifrance.gouv.fr/\" target=\"_blank\">\n\t\t\t\t\t\t\tlegifrance.gouv.fr\n\t\t\t\t\t\t</a>\n\t\t\t\t\t</li>\n\t\t\t\t\t<li>\n\t\t\t\t\t\t<a
+        href=\"https://service-public.gouv.fr\" target=\"_blank\">\n\t\t\t\t\t\t\tservice-public.gouv.fr\n\t\t\t\t\t\t</a>\n\t\t\t\t\t</li>\n\t\t\t\t</ul>\n\t\t\t\t<div
+        class=\"mb-3\">\n\t\t\t\t\tv6.4.7\n\t\t\t\t\t&copy; 2006 -\n\t\t\t\t\t2026\n\t\t\t\t\t<a
+        href=\"https://agriculture.gouv.fr/\" target=\"_blank\">\n\t\t\t\t\t\tMinist\xE8re
+        de l\u2019Agriculture et de la Souverainet\xE9 Alimentaire\n\t\t\t\t\t</a>\n\t\t\t\t</div>\n\t\t\t</div>\n\t\t</footer>\n\n\t\t<div
+        id=\"modalGeneric\" class=\"modal\" tabindex=\"-1\" role=\"dialog\" style=\"z-index:
+        1100\" aria-modal=\"true\" aria-hidden=\"true\">\n\t\t\t<div class=\"modal-dialog
+        modal-lg\" role=\"document\">\n\t\t\t\t<div class=\"modal-content\">\n\t\t\t\t\t<div
+        class=\"modal-header\">\n\t\t\t\t\t\t<h1 class=\"modal-title\">Boite de dialogue</h1>\n\t\t\t\t\t</div>\n\t\t\t\t\t<div
+        class=\"modal-body\"></div>\n\t\t\t\t\t<div class=\"modal-footer\">\n\t\t\t\t\t\t<button
+        type=\"button\" class=\"btn btn-light\" data-bs-dismiss=\"modal\">\n\t\t\t\t\t\t\tOK\n\t\t\t\t\t\t</button>\n\t\t\t\t\t</div>\n\t\t\t\t</div>\n\t\t\t</div>\n\t\t</div>\n\n\t\t<script
+        type=\"text/javascript\">\n\t\t\tvar isgranted = false;\n\t\t\tvar isuser
+        = false;\n\t\t</script>\n\n\t\t<script type=\"text/javascript\">\n\t\t\t                var
+        _paq = window._paq = window._paq || [];\n\t\t\t\t/* tracker methods like \"setCustomDimension\"
+        should be called before \"trackPageView\" */\n\t\t\t\t_paq.push([\"setDoNotTrack\",
+        true]);\n\t\t\t\t_paq.push(['trackPageView']);\n\t\t\t\t_paq.push(['enableLinkTracking']);\n\t\t\t\t_paq.push(['HeatmapSessionRecording::disable']);\n\t\t\t\t(function()
+        {\n\t\t\t\t\tvar u=\"https://matomo.ign.fr/\";\n\t\t\t\t\t_paq.push(['setTrackerUrl',
+        u+'matomo.php']);\n\t\t\t\t\t_paq.push(['setSiteId', '4']);\n\t\t\t\t\tvar
+        d=document, g=d.createElement('script'), s=d.getElementsByTagName('script')[0];\n\t\t\t\t\tg.async=true;
+        g.src=u+'matomo.js'; s.parentNode.insertBefore(g,s);\n\t\t\t\t})();\n                    </script>\n
+        \                   <noscript>\n                <img referrerpolicy=\"no-referrer-when-downgrade\"
+        src=\"https://matomo.ign.fr/matomo.php?idsite=4&amp;rec=1\" style=\"border:0\"
+        alt=\"\" />\n            </noscript>\n        \n\t\t    \t\t\t<script src=\"/build/runtime.ec0a536a.js\"
+        defer></script><script src=\"/build/27.ac177ca3.js\" defer></script><script
+        src=\"/build/11.a3e6375e.js\" defer></script><script src=\"/build/747.311f5c81.js\"
+        defer></script><script src=\"/build/431.8a0e0065.js\" defer></script><script
+        src=\"/build/118.1c0528d0.js\" defer></script><script src=\"/build/193.e0e24a12.js\"
+        defer></script><script src=\"/build/232.0bb149fa.js\" defer></script><script
+        src=\"/build/674.3483edfd.js\" defer></script><script src=\"/build/app.0f0e00f5.js\"
+        defer></script>\n\t\t\n    <script src=\"/build/681.cc0bd442.js\" defer></script><script
+        src=\"/build/36.64335dab.js\" defer></script><script src=\"/build/62.f1062031.js\"
+        defer></script><script src=\"/build/29.2fef2785.js\" defer></script><script
+        src=\"/build/230.4750a527.js\" defer></script><script src=\"/build/446.cbb5c14c.js\"
+        defer></script><script src=\"/build/incendies-gp.3706e3a8.js\" defer></script>\n\t</body>\n</html>\n"
+    headers:
+      cache-control:
+      - max-age=0, must-revalidate, private
+      connection:
+      - keep-alive
+      content-type:
+      - text/html; charset=UTF-8
+      date:
+      - Sun, 29 Nov 2026 17:17:27 GMT
+      expires:
+      - Sun, 29 Nov 2026 17:17:27 GMT
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains
+      transfer-encoding:
+      - chunked
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - bdiff.agriculture.gouv.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://bdiff.agriculture.gouv.fr/incendies/zip
+  response:
+    body:
+      string: !!binary |
+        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
+    headers:
+      accept-ranges:
+      - bytes
+      cache-control:
+      - max-age=0, must-revalidate, private
+      connection:
+      - keep-alive
+      content-disposition:
+      - inline; filename=incendies.zip
+      content-length:
+      - '5502'
+      content-type:
+      - application/zip
+      date:
+      - Sun, 29 Nov 2026 17:17:28 GMT
+      expires:
+      - Sun, 29 Nov 2026 17:17:28 GMT
+      last-modified:
+      - Sun, 29 Nov 2026 17:17:28 GMT
+      strict-transport-security:
+      - max-age=31536000; includeSubDomains
+      vary:
+      - Origin
+    status:
+      code: 200
+      message: OK
+version: 1

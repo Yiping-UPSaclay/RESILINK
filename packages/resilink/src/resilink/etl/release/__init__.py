@@ -38,8 +38,32 @@ from resilink.io.release import Release, publish_release
 from resilink.registry import SystemCatalog, system_catalog
 
 Tables = dict[str, tuple[gpd.GeoDataFrame | pd.DataFrame, str]]
-COPIED = {"admin_areas": "public", "territory_extent": "public", "hazard_scenarios": "public",
-          "hazard_footprints": "public"}
+COPIED = {"admin_areas": "public", "territory_extent": "public"}
+# (scenarios, footprints) staged by each hazard adapter: the release's hazard tables hold them one after the other
+HAZARD_PARTS = (("hazard_scenarios", "hazard_footprints"), ("stg_wildfire_scenarios", "stg_wildfire_footprints"))
+ZONE_PARTS = ("stg_wildfire_hazard_zones",)  # published hazard maps -> the release's hazard_zones
+WILDFIRE_RECORDS = "stg_wildfire_records"
+
+
+def hazard_tables(st: Staged) -> tuple[pd.DataFrame, gpd.GeoDataFrame]:
+    """The release's hazard scenarios and footprints from the staged parts (sets without a kind integrate over
+    return periods)."""
+    staged = set(st.tables())
+    scen: list[pd.DataFrame] = []
+    foot: list[gpd.GeoDataFrame] = []
+    for s_name, f_name in HAZARD_PARTS:
+        if s_name in staged:
+            s = st.read(s_name)
+            scen.append(s if "set_kind" in s.columns else s.assign(set_kind="return_periods"))
+            foot.append(st.read(f_name))
+    if not scen:
+        raise FileNotFoundError(f"no hazard scenarios staged in {st.root}")
+    scenarios = pd.concat(scen, ignore_index=True)
+    dup = scenarios.loc[scenarios["scenario_id"].duplicated(), "scenario_id"]
+    if len(dup):
+        raise ValueError(f"scenario ids staged twice: {dup.head().tolist()}")
+    footprints = gpd.GeoDataFrame(pd.concat(foot, ignore_index=True), geometry="geometry", crs=foot[0].crs)
+    return scenarios, footprints
 
 
 @dataclass(frozen=True)
@@ -135,6 +159,14 @@ def build_release(territory: TerritoryConfig, version: str, *, root: Path | None
                       "service_links": (links, "internal"), "entity_xref": (xref, "internal")}
     for table, tier in COPIED.items():
         tables[table] = (st.read(table), tier)
+    scenarios, footprints = hazard_tables(st)
+    tables["hazard_scenarios"] = (scenarios, "public")
+    tables["hazard_footprints"] = (footprints, "public")
+    staged = set(st.tables())
+    zones = [st.read(z) for z in ZONE_PARTS if z in staged]
+    if zones:
+        tables["hazard_zones"] = (gpd.GeoDataFrame(pd.concat(zones, ignore_index=True), geometry="geometry",
+                                                   crs=zones[0].crs), "public")
     for table, (frame, _) in tables.items():
         schema = TABLE_SCHEMAS.get(table)
         if schema is not None:
@@ -158,8 +190,12 @@ def build_release(territory: TerritoryConfig, version: str, *, root: Path | None
                                    edges[edges["in_core"]].assign(km=lambda d: d["length_m"] / 1000)
                                    .groupby(["layer", "class"])["km"].sum().items()},
         "cells": len(grid), "population": round(float(grid["pop"].sum()), 1)}
+    report["hazards"] = qa_mod.hazard_summary(scenarios, tables["hazard_zones"][0] if zones else None)
+    if (scenarios["set_kind"] == "event_catalogue").any():
+        records = st.read(WILDFIRE_RECORDS) if WILDFIRE_RECORDS in staged else None
+        report["wildfire"] = qa_mod.wildfire_check(scenarios, records)
     insee = st.record("grid_cells")["qa"].get("insee_pop_core_by_dominant_commune")
-    gates = qa_mod.evaluate(report, nodes, links, grid, insee)
+    gates = qa_mod.evaluate(report, nodes, links, grid, insee) + qa_mod.wildfire_gates(report)
     qa = _plain({"status": "pass" if all(g.passed for g in gates) else "fail", "gates": [g.row() for g in gates],
                  "report": report})
 

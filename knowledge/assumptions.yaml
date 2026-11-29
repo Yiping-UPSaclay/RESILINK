@@ -198,3 +198,38 @@ assumptions:
     grade: C
     sensitivity: true
     evidence_ids: []
+  - id: A-FIRE-01
+    title: Wildfire event catalogue from EFFIS burnt areas
+    statement: Each fire that EFFIS mapped in the seasons 2016 onward (WFS layer modis.ba.poly) and whose burnt area meets the territory buffer is one wildfire event, recurring at the annual rate 1/n, n being the number of complete seasons in the record (11, seasons 2016-2026, for the snapshot of 2026-11-29). A season is complete once the snapshot was taken after 31 October of its year.
+    rationale: The département's own fire perimeters (DFCI database) are not open; EFFIS polygons are (CC BY 4.0). Over 2016-2025 the catalogue burns 10,675 ha inside Bouches-du-Rhône against 10,873 ha in BDIFF (ratio 0.98; release gate wildfire_catalogue_vs_bdiff). Eleven seasons show where fires recur but not where none burnt lately; a stochastic event set (footprints moved within the massifs, weighted by the aléa map) would fill that gap.
+    grade: C
+    sensitivity: true
+    evidence_ids: []
+  - id: A-FIRE-02
+    title: Footprint of a wildfire event
+    statement: A wildfire event's footprint is its EFFIS burnt-area polygon as published, and every asset inside it is exposed to the fire (intensity 1); assets outside are not, however close.
+    rationale: EFFIS maps burnt scars from MODIS (250 m) refined with Sentinel-2 (20 m); fires of about 30 ha and more before 2018, smaller ones since; unburnt islands may lie inside a perimeter, and its start and end dates "may not correspond to the date of ignition and extinction". Heat and smoke beyond the perimeter (which leads to power lines being switched off for firefighting) are not represented.
+    grade: C
+    sensitivity: true
+    evidence_ids: []
+  - id: A-FIRE-03
+    title: Fire regime of the record
+    statement: Event rates follow the recent fire regime (the catalogue's seasons). A historical-regime sensitivity multiplies them by the ratio of the area burnt each year by fires of 30 ha and more over all BDIFF campaigns to the same over the catalogue's seasons (Bouches-du-Rhône 1973-2025 against 2016-2025 - 1,621 against 992 ha a year - factor 1.63, measured 2026-11-29).
+    rationale: In BDIFF, large fires in Bouches-du-Rhône fell from 7.7 a year (2,280 ha) in the 1970s to 2.2 a year (683 ha) in 2020-2025, a change usually credited to attacking fires while they are small. Climate change pushes the other way and is not modelled.
+    grade: B
+    sensitivity: true
+    evidence_ids: []
+  - id: A-FIRE-04
+    title: Wildfire hazard map of Bouches-du-Rhône
+    statement: The DDTM 13 map of aléa subi (June 2014) gives the wildfire hazard faced near woodland in six classes, from "très faible à nul" to "exceptionnel"; it serves maps and counts of exposed assets, not event rates.
+    rationale: Built with the interministerial PPRIF guide of 2002 (intensity and occurrence), vectorised from a 30 m raster; it covers the département only, not the buffer, and predates the fires of 2016 onward.
+    grade: B
+    sensitivity: false
+    evidence_ids: []
+  - id: A-RISK-03
+    title: Expected annual loss of an event catalogue
+    statement: For a set of past events each recurring independently at its annual rate (set_kind event_catalogue), the set's expected annual loss is the sum over events of rate x mean loss; two events never strike in the same simulated world. Sets add up as in A-RISK-02.
+    rationale: Exact for events arriving as independent Poisson processes; return-period integration (A-RISK-01) does not apply because events of one catalogue are not nested intensities of one hazard.
+    grade: B
+    sensitivity: false
+    evidence_ids: []

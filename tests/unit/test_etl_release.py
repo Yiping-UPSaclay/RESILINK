@@ -114,10 +114,40 @@ def staged_tables(unmatched_rte: bool = False) -> dict[str, gpd.GeoDataFrame | p
     }
 
 
-def stage_mini(root: Path, **kw) -> Path:
+def wildfire_tables(records: float | None = 1.0) -> dict[str, gpd.GeoDataFrame | pd.DataFrame]:
+    """Two fire events (100 ha in 2020, 50 ha in 2021, inside the core), BDIFF records burning ``records`` times as
+    much in those campaigns (None: no records staged) plus a 300 ha fire in 1980, and a hazard map of two zones."""
+    events = pd.DataFrame([
+        {"scenario_id": f"effis_{i}", "hazard": "wildfire", "set_id": "effis_burnt_areas", "set_kind": "event_catalogue",
+         "return_period_y": 2.0, "annual_rate": 0.5, "im_type": "burnt", "season": season, "core_area_ha": ha}
+        for i, (season, ha) in enumerate([(2020, 100.0), (2021, 50.0)], start=1)])
+    out: dict[str, gpd.GeoDataFrame | pd.DataFrame] = {
+        "stg_wildfire_scenarios": events,
+        "stg_wildfire_footprints": gdf([
+            {"scenario_id": "effis_1", "band": "burnt", "im_min": 1.0, "im_max": 1.0, "season": 2020,
+             "geometry": box(X0 + 1000, Y0 + 1000, X0 + 2000, Y0 + 2000)},
+            {"scenario_id": "effis_2", "band": "burnt", "im_min": 1.0, "im_max": 1.0, "season": 2021,
+             "geometry": box(X0 + 3000, Y0 + 1000, X0 + 3500, Y0 + 2000)}]),
+        "stg_wildfire_hazard_zones": gdf([
+            {"zone_id": "1", "hazard": "wildfire", "map_id": "m", "class_code": 4, "class": "high", "class_label": "Fort",
+             "geometry": box(X0, Y0, X0 + 1000, Y0 + 1000)},
+            {"zone_id": "2", "hazard": "wildfire", "map_id": "m", "class_code": 6, "class": "exceptional",
+             "class_label": "Exceptionnel", "geometry": box(X0 + 1000, Y0, X0 + 3000, Y0 + 1000)}]),
+    }
+    if records is not None:
+        out["stg_wildfire_records"] = pd.DataFrame({"campaign": [1980, 2020, 2021], "number": [1, 2, 3],
+                                                    "area_m2": [3e6, 1e6 * records, 0.5e6 * records]})
+    return out
+
+
+def stage_mini(root: Path, wildfire: float | bool | None = False, **kw) -> Path:
+    """``wildfire``: False = flood only; otherwise the wildfire tables with that ``records`` factor (None: none)."""
     d = root / "staging" / TERR.id
     d.mkdir(parents=True, exist_ok=True)
-    for table, frame in staged_tables(**kw).items():
+    tables = staged_tables(**kw)
+    if wildfire is not False:
+        tables |= wildfire_tables(records=wildfire)
+    for table, frame in tables.items():
         path = d / f"{table}.parquet"
         if isinstance(frame, gpd.GeoDataFrame):
             gpq.write_canonical(frame, path, table=table, release_id="staging:mini", schema_version="1.0.0")
@@ -199,6 +229,36 @@ def test_a_failed_gate_blocks_publication(tmp_path):
     assert not (tmp_path / "releases" / "mini").exists()
 
 
+def test_wildfire_events_join_the_hazard_tables_and_are_checked_against_bdiff(tmp_path):
+    stage_mini(tmp_path, wildfire=1.0)
+    b = build_release(TERR, "2027.01.0", root=tmp_path)
+    scen = b.tables["hazard_scenarios"][0].set_index("scenario_id")
+    assert list(scen.index) == ["s_rp100", "effis_1", "effis_2"]  # flood part first, then wildfire
+    assert scen.loc["s_rp100", "set_kind"] == "return_periods" and scen.loc["effis_1", "set_kind"] == "event_catalogue"
+    assert len(b.tables["hazard_footprints"][0]) == 3 and len(b.tables["hazard_zones"][0]) == 2
+    hz = b.qa["report"]["hazards"]
+    assert hz["sets"]["effis_burnt_areas"] == {"hazard": "wildfire", "kind": "event_catalogue", "scenarios": 2}
+    assert hz["zones_km2"] == {"m|exceptional": 2.0, "m|high": 1.0}
+    wf = b.qa["report"]["wildfire"]
+    assert wf["catalogue_vs_bdiff"] == {"seasons": [2020, 2021], "catalogue_core_ha": 150.0, "bdiff_ha": 150.0,
+                                        "ratio": 1.0}
+    # fires of 30 ha and more: 450 ha over campaigns 1980-2021 (42 years) against 150 ha over 2020-2021
+    assert wf["regime"]["historical_to_window_area_ratio"] == pytest.approx(450 / 42 / 75, abs=1e-3)
+    gate = {g["id"]: g for g in b.qa["gates"]}["wildfire_catalogue_vs_bdiff"]
+    assert gate["pass"] and b.passed
+    rel = publish(b, root=tmp_path)
+    assert "hazard_zones" in rel.manifest.tables
+    assert "src.stg_wildfire_records" in {s["source"] for s in rel.manifest.snapshots}  # the check's source is listed
+
+
+@pytest.mark.parametrize("records", [None, 2.0])
+def test_a_wildfire_catalogue_unchecked_or_off_the_record_fails_its_gate(tmp_path, records):
+    stage_mini(tmp_path, wildfire=records)
+    b = build_release(TERR, "2027.01.0", root=tmp_path)
+    gate = {g["id"]: g for g in b.qa["gates"]}["wildfire_catalogue_vs_bdiff"]
+    assert gate["value"] == (None if records is None else 0.5) and not gate["pass"] and not b.passed
+
+
 def test_dependency_candidates_are_reported_per_rule(built):
     _, b = built
     cand = b.qa["report"]["dependency_candidates"]
@@ -218,6 +278,7 @@ def test_every_adapter_feeds_the_build_from_the_mock_portal(portal, tmp_path):
         OBSERVATION_SOURCES,
         TELECOM_SOURCES,
         TERRITORY_SOURCES,
+        WILDFIRE_SOURCES,
         fetch_all,
     )
     from tests.etl_fixtures import TERR as PORTAL_TERR
@@ -225,11 +286,12 @@ def test_every_adapter_feeds_the_build_from_the_mock_portal(portal, tmp_path):
     fetch_all(tmp_path, TERRITORY_SOURCES)
     stage("ign.admin_express", PORTAL_TERR, root=tmp_path)
     fetch_all(tmp_path, tuple(dict.fromkeys(ELECTRICITY_SOURCES + TELECOM_SOURCES + GAS_SOURCES + FLOOD_SOURCES
-                                            + OBSERVATION_SOURCES)))
+                                            + OBSERVATION_SOURCES + WILDFIRE_SOURCES)))
     for a in ordered(ADAPTERS):
         stage(a.id, PORTAL_TERR, root=tmp_path)
     b = build_release(PORTAL_TERR, "2027.01.0", root=tmp_path)
-    assert set(b.tables) >= {"nodes", "edges", "grid_cells", "service_links", "hazard_footprints"}
+    assert set(b.tables) >= {"nodes", "edges", "grid_cells", "service_links", "hazard_footprints", "hazard_zones"}
+    assert set(b.tables["hazard_scenarios"][0]["hazard"]) == {"flood", "wildfire"}
     assert b.qa["report"]["elec"]["mv"]["enedis_reference"]["mv_lv_substations"] == 3  # 2025 row of département 13
     assert b.qa["status"] == "fail"
     with pytest.raises(ValueError, match="QA gates failed"):

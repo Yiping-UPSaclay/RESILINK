@@ -1,0 +1,112 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - www.data.gouv.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://www.data.gouv.fr/api/1/datasets/alea-subi-dans-le-departement-des-bouches-du-rhone-1/
+  response:
+    body:
+      string: !!binary |
+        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
+    headers:
+      cache-control:
+      - public
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - Sun, 29 Nov 2026 17:16:58 GMT
+      pragma:
+      - public
+      server:
+      - nginx
+      strict-transport-security:
+      - max-age=15768000; includeSubDomains; preload;
+      transfer-encoding:
+      - chunked
+      vary:
+      - Accept-Encoding
+      - Origin, Cookie
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - SAMEORIGIN
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+version: 1
