@@ -45,7 +45,7 @@ phases:
       # Follow-ups from D7 (P2): length-aware line fragility; importance sampling for rare scenarios; the
       # climate-change TRI scenarios as their own experiment; gas losses are an upper bound (A-SVC-03).
       - { id: D7, name: "First flood risk campaign on Bouches-du-Rhône: 6 TRI scenarios, 60,520 worlds in 29 min on 12 workers, Monte Carlo error under 3.3 %; exposure, cascade and connectivity made fast enough", status: done, done_on: 2026-11-28, target: 2027-01-15, criteria: [POC/AC2], refs: ["#49"] }
-      - { id: OPX, name: "Operator-data readiness: switch-state field in the elec pack, as-operated topology; generic mapping importer (local files, drift-gated, code-free mappings)", status: done, done_on: 2026-11-29 }
+      - { id: OPX, name: "Operator-data readiness: switch-state field in the elec pack, as-operated topology; generic mapping importer (local files, drift-gated, code-free mappings)", status: done, done_on: 2026-11-29, refs: ["#55"] }
       - { id: P1b, name: "Steward agent (drift, mappings, entity resolution) + Review page", status: not_started }
       - { id: P1c, name: "PMTiles map layers, canonical views 1-2", status: not_started, blocked_by: [D-DOCKER] }
       - { id: P1d, name: "Knowledge plane v1, document corpus, BM25", status: not_started }
