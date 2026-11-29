@@ -11,7 +11,6 @@ from resilink.domain.vocab import Tier
 from resilink.ops import SideEffect, call, load_builtin_ops
 from resilink.ops.recording import make_context
 
-st.set_page_config(page_title="RESILINK · Review", layout="wide")
 st.title("Review queue")
 load_builtin_ops()
 human = f"human:{getpass.getuser()}"

@@ -1,0 +1,112 @@
+"""Visual conventions of the lab (ADR-0009 rule 5), in one place; the React theme will take the same values (P4).
+
+* Systems: Okabe-Ito colours, colour-blind safe - electricity amber, gas blue, telecom reddish purple.
+* Hazard: one blue scale, darker for deeper water classes (TRI depth class upper bound). Results: one sequential scale (light yellow to dark red).
+* Territory status on the France map: grey (release built), amber (campaign run), green (scored against an event).
+* Numbers: people-hours as k / M; estimates with their 5-95 % band where one exists; tiers as badges.
+"""
+
+from __future__ import annotations
+
+import math
+
+SYSTEM_COLORS: dict[str, tuple[int, int, int]] = {"elec": (230, 159, 0), "gas": (0, 114, 178),
+                                                  "telecom": (204, 121, 167), "facility": (120, 120, 120)}
+SYSTEM_LABELS = {"elec": "Electricity", "gas": "Gas", "telecom": "Mobile telecom", "facility": "Facilities"}
+COMMUNE_COLOR = (150, 150, 150)
+FLOOD_COLOR = (33, 113, 181)
+# Flood depth classes by the upper bound of the TRI class (``im_max``, metres): light to dark blue
+FLOOD_STOPS = [(0.5, (158, 202, 225), "up to 0.5 m"), (1.0, (66, 146, 198), "0.5 to 1 m"),
+               (2.0, (33, 113, 181), "1 to 2 m"), (float("inf"), (8, 48, 107), "over 2 m")]
+STATUS_COLORS = {"release": (150, 150, 150), "campaign": (230, 159, 0), "scored": (0, 158, 115)}
+STATUS_LABELS = {"release": "release built", "campaign": "flood campaign run", "scored": "scored against an observed event"}
+# Sequential results scale (5 stops, light to dark): value v in [0, 1]
+RESULT_STOPS = [(255, 255, 178), (254, 204, 92), (253, 141, 60), (240, 59, 32), (189, 0, 38)]
+TIER_BADGES = {"public": ":green-badge[public]", "internal": ":orange-badge[internal]",
+               "restricted": ":red-badge[restricted]"}
+
+
+def system_color_js(alpha: int = 230) -> str:
+    """deck.gl expression colouring a tile feature by its system (property ``layer``). pydeck adds the '@@='."""
+    parts = [f"properties.layer === '{k}' ? [{r}, {g}, {b}, {alpha}]" for k, (r, g, b) in SYSTEM_COLORS.items()]
+    return " : ".join(parts) + f" : [120, 120, 120, {alpha}]"
+
+
+def flood_color_js(alpha: int = 120, prop: str = "properties.im_max") -> str:
+    """deck.gl expression colouring a flood polygon by its depth class (pydeck adds the '@@=')."""
+    expr = f"[{', '.join(map(str, FLOOD_STOPS[-1][1]))}, {alpha}]"
+    for hi, (r, g, b), _ in reversed(FLOOD_STOPS[:-1]):
+        expr = f"{prop} <= {hi} ? [{r}, {g}, {b}, {alpha}] : {expr}"
+    return expr
+
+
+def flood_legend(scenario: str) -> str:
+    rows = "".join(swatch(c, label) for _, c, label in FLOOD_STOPS)
+    return f'<div style="font-size:0.85em;margin:4px 0">Flood {scenario}: water depth</div>{rows}'
+
+
+def result_color(v: float) -> tuple[int, int, int]:
+    v = min(max(float(v), 0.0), 1.0) * (len(RESULT_STOPS) - 1)
+    i = min(int(v), len(RESULT_STOPS) - 2)
+    t = v - i
+    a, b = RESULT_STOPS[i], RESULT_STOPS[i + 1]
+    return (round(a[0] + (b[0] - a[0]) * t), round(a[1] + (b[1] - a[1]) * t), round(a[2] + (b[2] - a[2]) * t))
+
+
+def result_color_js(alpha: int = 200) -> str:
+    """deck.gl expression for a row with ``v`` in [0, 1] (piecewise linear over RESULT_STOPS)."""
+    n = len(RESULT_STOPS) - 1
+    seg = []
+    for i in range(n):
+        a, b = RESULT_STOPS[i], RESULT_STOPS[i + 1]
+        lo, hi = i / n, (i + 1) / n
+        t = f"((v - {lo:.4f}) / {hi - lo:.4f})"
+        rgb = ", ".join(f"{a[c]} + ({b[c] - a[c]}) * {t}" for c in range(3))
+        seg.append((hi, f"[{rgb}, {alpha}]"))
+    expr = seg[-1][1]
+    for hi, colour in reversed(seg[:-1]):
+        expr = f"v <= {hi:.4f} ? {colour} : {expr}"
+    return expr
+
+
+def rgb_hex(c: tuple[int, int, int]) -> str:
+    return "#{:02x}{:02x}{:02x}".format(*c)
+
+
+def swatch(c: tuple[int, int, int], label: str, shape: str = "square") -> str:
+    """One legend entry as HTML (a coloured square or line, then the label)."""
+    css = "height:4px;margin-top:6px" if shape == "line" else "height:12px"
+    return (f'<div style="display:flex;gap:6px;align-items:flex-start;margin:2px 0">'
+            f'<span style="display:inline-block;width:14px;{css};background:{rgb_hex(c)};border-radius:2px"></span>'
+            f'<span style="font-size:0.85em">{label}</span></div>')
+
+
+def ramp_legend(lo: float, hi: float, label: str) -> str:
+    stops = ", ".join(rgb_hex(c) for c in RESULT_STOPS)
+    return (f'<div style="font-size:0.85em;margin:4px 0">{label}</div>'
+            f'<div style="height:10px;border-radius:2px;background:linear-gradient(to right, {stops})"></div>'
+            f'<div style="display:flex;justify-content:space-between;font-size:0.8em">'
+            f'<span>{fmt_number(lo)}</span><span>{fmt_number(hi)}</span></div>')
+
+
+def fmt_number(x: float | None) -> str:
+    """1.67 M, 223 k, 41.2, 0.031; '-' when missing."""
+    if x is None or (isinstance(x, float) and math.isnan(x)):
+        return "-"
+    a = abs(x)
+    if a >= 1e6:
+        return f"{x / 1e6:.2f} M"
+    if a >= 1e4:
+        return f"{x / 1e3:.0f} k"
+    if a >= 1e3:
+        return f"{x / 1e3:.1f} k"
+    if a >= 10:
+        return f"{x:.1f}"
+    return f"{x:.3g}"
+
+
+def fmt_band(value: float | None, lo: float | None, hi: float | None) -> str:
+    """'1.67 M (1.61 M - 1.75 M)': a value with its 5-95 % band."""
+    if lo is None or hi is None or (isinstance(lo, float) and math.isnan(lo)):
+        return fmt_number(value)
+    return f"{fmt_number(value)} ({fmt_number(lo)} - {fmt_number(hi)})"

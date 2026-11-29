@@ -50,7 +50,7 @@ phases:
       - { id: P1c, name: "Map layers as vector tiles (PMTiles, tippecanoe + Martin in Docker), Data and Network pages, maps usable on the real release", status: done, done_on: 2026-11-28, refs: ["#50"] }
       - { id: P1d, name: "Knowledge plane v1, document corpus, BM25", status: not_started }
       - { id: P1e, name: "Proving ground v1: score models against an observed event", status: not_started, criteria: [POC/AC3] }
-      - { id: P1f, name: "UI v1 (ADR-0009): France home map, one context for all pages, sections, shared map component with legends and layer panel", status: not_started }
+      - { id: P1f, name: "UI v1 (ADR-0009): France home map, one context for all pages, sections, shared map component with legends and layer panel", status: done, done_on: 2026-11-28, refs: ["#53"] }
 
   - id: P2
     name: Analytics and AI MVP (proof-of-concept gate)
@@ -115,4 +115,5 @@ decisions:   # status: open | decided (with `decision` and `decided_on`)
   - { id: D-DOCKER, question: "Install Docker Desktop (WSL 2)", needed_for: "map tiles (P1c)", status: decided, decision: "Docker Desktop 29.9 on WSL 2 installed on the lab laptop (licence: education use, to confirm with the university)", decided_on: 2026-11-28 }
   - { id: D-APIKEY, question: "Anthropic API key for live agents and evals", needed_for: "Copilot end to end, integration assistant (P2)", status: open }
   - { id: D-METEO, question: "Météo-France API key", needed_for: "wildfire weather inputs (P2)", status: open }
+  - { id: D-UI, question: "ADR-0009 open questions: France map with all département boundaries or territory outlines only? Interface language (English, French, both)? Copilot as a side panel on every page or its own page only?", needed_for: "ADR-0009 accepted (UI v1 is built with: outlines only, English, own page)", status: open }
   - { id: D24, question: "May internal-tier data go to the Anthropic API, or only to an EU-resident endpoint (Vertex/Bedrock)?", needed_for: "P3 (P0–P2 use the Anthropic API on open-data-derived data)", status: open }

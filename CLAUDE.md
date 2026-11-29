@@ -61,5 +61,9 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   schema 2). `uv run resilink plugins list` shows installed systems, slots and models, and any refused plugin.
 - **New data source** → entry in `configs/sources.yaml` (+ connector if a new portal technology), then an
   adapter producing canonical tables; record cassettes; never weaken the drift gate.
+- **New UI page** → a file in `apps/streamlit/views/`, registered in `Home.py` (`PAGES`, under its ADR-0009 section).
+  Read the shared context with `lib.context.get_context()` (no own release/run selector), draw maps with
+  `lib.mapview.map_view` and take colours and number formats from `lib.style`; add it to
+  `tests/integration/test_streamlit_pages.py`.
 - **New assumption / prior** → `knowledge/assumptions.yaml` with an ID and grade; cite the ID in code/configs.
 - Keep `uv.lock` in sync; pin new dependencies with lower bounds in the member `pyproject.toml`.

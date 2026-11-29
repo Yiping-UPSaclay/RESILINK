@@ -1,5 +1,5 @@
-"""Canonical view 1 (blueprint §8): what a release holds - tables, sources with date, licence and tier, QA gates,
-and its layers on the map (vector tiles when built)."""
+"""Data & QA (blueprint §8, ADR-0009): what the territory release holds - tables, sources with date, licence and
+tier, QA gates - and its layers on the lab map."""
 
 from __future__ import annotations
 
@@ -8,22 +8,20 @@ import re
 import pandas as pd
 import streamlit as st
 
-from lib.render import render_view, served_tilesets
-from lib.session import allowed, clearance
+from lib import style
+from lib.context import get_context
+from lib.mapview import map_view
+from lib.render import served_tilesets
 from resilink.etl.contracts import load_sources
 from resilink.etl.tiles import load_manifest
-from resilink.io.release import list_releases, load_release
-from resilink.synthetic import ensure_synthetic_release
-from resilink.views import MapLayerSpec, ViewSpec
+from resilink.io.release import load_release
 
-st.set_page_config(page_title="RESILINK · Data", layout="wide")
-st.title("Data")
-viewer = clearance()
-ensure_synthetic_release()
-releases = [m.release_id for m in list_releases()]
-real = [i for i, r in enumerate(releases) if not r.startswith("synthetic-")]
-release_id = st.selectbox("Release", releases, index=real[-1] if real else len(releases) - 1)
-rel = load_release(release_id)
+ctx = get_context()
+st.title("Data & QA")
+if ctx.release_id is None:
+    st.info("No release yet.")
+    st.stop()
+rel = load_release(ctx.release_id)
 m = rel.manifest
 qa = m.qa or {}
 
@@ -33,7 +31,7 @@ c2.metric("QA", str(qa.get("status", "-")).upper())
 c3.metric("Nodes", f"{m.tables['nodes'].rows:,}" if "nodes" in m.tables else "-")
 c4.metric("Edges", f"{m.tables['edges'].rows:,}" if "edges" in m.tables else "-")
 code = m.code
-st.caption(f"content hash `{m.content_hash()[:16]}` · code {code.get('git_sha', '')[:8]}"
+st.caption(f"`{ctx.release_id}` · content hash `{m.content_hash()[:16]}` · code {code.get('git_sha', '')[:8]}"
            f"{' (uncommitted changes)' if code.get('dirty') else ''} · schema {m.schema_version}")
 
 st.subheader("Tables")
@@ -83,17 +81,12 @@ if qa.get("gates"):
         st.json(qa.get("report", {}), expanded=False)
 
 st.subheader("Map")
-tiles = served_tilesets(release_id)
-built = load_manifest(release_id)
+tiles = served_tilesets(ctx.release_id)
+built = load_manifest(ctx.release_id)
 if built and not tiles:
-    st.caption("Tiles are built but Martin does not answer: docker compose -f docker/compose.yaml --profile tiles up -d")
-if tiles:
-    st.caption("Vector tiles: " + ", ".join(f"{n} ({t['tier']})" for n, t in sorted(tiles.items())
-                                           if allowed(t["tier"], viewer)))
-scenarios = sorted(rel.read("hazard_scenarios")["scenario_id"]) if rel.has("hazard_scenarios") else []
-flood = st.selectbox("Flood scenario", ["none", *scenarios])
-layers = [MapLayerSpec(layer_id="communes"), MapLayerSpec(layer_id="infrastructure_edges"),
-          MapLayerSpec(layer_id="infrastructure_nodes")]
-if flood != "none":
-    layers.insert(1, MapLayerSpec(layer_id="flood_footprints", scenario_id=flood))
-render_view(ViewSpec(title=f"{release_id}", release=release_id, map_layers=layers), key="datamap", viewer=viewer)
+    st.caption("Tiles are built but Martin does not answer: `docker compose -f docker/compose.yaml --profile tiles up -d`")
+elif tiles:
+    st.caption("Vector tiles: " + ", ".join(f"{n} {style.TIER_BADGES.get(t['tier'], t['tier'])}"
+                                           for n, t in sorted(tiles.items())))
+scen = sorted(rel.read("hazard_scenarios")["scenario_id"]) if rel.has("hazard_scenarios") else []
+map_view(ctx, "data", default=("communes", "elec_hv", "gas_tx", "telecom"), scenarios=scen)
