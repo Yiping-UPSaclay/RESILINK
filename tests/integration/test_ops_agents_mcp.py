@@ -78,15 +78,19 @@ def test_agent_hallucination_is_flagged_and_admin_tools_unavailable():
     assert not turn.grounding.ok and "999,999" in turn.grounding.ungrounded
 
 
-def test_mcp_server_projects_the_registry():
+def test_mcp_server_projects_the_registry(monkeypatch):
     from resilink_mcp.server import build_server
 
+    monkeypatch.delenv("RESILINK_MCP_TIER", raising=False)
     srv = build_server()
     tools = asyncio.run(srv.list_tools())
     expected = {s.tool_name for s in REGISTRY.allowed(max_side_effect=SideEffect.COMPUTE, tier=Tier.INTERNAL)}
     assert {t.name for t in tools} == expected
     res = asyncio.run(srv.call_tool("hazards__list_scenarios", {}))
     assert "flood_rp100" in str(res)
+    monkeypatch.setenv("RESILINK_MCP_TIER", "restricted")  # every tool result reaches the client's model (I4)
+    with pytest.raises(ValueError, match="never"):
+        build_server()
 
 
 def test_staged_tables_lists_real_data_by_clearance(human):

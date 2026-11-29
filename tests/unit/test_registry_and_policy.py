@@ -42,6 +42,28 @@ def test_restricted_tier_never_routed_to_external_llm():
     assert pol.session_tier(Tier.RESTRICTED) == Tier.INTERNAL  # sessions are capped (I4)
 
 
+def test_open_data_tiers_go_to_the_anthropic_api():
+    """Decision D24: all the lab's data is open data today, so public and internal go to the Anthropic API."""
+    pol = load_policy()
+    assert {pol.provider_for(t).kind for t in (Tier.PUBLIC, Tier.INTERNAL)} == {"anthropic"}
+
+
+def test_a_tier_routed_to_an_endpoint_not_set_up_is_withheld(monkeypatch):
+    """The EU endpoint is kept ready (D24). Routed to it but not set up, a tier is withheld (the session is capped
+    below it), never sent to another provider."""
+    import dataclasses
+
+    monkeypatch.delenv("GCP_PROJECT", raising=False)
+    pol = load_policy()
+    eu = dataclasses.replace(pol, routing={**pol.routing, Tier.INTERNAL: "vertex_eu"})
+    with pytest.raises(PolicyDenied, match="GCP_PROJECT"):
+        eu.provider_for(Tier.INTERNAL)
+    assert eu.session_tier(Tier.INTERNAL) == Tier.PUBLIC
+    monkeypatch.setenv("GCP_PROJECT", "test-project")
+    assert (eu.provider_for(Tier.INTERNAL).kind, eu.providers["vertex_eu"].params["region"]) == ("vertex", "eu")
+    assert eu.session_tier(Tier.INTERNAL) == Tier.INTERNAL
+
+
 def test_all_roles_default_to_opus_5_5():
     pol = load_policy()
     assert {r.model for r in pol.roles.values()} == {"claude-opus-5-5"}

@@ -65,8 +65,15 @@ def panel(page: str) -> None:
     session: AgentSession = ss.session
 
     st.subheader("Copilot", anchor=False)
-    st.caption(f"Tier `{session.tier.label}` · `{session.role.model}` · spent ${session.spent_usd:.3f}. Every number "
-               "comes from the lab's computations; answers are grounding-checked and traced.")
+    st.caption(f"Tier `{session.tier.label}` · `{session.role.model}` on `{session.provider.name}` · spent "
+               f"${session.spent_usd:.3f}. Every number comes from the lab's computations; answers are "
+               "grounding-checked and traced.")
+    if session.tier < Tier.parse(ctx.clearance):  # the AI policy withholds the tiers above (I4, decision D24)
+        above = min(t for t in Tier if t > session.tier)
+        route = session.policy.routing.get(above, "none")
+        why = (f"{above.label} data never goes to an external model" if route == "none" else
+               f"{above.label} data may only go to {route}, which is not set up here")
+        st.info(f"The Copilot sees {session.tier.label} data only: {why}.", icon=":material/shield:")
     history = st.container(height=560, border=False)
     with history:
         if not ss.turns:

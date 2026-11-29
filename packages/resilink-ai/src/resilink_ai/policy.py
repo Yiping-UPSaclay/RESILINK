@@ -1,4 +1,4 @@
-"""AI policy: roles, tier -> provider routing (I4), autonomy, quotas, budgets, prices."""
+"""AI policy: roles, tier -> provider routing (I4, decision D24), autonomy, quotas, budgets, prices."""
 
 from __future__ import annotations
 
@@ -35,6 +35,14 @@ class Provider:
     kind: str  # anthropic | vertex | none
     params: dict[str, Any] = field(default_factory=dict)
 
+    def missing_setup(self) -> str | None:
+        """What must be set before this provider can be used, or None. A Vertex endpoint needs its GCP project
+        (credentials are Google's application default credentials); the Anthropic key is checked by the caller."""
+        if self.kind == "vertex":
+            env = self.params.get("project_id_env", "GCP_PROJECT")
+            return None if os.environ.get(env) else f"set {env} (the GCP project of the {self.name} endpoint)"
+        return None
+
 
 @dataclass(frozen=True)
 class AIPolicy:
@@ -50,13 +58,21 @@ class AIPolicy:
         name = self.routing.get(tier, "none")
         if name == "none":
             raise PolicyDenied(f"no external LLM may process '{tier.label}' data (invariant I4)")
-        return self.providers[name]
+        provider = self.providers[name]
+        if missing := provider.missing_setup():
+            raise PolicyDenied(f"'{tier.label}' data may only go to {name}, which is not set up: {missing}")
+        return provider
+
+    def routable(self, tier: Tier) -> bool:
+        name = self.routing.get(tier, "none")
+        return name != "none" and self.providers[name].missing_setup() is None
 
     def session_tier(self, user_clearance: Tier) -> Tier:
-        """Cap the agent session at the highest tier <= user clearance that has an allowed provider.
-        Agents therefore never receive data their provider is not allowed to see."""
+        """Cap the agent session at the highest tier <= user clearance whose provider is allowed and set up.
+        Agents therefore never receive data their provider is not allowed to see, and a tier routed to an endpoint
+        that is not set up (e.g. the EU one, decision D24) is withheld, never sent to another provider."""
         for tier in sorted(Tier, reverse=True):
-            if tier <= user_clearance and self.routing.get(tier, "none") != "none":
+            if tier <= user_clearance and self.routable(tier):
                 return tier
         raise PolicyDenied("no tier is routable to an LLM provider")
 

@@ -87,11 +87,14 @@ def test_copilot_panel_stands_beside_every_page(monkeypatch, testland):
     asked, so no model is called (the client is made on the first question)."""
     monkeypatch.setenv("RESILINK_AI", "on")
     monkeypatch.setenv("RESILINK_AI_FORCE", "1")
-    at = page("views/review.py", timeout=60)
+    at = page("views/review.py", timeout=60, clearance="restricted")
     assert at.sidebar.toggle(key="copilot_open").value
     assert at.chat_input(key="copilot_input") is not None
     assert any(h.value == "Copilot" for h in at.subheader)
     assert any("Review" in t.value for t in at.title)  # the page itself is still drawn
+    # I4: a restricted-clearance session is capped at internal data, and the panel says why
+    assert at.session_state["session"].tier.label == "internal"
+    assert any("restricted data never goes to an external model" in i.value for i in at.info)
     session = at.session_state["session"]
     at.switch_page("views/territory.py").run()
     assert not at.exception, at.exception
