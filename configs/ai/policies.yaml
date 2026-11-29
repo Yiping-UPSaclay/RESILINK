@@ -3,16 +3,16 @@ providers:
   anthropic:
     kind: anthropic            # first-party API; inference_geo supports only "us" | "global" (no EU pin)
   vertex_eu:
-    kind: vertex               # EU-resident option (portable feature subset only); needs a GCP project
-    region: eu
+    kind: vertex               # Google Vertex AI, EU multi-region (portable feature subset only); needs a GCP
+    region: eu                 # project with Claude enabled and application default credentials
     project_id_env: GCP_PROJECT
 
 # Data tier -> provider allowed to see data of that tier. "none" = no external LLM for that tier.
-# D24 (pending institutional decision): internal tier currently routed to the first-party API for P0-P2
-# on open-data-derived data; switch to vertex_eu if EU residency is required.
+# Decision D24 (2026-11-29): public data may go to the Anthropic API; internal data only to an EU-hosted endpoint;
+# restricted data to none. Until GCP_PROJECT is set, sessions of internal clearance are capped at public data.
 routing:
   public: anthropic
-  internal: anthropic
+  internal: vertex_eu
   restricted: none
 
 quotas:

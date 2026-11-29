@@ -65,8 +65,13 @@ def panel(page: str) -> None:
     session: AgentSession = ss.session
 
     st.subheader("Copilot", anchor=False)
-    st.caption(f"Tier `{session.tier.label}` · `{session.role.model}` · spent ${session.spent_usd:.3f}. Every number "
-               "comes from the lab's computations; answers are grounding-checked and traced.")
+    st.caption(f"Tier `{session.tier.label}` · `{session.role.model}` on `{session.provider.name}` · spent "
+               f"${session.spent_usd:.3f}. Every number comes from the lab's computations; answers are "
+               "grounding-checked and traced.")
+    if session.tier < Tier.parse(ctx.clearance):
+        why = ("restricted data never goes to an external model (I4)" if session.tier >= Tier.INTERNAL else
+               "internal data goes only to the EU-hosted endpoint (decision D24), which is not set up here")
+        st.info(f"The Copilot sees {session.tier.label} data only: {why}.", icon=":material/shield:")
     history = st.container(height=560, border=False)
     with history:
         if not ss.turns:

@@ -1,10 +1,12 @@
-"""AI policy: roles, tier -> provider routing (I4), autonomy, quotas, budgets, prices."""
+"""AI policy: roles, tier -> provider routing (I4, decision D24), autonomy, quotas, budgets, prices."""
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any
 
 from resilink.domain.vocab import Tier
@@ -35,6 +37,14 @@ class Provider:
     kind: str  # anthropic | vertex | none
     params: dict[str, Any] = field(default_factory=dict)
 
+    def missing_setup(self) -> str | None:
+        """What must be set before this provider can be used, or None. A Vertex endpoint needs its GCP project
+        (credentials are Google's application default credentials); the Anthropic key is checked by the caller."""
+        if self.kind == "vertex":
+            env = self.params.get("project_id_env", "GCP_PROJECT")
+            return None if os.environ.get(env) else f"set {env} (the GCP project of the {self.name} endpoint)"
+        return None
+
 
 @dataclass(frozen=True)
 class AIPolicy:
@@ -50,15 +60,33 @@ class AIPolicy:
         name = self.routing.get(tier, "none")
         if name == "none":
             raise PolicyDenied(f"no external LLM may process '{tier.label}' data (invariant I4)")
-        return self.providers[name]
+        provider = self.providers[name]
+        if missing := provider.missing_setup():
+            raise PolicyDenied(f"'{tier.label}' data may only go to {name} (decision D24), which is not set up: "
+                               f"{missing}")
+        return provider
+
+    def routable(self, tier: Tier) -> bool:
+        name = self.routing.get(tier, "none")
+        return name != "none" and self.providers[name].missing_setup() is None
 
     def session_tier(self, user_clearance: Tier) -> Tier:
-        """Cap the agent session at the highest tier <= user clearance that has an allowed provider.
-        Agents therefore never receive data their provider is not allowed to see."""
+        """Cap the agent session at the highest tier <= user clearance whose provider is allowed and set up.
+        Agents therefore never receive data their provider is not allowed to see: until the EU endpoint is set up,
+        an internal-clearance session sees public data only (decision D24), never internal data on another one."""
         for tier in sorted(Tier, reverse=True):
-            if tier <= user_clearance and self.routing.get(tier, "none") != "none":
+            if tier <= user_clearance and self.routable(tier):
                 return tier
         raise PolicyDenied("no tier is routable to an LLM provider")
+
+    def for_fabricated_data(self, root: Path) -> AIPolicy:
+        """Routing for a data root that holds only the synthetic territory (fabricated, no real asset), as the eval
+        suites use: its internal tier may go to the public tier's provider. Refused when the root holds any real
+        territory, since sessions can read every release under their root (decision D24)."""
+        real = sorted(p.name for p in (root / "releases").glob("*") if p.is_dir() and p.name != "synthetic")
+        if real:
+            raise PolicyDenied(f"{root} holds real territories {real}: their internal data follows decision D24")
+        return dataclasses.replace(self, routing={**self.routing, Tier.INTERNAL: self.routing[Tier.PUBLIC]})
 
     def cost_usd(self, model: str, usage: dict[str, int]) -> float:
         p = self.prices.get(model)

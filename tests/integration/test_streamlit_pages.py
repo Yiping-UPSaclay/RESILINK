@@ -87,11 +87,14 @@ def test_copilot_panel_stands_beside_every_page(monkeypatch, testland):
     asked, so no model is called (the client is made on the first question)."""
     monkeypatch.setenv("RESILINK_AI", "on")
     monkeypatch.setenv("RESILINK_AI_FORCE", "1")
-    at = page("views/review.py", timeout=60)
+    monkeypatch.delenv("GCP_PROJECT", raising=False)
+    at = page("views/review.py", timeout=60, clearance="internal")
     assert at.sidebar.toggle(key="copilot_open").value
     assert at.chat_input(key="copilot_input") is not None
     assert any(h.value == "Copilot" for h in at.subheader)
     assert any("Review" in t.value for t in at.title)  # the page itself is still drawn
+    # Decision D24: without the EU endpoint, an internal-clearance session sees public data only, and says so
+    assert at.session_state["session"].tier.label == "public" and any("D24" in i.value for i in at.info)
     session = at.session_state["session"]
     at.switch_page("views/territory.py").run()
     assert not at.exception, at.exception
