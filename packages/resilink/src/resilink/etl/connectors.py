@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import csv
 import fnmatch
+import gzip
 import hashlib
 import io
 import json
@@ -330,8 +331,8 @@ class HttpFileConnector:
         ``spec.members`` (field names ``<member>/<column>`` when there are several, so a column dropped from one
         file is drift); for a CSV file, its header and row count; for an OSM PBF, the header's required features
         and replication timestamp."""
-        if spec.format == "csv":
-            with path.open("rb") as fh:
+        if spec.format in ("csv", "csv.gz"):
+            with (gzip.open(path, "rb") if spec.format == "csv.gz" else path.open("rb")) as fh:
                 header = fh.readline().decode("utf-8", errors="replace").lstrip("﻿").rstrip("\r\n")
                 rows = sum(1 for line in fh if line.strip())
             return meta.model_copy(update={
@@ -348,7 +349,7 @@ class HttpFileConnector:
                 "raw": {**meta.raw, "inspected": True, "pbf_header": h, "bytes": path.stat().st_size},
             })
         if spec.format != "zip":
-            raise ValueError(f"{spec.id}: inspect supports CSV files, zip archives and OSM PBF files")
+            raise ValueError(f"{spec.id}: inspect supports CSV files (plain or gzipped), zip archives and OSM PBF files")
         with zipfile.ZipFile(path) as z:
             infos = z.infolist()
             chosen = [i for i in infos if not spec.members or any(fnmatch.fnmatch(i.filename, m) for m in spec.members)]

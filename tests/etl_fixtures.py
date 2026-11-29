@@ -3,6 +3,7 @@ connectors talk to (Géoplateforme WFS, insee.fr, Enedis Data Fair, ODRÉ, Geofa
 
 from __future__ import annotations
 
+import gzip
 import hashlib
 import io
 import json
@@ -12,6 +13,7 @@ from pathlib import Path
 
 import httpx
 import numpy as np
+import pandas as pd
 import pytest
 import shapely
 from pyproj import Transformer
@@ -432,6 +434,39 @@ def alea_zip(tmp: Path, wrong_label: bool = False) -> bytes:
     return buf.getvalue()
 
 
+HOURLY_HEADER = "NUM_POSTE;NOM_USUEL;LAT;LON;ALTI;AAAAMMJJHH;RR1;QRR1;FF;QFF;T;QT;U;QU"
+# Météo-France stations: A inside the core, B in the buffer (Lambert-93 offsets); weather around the fire of 2020-07-10
+STATIONS = {"13000001": ("STATION A", X0 + 5000, Y0 + 5000), "84000002": ("STATION B", X0 + 11_000, Y0 + 5000)}
+RAIN_HOUR = "2020070903"  # 5 mm at station A, in the 24 h to noon of 2020-07-09
+MDF_FORMATS = {2024: (",", "nom_dep", False), 2025: (",", "dep_nom", False), 2026: (";", "nom_dep", True)}
+
+
+def mf_hourly(name: str) -> bytes:
+    """Hourly observations of the two stations from 2020-07-07 12:00 to 2020-07-12 11:00 UTC in the 2020-2024 file;
+    the other files hold only their header."""
+    lines = [HOURLY_HEADER]
+    if "2020-2024" in name:
+        for sid, (sname, x, y) in STATIONS.items():
+            lon, lat = lonlat(x, y)
+            for t in pd.date_range("2020-07-07 12:00", "2020-07-12 11:00", freq="h"):
+                stamp = t.strftime("%Y%m%d%H")
+                rain = "5.0" if sid == "13000001" and stamp == RAIN_HOUR else "0.0"
+                temp = 30.0 if t.hour == 11 else 22.0
+                lines.append(f"{sid};{sname};{lat:.6f};{lon:.6f};100;{stamp};{rain};1;6.0;1;{temp};1;30;1")
+    return gzip.compress(("\n".join(lines) + "\n").encode("utf-8"))
+
+
+def mdf_csv_gz(year: int) -> bytes:
+    """A season of Météo des forêts levels in that year's format: three issues, départements 13 and 84."""
+    sep, name_col, padded = MDF_FORMATS[year]
+    lines = [sep.join(["date", "num_dep", "niveau_j1", "niveau_j2", name_col])]
+    for day, (l13, l84) in enumerate([(2, 1), (3, 2), (4, 3)], start=1):
+        stamp = f"{year}-06-0{day}T14:50:07Z"
+        for dep, lvl, label in (("13", l13, "Bouches-du-Rhône"), ("84", l84, "Vaucluse")):
+            lines.append(sep.join([stamp, dep if padded else str(int(dep)), str(lvl), str(lvl), label]))
+    return gzip.compress(("\n".join(lines) + "\n").encode("utf-8"))
+
+
 class Portal:
     """Answers the connectors' requests; ``seen`` records query parameters, ``files`` the static downloads."""
 
@@ -460,6 +495,11 @@ class Portal:
             return httpx.Response(200, content=bdiff_zip(self.bdiff_session if known else None))
         if path == "/atomArchive/GetResource":
             return httpx.Response(200, content=alea_zip(self.tmp, self.alea_wrong_label))
+        if path.startswith("/data/synchro_ftp/BASE/HOR/"):
+            return httpx.Response(200, content=mf_hourly(path.rsplit("/", 1)[-1]))
+        m = re.search(r"/data/BULLETIN/MDF/mdf_(\d{4})\.csv\.gz$", path)
+        if m:
+            return httpx.Response(200, content=mdf_csv_gz(int(m.group(1))))
         m = re.search(r"tri_2020_sig_di_(\d\d)\.zip$", path)
         if m:
             return httpx.Response(200, content=tri_zip(self.tmp, m.group(1)))
@@ -597,3 +637,5 @@ GAS_SOURCES = ("natran.trace250", "grdf.network", "odre.gas_power_plants", "osm.
 OBSERVATION_SOURCES = ("georisques.catnat", "arcep.outages_2026_10")
 FLOOD_SOURCES = tuple(f"georisques.tri2020_{d}" for d in ("13", "30", "34", "83", "84"))
 WILDFIRE_SOURCES = ("effis.burnt_areas", "bdiff.incendies_13", "ddtm13.alea_subi")
+FIRE_WEATHER_SOURCES = ("meteofrance.hourly_13_2010_2019", "meteofrance.hourly_13_2020_2024", "meteofrance.hourly_13_latest",
+                        "meteofrance.mdf_2024", "meteofrance.mdf_2025", "meteofrance.mdf_2026")

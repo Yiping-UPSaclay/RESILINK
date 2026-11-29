@@ -48,6 +48,25 @@ def flood_legend(scenario: str) -> str:
     return f'<div style="font-size:0.85em;margin:4px 0">Flood {scenario}: water depth</div>{rows}'
 
 
+# Fire danger: EFFIS classes of the FWI (A-FW-03), light green to dark red; Météo des forêts in its own colours
+FIRE_CLASS_COLORS: dict[str, tuple[int, int, int]] = {
+    "very_low": (161, 217, 155), "low": (217, 239, 139), "moderate": (254, 224, 139), "high": (253, 174, 97),
+    "very_high": (244, 109, 67), "extreme": (165, 0, 38)}
+FIRE_CLASS_LABELS = {"very_low": "very low (< 5.2)", "low": "low (5.2-11.2)", "moderate": "moderate (11.2-21.3)",
+                     "high": "high (21.3-38)", "very_high": "very high (38-50)", "extreme": "extreme (>= 50)"}
+MDF_LABELS = {1: "1 · faible", 2: "2 · modéré", 3: "3 · élevé", 4: "4 · très élevé"}
+MDF_COLORS = [(0, 158, 115), (240, 228, 66), (230, 159, 0), (213, 94, 0)]  # green, yellow, orange, red
+
+
+def fire_class_legend(current: str | None) -> str:
+    """The six FWI danger classes as a legend; ``current`` in bold."""
+    rows = []
+    for k, c in FIRE_CLASS_COLORS.items():
+        label = FIRE_CLASS_LABELS[k]
+        rows.append(swatch(c, f"<b>{label}</b>" if k == current else label))
+    return '<div style="font-size:0.85em;margin:4px 0">FWI danger class (EFFIS)</div>' + "".join(rows)
+
+
 def fire_color_js(selected: str | None = None, alpha: int = 150) -> str:
     """deck.gl expression for burnt areas: the selected event (property ``scenario_id``) dark, the others faint."""
     r, g, b = FIRE_COLOR

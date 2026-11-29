@@ -21,7 +21,7 @@ class SourceSpec(BaseModel):
     base_url: str
     dataset: str = Field(description="Dataset id (portals), feature type (WFS), file path under base_url (http_file) "
                          "or under data/imports/ (local_file)")
-    format: Literal["parquet", "geojson", "csv", "zip", "pbf", "gpkg"] = "geojson"
+    format: Literal["parquet", "geojson", "csv", "csv.gz", "zip", "pbf", "gpkg"] = "geojson"
     layer: str | None = Field(None, description="local_file: layer of a multi-layer file (GeoPackage)")
     territory_field: str | None = Field(None, description="Field used to filter by département")
     territory_value: Literal["code", "name"] = Field("code", description="Filter on département code or name")

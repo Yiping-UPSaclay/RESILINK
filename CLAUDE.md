@@ -35,6 +35,9 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - `uv run resilink run configs/experiments/bdr_wildfire_effis.yaml` — the wildfire campaign (W2): past fires mapped by
   EFFIS since 2016 as an event catalogue on release bdr-2027.02.0; EAL = sum of rate x loss (A-RISK-03); its
   fragility curves are placeholders (A-FIRE-05)
+- Fire weather (W3): `uv run resilink etl fetch meteofrance.hourly_13_latest` (refreshed daily), then `etl stage
+  meteofrance.fire_weather`, `meteofrance.fire_danger`, `fire_weather.events`; read it with `resilink ops call
+  hazards.fire_weather` or the Fire weather page (FWI System on the stations, A-FW-01..03)
 - `uv run resilink knowledge ingest [doc_id]` · `knowledge search [--docs] "<query>"` — document corpus (P1d)
 - `uv run resilink etl describe|fetch <source_id>` — open-data connectors with drift gate
 - `uv run resilink etl stage [adapter_id]` — staged tables · `uv run resilink etl release --version <v> [--dry-run]` —

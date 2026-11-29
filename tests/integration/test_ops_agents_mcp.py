@@ -142,3 +142,33 @@ def test_document_text_never_reaches_an_agent_that_can_compute_or_propose():
         has_text = any(s.name.startswith("docs.") for s in specs)
         acts = any(s.side_effect >= SideEffect.COMPUTE for s in specs)
         assert not (has_text and acts), f"role {name} reads document text and can act on it"
+
+
+def test_fire_weather_ops_serve_the_staged_fire_weather(portal, tmp_path):
+    """hazards.fire_weather and hazards.fire_event_weather on fire weather staged from the mock portal (W3)."""
+    import resilink.etl.adapters  # noqa: F401  (registers the adapters)
+    from resilink.domain.vocab import Tier
+    from resilink.etl.staging import stage
+    from resilink.ops import SideEffect, call, load_builtin_ops
+    from resilink.ops.registry import OpContext
+    from tests.etl_fixtures import FIRE_WEATHER_SOURCES, TERR, TERRITORY_SOURCES, fetch_all
+
+    fetch_all(tmp_path, TERRITORY_SOURCES)
+    stage("ign.admin_express", TERR, root=tmp_path)
+    fetch_all(tmp_path, ("effis.burnt_areas", *FIRE_WEATHER_SOURCES))
+    for a in ("effis.burnt_areas", "meteofrance.fire_weather", "meteofrance.fire_danger", "fire_weather.events"):
+        stage(a, TERR, root=tmp_path)
+    load_builtin_ops()
+    ctx = OpContext(principal="test", tier=Tier.PUBLIC, autonomy=SideEffect.READ, data=tmp_path)
+    out = call("hazards.fire_weather", {"territory": TERR.id, "days": 3}, ctx).output
+    assert out.date == "2020-07-12" and [d.date for d in out.series] == ["2020-07-10", "2020-07-11", "2020-07-12"]
+    a = next(s for s in out.stations if s.station_id == "13000001")
+    assert out.core.core_median_fwi == pytest.approx(a.fwi, abs=0.06)  # one station in the core: its FWI
+    assert out.core.official_level is None and out.official_check == [{"departement": "13", "days": 0}]
+    past = call("hazards.fire_weather", {"territory": TERR.id, "date": "2020-07-09", "days": 2}, ctx).output
+    assert past.date == "2020-07-09" and next(s for s in past.stations if s.station_id == "13000001").rain == 5.0
+    with pytest.raises(ValueError, match="no complete fire weather for 2021-01-01"):
+        call("hazards.fire_weather", {"territory": TERR.id, "date": "2021-01-01"}, ctx)
+    ev = call("hazards.fire_event_weather", {"territory": TERR.id}, ctx).output
+    assert [e.scenario_id for e in ev.events] == ["effis_101", "effis_102"]  # the linked fire first
+    assert ev.events[0].station == "STATION A" and ev.events[0].commune == "Commune 13001" and ev.summary["linked"] == 1

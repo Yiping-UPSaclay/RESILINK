@@ -284,3 +284,24 @@ def test_alea_subi_archive_is_still_listed_on_data_gouv():
                   headers=UA, timeout=60).json()
     assert f"{spec.base_url}/{spec.dataset}" in {r["url"] for r in j["resources"]}
     assert j["license"] == "lov2"
+
+
+@pytest.mark.network
+@pytest.mark.vcr
+def test_meteofrance_fire_weather_files_are_still_listed():
+    """data.gouv.fr still lists the hourly station files and the Météo des forêts archives the register names (W3)."""
+    import httpx
+
+    sources = load_sources()
+    hourly = httpx.get("https://www.data.gouv.fr/api/2/datasets/donnees-climatologiques-de-base-horaires/resources/",
+                       params={"q": "13", "page_size": 50}, headers=UA, timeout=60).json()
+    listed = {r["url"] for r in hourly["data"]}
+    for sid in ("meteofrance.hourly_13_2010_2019", "meteofrance.hourly_13_2020_2024", "meteofrance.hourly_13_latest"):
+        assert f"{sources[sid].base_url}/{sources[sid].dataset}" in listed, sid
+    mdf = httpx.get("https://www.data.gouv.fr/api/1/datasets/archives-de-la-meteo-des-forets/", headers=UA,
+                    timeout=60).json()
+    urls = {r["url"] for r in mdf["resources"]}
+    for year in (2024, 2025, 2026):
+        spec = sources[f"meteofrance.mdf_{year}"]
+        assert f"{spec.base_url}/{spec.dataset}" in urls
+    assert mdf["license"] == "lov2"
