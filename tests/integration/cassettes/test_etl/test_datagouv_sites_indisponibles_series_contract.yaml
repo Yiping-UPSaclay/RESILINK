@@ -1,0 +1,157 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - www.data.gouv.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://www.data.gouv.fr/api/2/datasets/sites-indisponibles/
+  response:
+    body:
+      string: !!binary |
+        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
+        x3/9D8/M0pj5IwAA
+    headers:
+      cache-control:
+      - public
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - Sat, 28 Nov 2026 22:32:55 GMT
+      pragma:
+      - public
+      server:
+      - nginx
+      strict-transport-security:
+      - max-age=15768000; includeSubDomains; preload;
+      transfer-encoding:
+      - chunked
+      vary:
+      - Accept-Encoding
+      - Origin, Cookie
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - SAMEORIGIN
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - www.data.gouv.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://www.data.gouv.fr/api/2/datasets/sites-indisponibles/resources/?q=2026-10-21&page_size=20
+  response:
+    body:
+      string: !!binary |
+        H4sIAAAAAAAAA5VU25KbMAx971fs8NoC5n75jr51OhmBlcStwYwtkqY7+ffaQALZ2XR2n4JlHUlH
+        PievHgcCr3758eoJbn+9fdzGBeSRX7Y599MmT3xgEPtx0SSQx0Xe5oX37cUjQRIdIGZx7kfMj6Pg
+        gOqXUb275mhaLQYS9li/9KOUNrgXEukyTDCNnSKcKi2RDsQE3SvdAbnIpt6opYsciQZThyHoFofA
+        JIFu/gRCBa1UIw/U6Rj0SKERhMYXPRdmUL1oJJoQpAzXUUMN5/cHl2CxtO11Pp8Dt6XgoMZTsNch
+        DCKMQhcySCbU4Ud31h6x/W3G7nEjRvx1/KMorRhLbbATHa4prUY7Et/NK1mH/s6qmsV1GgVVXjDG
+        vjJWMzZTMLTrFBd7gfxdUFKt2R2SFq2xea/eSeDZfcXsam+OoE/zLpZR7JqG/XrEP6RhBk7M6klB
+        WZYxVhX5jW8NJxASmkktpEe8XxgCGud27B4kS16NrukepFmT7brxHS5JHZdBmhRptKE0I44IHLWp
+        W9UT9uTfdNaIHvQlVC0h+YbservnIIn9gY4PzwM9yIsRNschdm9Jr9cfLTErwkuhiljCy4wnWZZE
+        DEtMsGEMyryEmPGqzJoyrTJvW8Bp5c4MhkGKFpzpwpue75lOFf5NFf4TNW2F8QTJkbBdfO09Xs3L
+        e8AOoI3oD/XQkZP67o2Pjxeu4amPF9CH/BUsyf/tvlgtziOWxk7ig0an+WWsRdfGvkoH61nYd9S2
+        5Kz0ux13m/jnffk59PX60xboreN2Axw2/w4TATWat+H5FC2fd+LOZ6Ro6hpdv/wDDNuayP8FAAA=
+    headers:
+      cache-control:
+      - public
+      content-encoding:
+      - gzip
+      content-type:
+      - application/json
+      date:
+      - Sat, 28 Nov 2026 22:32:55 GMT
+      pragma:
+      - public
+      server:
+      - nginx
+      strict-transport-security:
+      - max-age=15768000; includeSubDomains; preload;
+      transfer-encoding:
+      - chunked
+      vary:
+      - Accept-Encoding
+      - Origin, Cookie
+      x-content-type-options:
+      - nosniff
+      x-frame-options:
+      - SAMEORIGIN
+      x-xss-protection:
+      - 1; mode=block
+    status:
+      code: 200
+      message: OK
+version: 1

@@ -11,7 +11,7 @@ layers =
     cli
     ops
     views
-    experiments
+    experiments | benchmarks
     engine
     risk
     cascade | fragility | dependencies | hazards | service | restoration | consequence

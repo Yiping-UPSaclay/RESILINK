@@ -301,3 +301,40 @@ sources:
   - {<<: *tri2020, id: georisques.tri2020_34, dataset: di_2020/tri_2020_sig_di_34.zip}
   - {<<: *tri2020, id: georisques.tri2020_83, dataset: di_2020/tri_2020_sig_di_83.zip}
   - {<<: *tri2020, id: georisques.tri2020_84, dataset: di_2020/tri_2020_sig_di_84.zip}
+
+  # --- P1e proving ground: observed events (verified 2026-11-28) ---------------------------------------------
+  # Natural-disaster decrees (CatNat) per commune from the Géorisques API v1 (gaspar/catnat; several communes per
+  # request). The national GASPAR file (files.georisques.fr/GASPAR/gaspar.zip) lags: its edition of 2026-11-02
+  # lacked the decree INTE2628736A published on 2026-10-28.
+  - id: georisques.catnat
+    provider: Ministère de la Transition écologique (Géorisques API, GASPAR)
+    connector: georisques_api
+    base_url: https://georisques.gouv.fr/api/v1
+    dataset: gaspar/catnat
+    format: csv
+    territory_mode: communes
+    role: State-recognised natural disasters per commune (dates, hazard), to choose and delimit observed events
+    licence: Licence Ouverte 2.0
+    sensitivity: public
+    refresh: on demand
+    id_strategy: native:code_national_catnat+code_insee
+    priority: P1
+    docs_url: https://www.georisques.gouv.fr/doc-api
+  # ARCEP's daily record of unavailable mobile sites (operators' declarations, New Deal mobile), one GeoJSON per
+  # day since 2020-10-08; the window covers the week before the floods of 18-20 October 2026 and two after.
+  # Defects seen: the département code carries a trailing space in recent files ("13 "); "Free" for Free Mobile.
+  - id: arcep.outages_2026_10
+    provider: ARCEP (data.gouv.fr)
+    connector: datagouv_series
+    base_url: https://www.data.gouv.fr
+    dataset: sites-indisponibles
+    format: geojson
+    territory_mode: none
+    period: [2026-10-04, 2026-11-01]
+    role: Observed mobile site outages around the floods of 18-20 October 2026 (truth for the proving ground)
+    licence: Licence Ouverte 2.0
+    sensitivity: internal
+    refresh: manual
+    id_strategy: native:station_anfr+operateur
+    priority: P1
+    docs_url: https://www.data.gouv.fr/datasets/sites-indisponibles

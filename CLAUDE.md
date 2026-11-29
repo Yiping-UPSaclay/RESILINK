@@ -25,6 +25,8 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - `uv run pytest -q` — tests (network tests replay cassettes; record with `--record-mode=once`)
 - `uv run lint-imports` · `uv run ruff check .` — architecture contracts and lint
 - `uv run resilink demo` — synthetic end-to-end run · `uv run resilink ops list|call|schema`
+- `uv run resilink benchmark score bdr_flood_2026_10` — proving ground: a campaign scored against an observed event
+  (aggregates in `data/benchmarks/`; site-level comparisons never stored)
 - `uv run resilink run configs/experiments/bdr_flood_tri2020.yaml` — the Bouches-du-Rhône flood campaign (D7;
   60,520 worlds, about 20-30 min on 12 workers; scripts that start runs with workers > 1 need an
   `if __name__ == "__main__":` guard on Windows)

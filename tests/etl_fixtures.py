@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import re
 import zipfile
 from pathlib import Path
@@ -318,6 +319,41 @@ def tri_zip(tmp: Path, dep: str) -> bytes:
     return buf.getvalue()
 
 
+# ------------------------------------------------------------------------------------------- observed events (P1e)
+CATNAT_ROWS = [  # Géorisques API v1 gaspar/catnat records
+    {"code_national_catnat": "INTE2628736A", "date_debut_evt": "18/10/2026", "date_fin_evt": "19/10/2026",
+     "date_publication_arrete": "26/10/2026", "date_publication_jo": "28/10/2026",
+     "libelle_risque_jo": "Inondations et/ou Coulées de Boue", "code_insee": "13001", "libelle_commune": "Commune 13001"},
+    {"code_national_catnat": "INTE0000771A", "date_debut_evt": "01/01/1992", "date_fin_evt": "30/06/1993",
+     "date_publication_arrete": "27/12/2000", "date_publication_jo": "29/12/2000",
+     "libelle_risque_jo": "Sécheresse", "code_insee": "13002", "libelle_commune": "Commune 13002"},
+    {"code_national_catnat": "INTE9900001A", "date_debut_evt": "01/01/1999", "date_fin_evt": "02/01/1999",
+     "date_publication_arrete": "01/02/1999", "date_publication_jo": "03/02/1999",
+     "libelle_risque_jo": "Inondations et/ou Coulées de Boue", "code_insee": "84001", "libelle_commune": "Commune 84001"},
+    {"code_national_catnat": "INTE0000117A", "date_debut_evt": "20/10/1999", "date_fin_evt": "21/10/1999",
+     "date_publication_arrete": "03/03/2000", "date_publication_jo": "19/03/2000",  # Paris: the describe probe
+     "libelle_risque_jo": "Inondations et/ou Coulées de Boue", "code_insee": "75056", "libelle_commune": "Paris"},
+]
+
+
+def _outage(op: str, dep: str, anfr: str | None, x: float, y: float, reason: str = "INT") -> dict:
+    lon, lat = lonlat(x, y)
+    return {"type": "Feature", "geometry": {"type": "Point", "coordinates": [lon, lat]}, "properties": {
+        "operateur": op, "departement": dep, "code_postal": None, "code_insee": "13001", "commune": "C",
+        "station_anfr": anfr, "voix": "HS", "data": "HS", "raison": reason, "detail": None,
+        "debut": "2026-10-14 06:00:00", "fin": "2026-10-16"}}
+
+
+OUTAGE_DAYS = {  # ARCEP's daily unavailable sites: trailing space in recent codes, "Free", one id missing
+    "2026-10-13": [_outage("Orange", "13 ", "132290004", X0 + 2_000, Y0 + 3_000)],
+    "2026-10-14": [_outage("Orange", "13 ", "132290004", X0 + 2_000, Y0 + 3_000),
+                   _outage("Free", "13 ", "132290006", X0 + 7_000, Y0 + 2_000),
+                   _outage("SFR", "13 ", None, X0 + 6_000, Y0 + 6_000, reason="MAINT"),
+                   _outage("Free", "84 ", "842290001", X0 + 11_000, Y0 + 4_000)],  # another département
+    "2026-10-15": [_outage("Bouygues Telecom", "13", "42290001", X0 + 2_500, Y0 + 3_000)],
+}
+
+
 class Portal:
     """Answers the connectors' requests; ``seen`` records query parameters, ``files`` the static downloads."""
 
@@ -348,6 +384,20 @@ class Portal:
             return httpx.Response(200, content=data)
         if "/data-fair/api/v1/datasets/" in path:
             return self._datafair(request, path, q)
+        if path.endswith("/gaspar/catnat"):
+            wanted = set(q["code_insee"].split(","))
+            rows = [r for r in CATNAT_ROWS if r["code_insee"] in wanted]
+            return httpx.Response(200, json={"results": len(rows), "page": 1, "total_pages": 1, "data": rows})
+        if "/api/2/datasets/sites-indisponibles" in path:
+            if path.endswith("/resources/"):
+                day = q["q"]
+                hits = [{"title": f"{day}.geojson", "url": f"https://static.test/si/{day}.geojson",
+                         "extras": {"analysis:checksum": hashlib.sha1(self._day(day), usedforsecurity=False).hexdigest()}}]
+                return httpx.Response(200, json={"data": hits if day in OUTAGE_DAYS else [], "total": 1})
+            return httpx.Response(200, json={"title": "Sites indisponibles", "license": "fr-lo",
+                                             "last_update": "2026-11-28T10:00:00", "resources": {"total": 3}})
+        if path.startswith("/si/"):
+            return httpx.Response(200, content=self._day(path.rsplit("/", 1)[-1].removesuffix(".geojson")))
         if "/api/explore/v2.1/catalog/datasets/" in path:
             ds = path.split("/datasets/")[1].split("/")[0]
             exports = {"postes-electriques-rte": lambda: RTE_CSV.encode("utf-8"), "trace-du-reseau-grt-250": natran_parquet,
@@ -374,6 +424,10 @@ class Portal:
             headers["Link"] = f'<{nxt}>; rel="next"'
         return httpx.Response(200, headers=headers, json={"type": "FeatureCollection", "total": len(feats),
                                                           "features": page})
+
+    @staticmethod
+    def _day(day: str) -> bytes:
+        return json.dumps({"type": "FeatureCollection", "features": OUTAGE_DAYS.get(day, [])}).encode()
 
     def _totals(self, request: httpx.Request, path: str, q: dict[str, str]) -> httpx.Response:
         """A dataset without geometry: CSV only, paged through the Link header; the qs filter is honoured."""
@@ -431,4 +485,5 @@ ELECTRICITY_SOURCES = ("rte.postes", "enedis.poste_electrique", "enedis.reseau_h
 TELECOM_SOURCES = ("arcep.sites", "osm.geofabrik.paca", "osm.geofabrik.languedoc_roussillon")
 GAS_SOURCES = ("natran.trace250", "grdf.network", "odre.gas_power_plants", "osm.geofabrik.paca",
                "osm.geofabrik.languedoc_roussillon")
+OBSERVATION_SOURCES = ("georisques.catnat", "arcep.outages_2026_10")
 FLOOD_SOURCES = tuple(f"georisques.tri2020_{d}" for d in ("13", "30", "34", "83", "84"))
