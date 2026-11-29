@@ -11,7 +11,6 @@ from resilink.domain.vocab import Tier
 from resilink.ops import SideEffect, call, load_builtin_ops
 from resilink.ops.recording import make_context
 
-st.set_page_config(page_title="RESILINK · Review", layout="wide")
 st.title("Review queue")
 load_builtin_ops()
 human = f"human:{getpass.getuser()}"
@@ -26,8 +25,16 @@ allp = ks.list_proposals(status)
 for p in props:
     with st.container(border=True):
         st.markdown(f"**{p['title']}** · `{p['kind']}` · by `{p['created_by']}` · {p['created_at']}")
-        payload = allp[allp.proposal_id == p["proposal_id"]]["payload_json"].iloc[0]
-        st.code(json.dumps(json.loads(payload), indent=2, ensure_ascii=False)[:3000], language="json")
+        payload = json.loads(allp[allp.proposal_id == p["proposal_id"]]["payload_json"].iloc[0])
+        if p["kind"] == "evidence":  # the quote as it stands on the page (checked verbatim when proposed)
+            value = payload.get("value") if payload.get("value") is not None else \
+                f"{payload.get('low', '…')} to {payload.get('high', '…')}"
+            st.markdown(f"> {payload['quote']}")
+            st.markdown(f"**{payload['quantity']} = {value} {payload['unit']}** · `{payload['doc_id']}` p. "
+                        f"{payload['page']}" + (f" · {payload['conditions']}" if payload.get("conditions") else ""))
+            st.caption("Read the page on the Knowledge page before deciding.")
+        else:
+            st.code(json.dumps(payload, indent=2, ensure_ascii=False)[:3000], language="json")
         if status == "proposed":
             note = st.text_input("Note", key=f"note-{p['proposal_id']}")
             a, b = st.columns(2)

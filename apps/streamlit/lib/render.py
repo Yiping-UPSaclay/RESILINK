@@ -22,17 +22,17 @@ import pydeck as pdk
 import shapely
 import streamlit as st
 
+from lib import style
 from lib.session import allowed
 from resilink.etl.tiles import load_manifest
 from resilink.experiments.runner import get_release
 from resilink.io.paths import load_yaml
 from resilink.views import ViewSpec, resolve
 
-LAYER_COLORS = {"elec": [230, 159, 0], "gas": [0, 114, 178], "telecom": [204, 121, 167], "facility": [120, 120, 120]}
-# pydeck turns every plain string argument into a deck.gl expression (it adds "@@=" itself); a literal string
-# must be quoted, e.g. "'pixels'".
-SYSTEM_COLOR_JS = ("properties.layer === 'elec' ? [230, 159, 0, 230] : properties.layer === 'gas' ? "
-                   "[0, 114, 178, 230] : properties.layer === 'telecom' ? [204, 121, 167, 230] : [120, 120, 120, 230]")
+# Colours come from lib.style (ADR-0009 rule 5). pydeck turns every plain string argument into a deck.gl expression
+# (it adds "@@=" itself); a literal string must be quoted, e.g. "'pixels'".
+LAYER_COLORS = {k: list(v) for k, v in style.SYSTEM_COLORS.items()}
+SYSTEM_COLOR_JS = style.system_color_js()
 MARTIN = os.environ.get("RESILINK_TILES_URL", "http://127.0.0.1:3000")
 GEOJSON_MAX_COORDS = 300_000  # above this a layer is sent to the browser as vector tiles only
 
@@ -70,7 +70,7 @@ def served_tilesets(release_id: str) -> dict[str, dict]:
 def _ramp(values: np.ndarray) -> list[list[int]]:
     v = np.clip(np.nan_to_num(values.astype(float)), 0, None)
     v = v / v.max() if v.max() > 0 else v
-    return [[int(255 * x), int(80 * (1 - x)), int(60 + 120 * (1 - x)), 200] for x in v]
+    return [[*style.result_color(x), 200] for x in v]
 
 
 def view_state(gdf: gpd.GeoDataFrame) -> pdk.ViewState:
@@ -111,7 +111,7 @@ def deck_layers(spec: ViewSpec, viewer: str = "internal") -> tuple[list[pdk.Laye
             data = pd.DataFrame({"id": cells["cell_id"], "x": cells["lon"], "y": cells["lat"],
                                  "value": np.round(raw, 4), "v": np.round(raw / top, 3)})
             layers.append(pdk.Layer("GridCellLayer", id=f"grid-{i}", data=data, get_position=["x", "y"], cell_size=200,
-                                    extruded=False, get_fill_color="[255 * v, 80 * (1 - v), 60 + 120 * (1 - v), 200]",
+                                    extruded=False, get_fill_color=style.result_color_js(),
                                     pickable=True, opacity=0.55))
             continue
         names = [f"hazard_flood_{ml.scenario_id}"] if ml.layer_id == "flood_footprints" and ml.scenario_id \
@@ -122,10 +122,10 @@ def deck_layers(spec: ViewSpec, viewer: str = "internal") -> tuple[list[pdk.Laye
                     continue
                 drawn_tilesets.add(n)
                 if ml.layer_id == "flood_footprints":
-                    layers.append(_mvt(spec.release, n, tiles[n], i, filled=True, get_fill_color=[30, 120, 220, 70],
-                                       get_line_color=[30, 120, 220, 160], line_width_min_pixels=0.5))
+                    layers.append(_mvt(spec.release, n, tiles[n], i, filled=True, get_fill_color=[*style.FLOOD_COLOR, 70],
+                                       get_line_color=[*style.FLOOD_COLOR, 160], line_width_min_pixels=0.5))
                 elif ml.layer_id == "communes":
-                    layers.append(_mvt(spec.release, n, tiles[n], i, filled=False, get_line_color=[150, 150, 150, 200],
+                    layers.append(_mvt(spec.release, n, tiles[n], i, filled=False, get_line_color=[*style.COMMUNE_COLOR, 200],
                                        line_width_min_pixels=1, pickable=False))
                 else:
                     layers.append(_mvt(spec.release, n, tiles[n], i, get_line_color=SYSTEM_COLOR_JS,
@@ -144,11 +144,11 @@ def deck_layers(spec: ViewSpec, viewer: str = "internal") -> tuple[list[pdk.Laye
             continue
         if ml.layer_id == "flood_footprints":
             layers.append(pdk.Layer("GeoJsonLayer", id=f"flood-{i}", data=g[["band", "geometry"]].__geo_interface__,
-                                    pickable=True, filled=True, get_fill_color=[30, 120, 220, 70],
-                                    get_line_color=[30, 120, 220, 160]))
+                                    pickable=True, filled=True, get_fill_color=[*style.FLOOD_COLOR, 70],
+                                    get_line_color=[*style.FLOOD_COLOR, 160]))
         elif ml.layer_id == "communes":
             layers.append(pdk.Layer("GeoJsonLayer", id=f"communes-{i}", data=g[["name", "geometry"]].__geo_interface__,
-                                    filled=False, get_line_color=[150, 150, 150, 200], line_width_min_pixels=1))
+                                    filled=False, get_line_color=[*style.COMMUNE_COLOR, 200], line_width_min_pixels=1))
         elif ml.layer_id == "infrastructure_edges":
             g = g.assign(path=[list(map(list, ls.coords)) for ls in g.geometry],
                          color=[LAYER_COLORS.get(lyr, [100, 100, 100]) for lyr in g["layer"]])

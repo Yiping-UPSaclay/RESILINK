@@ -7,16 +7,15 @@ import json
 
 import streamlit as st
 
-from lib.session import clearance as clearance_choice
+from lib.context import get_context
 from resilink.domain.vocab import Tier
 from resilink.ops import REGISTRY, SideEffect, call, load_builtin_ops
 from resilink.ops.recording import make_context
 
-st.set_page_config(page_title="RESILINK · Ops console", layout="wide")
 st.title("Ops console")
 st.caption("The same typed operations the agents and MCP clients use — no AI required.")
 load_builtin_ops()
-clearance = clearance_choice()
+clearance = get_context().clearance
 ctx = make_context(f"human:{getpass.getuser()}", tier=Tier.parse(clearance), autonomy=SideEffect.PROPOSE)
 
 specs = REGISTRY.allowed(max_side_effect=SideEffect.PROPOSE, tier=Tier.parse(clearance))
