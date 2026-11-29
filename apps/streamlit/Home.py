@@ -26,6 +26,7 @@ PAGES = {
     ],
     "Governance": [
         st.Page("views/review.py", title="Review", icon=":material/fact_check:"),
+        st.Page("views/knowledge.py", title="Knowledge", icon=":material/menu_book:"),
         st.Page("views/ops_console.py", title="Ops console", icon=":material/terminal:"),
     ],
 }

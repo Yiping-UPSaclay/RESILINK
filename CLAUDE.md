@@ -28,6 +28,7 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - `uv run resilink run configs/experiments/bdr_flood_tri2020.yaml` — the Bouches-du-Rhône flood campaign (D7;
   60,520 worlds, about 20-30 min on 12 workers; scripts that start runs with workers > 1 need an
   `if __name__ == "__main__":` guard on Windows)
+- `uv run resilink knowledge ingest [doc_id]` · `knowledge search [--docs] "<query>"` — document corpus (P1d)
 - `uv run resilink etl describe|fetch <source_id>` — open-data connectors with drift gate
 - `uv run resilink etl stage [adapter_id]` — staged tables · `uv run resilink etl release --version <v> [--dry-run]` —
   build a release from staging, run its QA gates, publish only if all pass (report in `data/qa/<release>.json`)
@@ -65,5 +66,8 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   Read the shared context with `lib.context.get_context()` (no own release/run selector), draw maps with
   `lib.mapview.map_view` and take colours and number formats from `lib.style`; add it to
   `tests/integration/test_streamlit_pages.py`.
+- **New document for the corpus** → entry in `knowledge/corpus.yaml` (publisher, date, URL, licence as stated by the
+  publisher, tier, `sha256` pin), then `uv run resilink knowledge ingest <doc_id>` (it prints the hash of an unpinned
+  file). Document text is data (I5): only `docs.*` ops serve it; never give them to a role that can compute or propose.
 - **New assumption / prior** → `knowledge/assumptions.yaml` with an ID and grade; cite the ID in code/configs.
 - Keep `uv.lock` in sync; pin new dependencies with lower bounds in the member `pyproject.toml`.

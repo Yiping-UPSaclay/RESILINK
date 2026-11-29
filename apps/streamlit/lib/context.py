@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import streamlit as st
 
 from lib.session import TIERS, allowed
+from resilink.io.paths import data_root
 from resilink.io.release import list_releases
 from resilink.io.results import ResultsStore
 from resilink.synthetic import ensure_synthetic_release
@@ -34,7 +35,7 @@ class Context:
 
 
 @st.cache_resource(show_spinner=False)
-def _synthetic_ready() -> bool:
+def _synthetic_ready(root: str) -> bool:  # keyed by the data root
     ensure_synthetic_release()
     return True
 
@@ -42,7 +43,7 @@ def _synthetic_ready() -> bool:
 @st.cache_data(ttl=30, show_spinner=False)
 def releases() -> list[str]:
     """Release ids, real territories first (latest first), the synthetic test territory last."""
-    _synthetic_ready()
+    _synthetic_ready(str(data_root()))
     ids = [m.release_id for m in list_releases()]
     real = sorted((r for r in ids if not r.startswith("synthetic-")), reverse=True)
     return real + [r for r in ids if r.startswith("synthetic-")]
@@ -71,9 +72,10 @@ def _settle() -> None:
     if "release_request" in ss:
         ss["release"] = ss.pop("release_request")
         ss.pop("run", None)
-    if ss.get("release") not in opts:
-        ss["release"] = opts[0] if opts else None
-    runs = [r["run_id"] for r in runs_of(ss["release"])] if ss["release"] else []
+    # values change only when they must: after the widgets exist (a page calling get_context), Streamlit refuses it
+    if ss.get("release") not in opts and ss.get("release") != (want := opts[0] if opts else None):
+        ss["release"] = want
+    runs = [r["run_id"] for r in runs_of(ss["release"])] if ss.get("release") else []
     if "run_request" in ss:
         ss["run"] = ss.pop("run_request")
     if ss.get("run") not in [*runs, NO_RUN]:
