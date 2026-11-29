@@ -87,6 +87,7 @@ phases:
       - { id: E7, name: "Execution modes: persistent worker with its own environment", status: deferred, criteria: [ADR-0008/AC6] }
       - { id: E8, name: "Conformance kit, impact report, scaffolds, notebook sandbox, function plugs", status: deferred, criteria: [ADR-0008/AC7] }
       - { id: E9, name: "Example packages (ageing, water), discovery ops, eval task", status: deferred, criteria: [ADR-0008/AC3, ADR-0008/AC8] }
+      - { id: OPX2, name: "Operator imports enter a release (D-OPX): replace mappings take over their subsystem and reconnect it at the boundary; merge mappings add attributes by native key, then position, with precedence; pulled by the first operator delivery", status: deferred }
 
 acceptance:
   - { id: POC/AC1, kind: goal, text: "A real Bouches-du-Rhône release is built from open data, validates, and passes its QA gates", test: tests/acceptance/test_poc.py::test_poc_ac1_real_release_builds_from_open_data }
@@ -115,6 +116,6 @@ decisions:   # status: open | decided (with `decision` and `decided_on`)
   - { id: D-DOCKER, question: "Install Docker Desktop (WSL 2)", needed_for: "map tiles (P1c)", status: decided, decision: "Docker Desktop 29.9 on WSL 2 installed on the lab laptop (licence: education use, to confirm with the university)", decided_on: 2026-11-28 }
   - { id: D-APIKEY, question: "Anthropic API key for live agents and evals", needed_for: "Copilot end to end, integration assistant (P2)", status: open }
   - { id: D-METEO, question: "Météo-France API key", needed_for: "wildfire weather inputs (P2)", status: open }
-  - { id: D-OPX, question: "How does a staged operator import enter a release: replace the open-data subsystem it covers, or merge asset by asset (native key, then position) with precedence?", needed_for: "first operator delivery in a release (imports stop at staging until then)", status: open }
+  - { id: D-OPX, question: "How does a staged operator import enter a release: replace the open-data subsystem it covers, or merge asset by asset (native key, then position) with precedence?", needed_for: "first operator delivery in a release (imports stop at staging until then)", status: decided, decision: "Each import mapping declares its mode. replace: an operator network delivered for the whole area (lines and switches) replaces the open-data subsystem of its class. merge: attributes added to assets the release already has (e.g. backup duration, flood-protection height), matched by native key then position, ranked by precedence; unmatched rows are not added, switch states are refused", decided_on: 2026-11-29 }
   - { id: D-UI, question: "ADR-0009 open questions: France map with all département boundaries or territory outlines only? Interface language (English, French, both)? Copilot as a side panel on every page or its own page only?", needed_for: "ADR-0009 accepted (UI v1 is built with: outlines only, English, own page)", status: open }
   - { id: D24, question: "May internal-tier data go to the Anthropic API, or only to an EU-resident endpoint (Vertex/Bedrock)?", needed_for: "P3 (P0–P2 use the Anthropic API on open-data-derived data)", status: open }

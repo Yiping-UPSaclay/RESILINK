@@ -67,7 +67,9 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - **New operator data** (OPX) → the file under `data/imports/` (never committed), a `local_file` source in
   `configs/sources.yaml`, a mapping `configs/imports/<name>.yaml` (example in `configs/imports/examples/`; no code,
   only fields, constants, fixed transforms and value maps), then `resilink etl imports`, `etl fetch`, `etl stage
-  import.<name>`. Imports are restricted by default and stop at staging until decision D-OPX.
+  import.<name>`. Each mapping declares `mode` (D-OPX): `replace` for a network delivered for the whole area (lines
+  and switches), `merge` for attributes of existing assets (never switch states). Imports are restricted by default
+  and stop at staging until roadmap item OPX2.
 - **New UI page** → a file in `apps/streamlit/views/`, registered in `Home.py` (`PAGES`, under its ADR-0009 section).
   Read the shared context with `lib.context.get_context()` (no own release/run selector), draw maps with
   `lib.mapview.map_view` and take colours and number formats from `lib.style`; add it to

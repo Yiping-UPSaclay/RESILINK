@@ -860,8 +860,17 @@ provenance: { proposed_by: "prov_…", approved_by: "…" }   # filled when draf
 - **Tier.** Imports default to `restricted`.
 - `resilink etl imports` checks the mappings and lists the columns each may fill. An example is in
   `configs/imports/examples/`.
-- **Not decided (D-OPX).** How a staged import enters a release: replacing the open-data subsystem it covers, or
-  merging asset by asset by native key or position, with `precedence`. Imports stop at staging until then.
+- **Mode (decision D-OPX, 2026-11-29).** Each mapping declares how its import enters a release:
+  - `mode: replace`: the operator delivers a network (lines and switches) for the whole area. It replaces the
+    open-data subsystem its class belongs to (e.g. `elec_distribution`), so the network and its switches come from one
+    source. Results then compare with open data by commune or cell, since the asset ids change.
+  - `mode: merge`: the operator adds attributes to assets the release already has, such as backup duration at
+    substations or flood-protection height. Rows are matched by native key, then position, and ranked by
+    `precedence`. Rows that match no asset are not added. Partial deliveries are fine, and nothing about how the
+    network connects changes: `normally_open` is refused in this mode.
+
+  `etl imports` and the staged table's QA record show the mode and, for replace, the subsystem. The release builder
+  does not take imports yet (roadmap OPX2, pulled by the first operator delivery): they stop at staging.
 
 ### 5.4 Entity resolution (deterministic first, AI for the long tail)
 

@@ -85,7 +85,12 @@ def etl_fetch(source_id: str, territory: str = "configs/territories/bdr.yaml", l
 @etl_app.command("imports")
 def etl_imports(check: str = typer.Option(None, help="A mapping file to check without registering it")) -> None:
     """Operator imports (OPX): the mapping files of configs/imports/, checked, with the columns each may fill."""
-    from resilink.etl.adapters.generic_mapping import IMPORTS_DIR, allowed_columns, load_mapping
+    from resilink.etl.adapters.generic_mapping import (
+        IMPORTS_DIR,
+        allowed_columns,
+        load_mapping,
+        replaced_subsystem,
+    )
     from resilink.io.paths import resolve
 
     paths = [Path(check)] if check else sorted(resolve(IMPORTS_DIR).glob("*.yaml"))
@@ -94,8 +99,9 @@ def etl_imports(check: str = typer.Option(None, help="A mapping file to check wi
     for p in paths:
         m = load_mapping(p)
         allowed = allowed_columns(m.target.layer, m.target.cls)
+        mode = f"replaces {replaced_subsystem(m)}" if m.mode == "replace" else f"merge, precedence {m.precedence}"
         typer.echo(f"import.{m.name}: {m.source_id} -> {m.target.layer}.{m.target.cls} ({m.sensitivity}, "
-                   f"precedence {m.precedence})\n    columns: {', '.join(m.columns) or '-'}\n"
+                   f"{mode})\n    columns: {', '.join(m.columns) or '-'}\n"
                    f"    allowed: {', '.join(f'{k} [{u}]' for k, u in sorted(allowed.items()))}")
 
 

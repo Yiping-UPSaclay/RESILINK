@@ -12,8 +12,17 @@ declares for the class (e.g. ``normally_open`` on electricity links), so an impo
 do not know. Rows without a key, with a key that cannot form an id, duplicated, or outside the territory buffer are
 dropped and counted in the QA record. Imports default to the restricted tier (ADR-0005).
 
-How an import enters a release (replacing the open-data subsystem it covers, or merging asset by asset with
-precedence) is an open decision (roadmap D-OPX); until then imports stop at staging.
+Each mapping declares how its import enters a release (decision D-OPX, 2026-11-29):
+
+- ``mode: replace``: the operator delivers a network (lines and switches) for the whole area. It replaces the
+  open-data subsystem its class belongs to (e.g. ``elec_distribution``), so the network and its switches come from
+  one source.
+- ``mode: merge``: the operator adds attributes to assets the release already has, such as backup duration at
+  substations or flood-protection height. Rows are matched by native key, then position, and ranked by
+  ``precedence``; rows that match no asset are not added. Partial deliveries are fine, and nothing about how the
+  network connects changes, so attributes that do (``normally_open``) are refused in this mode.
+
+The release builder does not take imports yet (roadmap OPX2): they stop at staging.
 """
 
 from __future__ import annotations
@@ -37,6 +46,9 @@ from resilink.registry import system_catalog
 IMPORTS_DIR = "configs/imports"
 COMMON_COLUMNS = {"name": "text", "operator": "text", "status": "text", "voltage_kv": "kV"}
 _KEY_RE = re.compile(r"^[A-Za-z0-9_.\-]+$")
+# Attributes that change how a network connects: they make sense only with the lines they belong to, so they come in
+# a replace mapping, never merged onto open-data links (decision D-OPX).
+REPLACE_ONLY = frozenset({"normally_open"})
 
 
 class ColumnMap(BaseModel):
@@ -86,12 +98,15 @@ class Mapping(BaseModel):
     name: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     source_id: str
     target: Target
+    mode: Literal["replace", "merge"] = Field(
+        description="How the import enters a release (D-OPX): replace the open-data subsystem of its class with the "
+                    "operator's network, or merge attributes into assets the release already has")
     id: IdSpec
     columns: dict[str, str | ColumnMap] = Field(default_factory=dict)
     where: dict[str, list[str]] = Field(default_factory=dict, description="Keep rows whose field is in the list")
     points: PointFields | None = Field(None, description="Table without geometry: point coordinates from two fields")
     crs: str | None = Field(None, description="CRS of the file when it declares none (required for `points`)")
-    precedence: int = Field(50, ge=0, le=100, description="Rank against other sources of the same assets (D-OPX)")
+    precedence: int = Field(50, ge=0, le=100, description="merge: rank against other sources of the same assets")
     sensitivity: Literal["public", "internal", "restricted"] = "restricted"
     licence: str
     provenance: dict[str, Any] = Field(default_factory=dict)
@@ -122,7 +137,22 @@ def load_mapping(path: Path) -> Mapping:
                          f"allowed: {sorted(allowed)}")
     if m.points and not m.crs:
         raise ValueError(f"{path.name}: point coordinates need `crs`")
+    if m.mode == "replace" and replaced_subsystem(m) is None:
+        raise ValueError(f"{path.name}: class {m.target.cls!r} belongs to no subsystem of {m.target.layer!r}, so a "
+                         "replace mapping has nothing to replace; use mode: merge")
+    if m.mode == "merge":
+        if not m.columns:
+            raise ValueError(f"{path.name}: a merge mapping adds attributes to existing assets, but maps no column")
+        topo = sorted(set(m.columns) & REPLACE_ONLY)
+        if topo:
+            raise ValueError(f"{path.name}: {topo} change how the network connects and come only with the lines they "
+                             "belong to: deliver the network with mode: replace (decision D-OPX)")
     return m
+
+
+def replaced_subsystem(m: Mapping) -> str | None:
+    """The open-data subsystem a replace mapping takes over: the one its target class belongs to."""
+    return system_catalog().pack(m.target.layer).subsystem_of(m.target.cls)
 
 
 def kv_from_label(v: Any) -> float:
@@ -181,7 +211,8 @@ def run_mapping(m: Mapping, ctx: AdapterContext) -> dict[str, Output]:
             if not m.crs:
                 raise ValueError(f"{m.source_id}: the file declares no CRS; set `crs` in the mapping")
             gdf = gdf.set_crs(m.crs)
-    qa: dict[str, Any] = {"rows_in_file": len(gdf), "crs_in": str(gdf.crs), "precedence": m.precedence,
+    qa: dict[str, Any] = {"rows_in_file": len(gdf), "crs_in": str(gdf.crs), "mode": m.mode,
+                          **({"replaces": replaced_subsystem(m)} if m.mode == "replace" else {"precedence": m.precedence}),
                           "mapping_sha": stable_hash(m.model_dump(mode="json"), n=12)}
     for fld, keep in m.where.items():
         gdf = gdf[gdf[fld].astype("string").str.strip().isin(keep)]
