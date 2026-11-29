@@ -92,22 +92,29 @@ tables:
   hazard_scenarios:
     tier: public
     description: >-
-      Hazard scenarios with return periods. Real territories use the Floods Directive TRI mapping (2020 reporting):
-      river and marine flooding at 10, 100 and 1000 years, plus a 100-year scenario with climate change
-      (assumption A-HAZ-02).
+      Hazard scenarios. Floods: the Floods Directive TRI mapping (2020 reporting), river and marine flooding at 10,
+      100 and 1000 years plus a 100-year scenario with climate change (A-HAZ-02), integrated over return periods.
+      Wildfire: an event catalogue, one scenario per fire mapped by EFFIS since 2016 (A-FIRE-01), each recurring at
+      its annual rate.
     columns:
-      scenario_id: Scenario id, e.g. tri2020_river_rp100.
-      set_id: Scenarios integrated together over return periods (e.g. tri2020_river; climate change is its own set).
-      return_period_y: Return period (years).
-      annual_rate: 1 / return period.
-      im_type: Intensity measure type (e.g. depth_m).
-      tris: TRIs contributing footprints to the scenario.
+      scenario_id: Scenario id, e.g. tri2020_river_rp100 or effis_1062.
+      hazard: flood | wildfire.
+      set_id: Scenarios assessed together (e.g. tri2020_river; climate change is its own set; effis_burnt_areas).
+      set_kind: "return_periods: the set's EAL integrates over return periods (A-RISK-01); event_catalogue: each scenario is one past event and the set's EAL is the sum of rate x loss (A-RISK-03)."
+      return_period_y: Return period (years); for an event, the span of the catalogue's record.
+      annual_rate: Annual rate (1 / return period).
+      im_type: Intensity measure type (depth_m for floods, burnt for wildfire).
+      tris: Floods - TRIs contributing footprints to the scenario.
+      season: Wildfire - fire season (year).
+      fire_start: Wildfire - EFFIS start date (not necessarily the ignition, A-FIRE-02).
+      area_ha: Wildfire - burnt area reported by EFFIS (ha).
+      core_area_ha: Wildfire - burnt area inside the territory's core (ha).
   hazard_footprints:
     tier: public
     description: >-
       Polygons of one intensity band per scenario. For floods, the TRI water-depth classes; flooding outside TRI
       perimeters is not mapped (A-HAZ-03). Polygons of one scenario can overlap: take the maximum depth at a point
-      and the union when summing lengths.
+      and the union when summing lengths. For wildfire, the EFFIS burnt area of the event (band burnt, intensity 1).
     columns:
       scenario_id: Scenario of the polygon.
       band: Depth class, e.g. 0.5-1, 2+ (over 2 m), or unknown.
@@ -115,6 +122,18 @@ tables:
       im_max: Upper bound of the class (m), the intensity used for exposure; 3.0 for "2+" (A-HAZ-01), 0.5 for unknown (A-HAZ-04).
       depth_known: False where the extent had no depth class (A-HAZ-04).
       tri: TRI the polygon belongs to.
+  hazard_zones:
+    tier: public
+    description: >-
+      Published hazard maps as zones in classes. Bouches-du-Rhône - the DDTM 13 wildfire aléa subi (June 2014, PPRIF
+      guide of 2002), vectorised from a 30 m raster, département only (A-FIRE-04). For maps and exposure counts.
+    columns:
+      zone_id: Zone id in the published map.
+      hazard: Hazard of the map (wildfire).
+      map_id: Map the zone belongs to (ddtm13_alea_subi_2014).
+      class_code: Class rank, 1 (lowest) to 6 (exceptional).
+      class: very_low | low | moderate | high | very_high | exceptional.
+      class_label: Class as published (French).
   exposure:
     tier: internal
     description: Asset x scenario intensity (the exposure contract).
@@ -197,11 +216,25 @@ tilesets:
     attribution: ARCEP (Licence Ouverte 2.0); © OpenStreetMap contributors (ODbL)
   hazard_flood:
     table: hazard_footprints
+    hazard: flood           # footprints of the release's flood scenarios only
     split_by: scenario_id   # one tileset per scenario: hazard_flood_<scenario>
     tier: public
     zooms: [8, 14]
     columns: [scenario_id, band, im_max]
     attribution: Géorisques, TRI 2020 (Licence Ouverte 2.0)
+  hazard_wildfire:
+    table: hazard_footprints
+    hazard: wildfire        # every event of the wildfire catalogue in one tileset (132 fires for bdr-2027.02.0)
+    tier: public
+    zooms: [7, 14]
+    columns: [scenario_id, season]
+    attribution: EFFIS, European Union (CC BY 4.0)
+  wildfire_zones:
+    table: hazard_zones
+    tier: public
+    zooms: [9, 14]
+    columns: [class_code, class]
+    attribution: DDTM 13, aléa subi, June 2014 (Licence Ouverte 2.0)
 map_layers:  # tilesets: drawn from vector tiles when built (large releases), else from the table itself
   infrastructure_nodes: {table: nodes, tier: internal, geometry: point, tilesets: [elec_hv, elec_mvlv, gas_tx, telecom]}
   infrastructure_edges: {table: edges, tier: internal, geometry: line, tilesets: [elec_hv, elec_mv, gas_tx]}
