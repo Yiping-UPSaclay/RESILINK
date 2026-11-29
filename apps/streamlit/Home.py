@@ -21,6 +21,7 @@ PAGES = {
         st.Page("views/territory.py", title="Territory overview", icon=":material/map:"),
         st.Page("views/data.py", title="Data & QA", icon=":material/dataset:"),
         st.Page("views/network.py", title="Network", icon=":material/hub:"),
+        st.Page("views/fire_weather.py", title="Fire weather", icon=":material/local_fire_department:"),
     ],
     "Analysis": [
         st.Page("views/risk.py", title="Risk", icon=":material/monitoring:"),

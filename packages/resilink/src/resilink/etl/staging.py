@@ -17,6 +17,7 @@ from typing import Any, Literal
 
 import geopandas as gpd
 import pandas as pd
+import pyarrow.parquet as pq
 from pydantic import BaseModel, Field
 
 from resilink.domain.config import TerritoryConfig
@@ -61,12 +62,9 @@ class AdapterContext:
     def path(self, source_id: str) -> Path:
         return Path(self.snapshots[source_id].path)
 
-    def read(self, table: str) -> gpd.GeoDataFrame:
-        """A table staged earlier for this territory (adapters declare it in ``needs``)."""
-        p = self.staging / f"{table}.parquet"
-        if not p.exists():
-            raise FileNotFoundError(f"staged table {table!r} missing for {self.territory.id}: stage its adapter first")
-        return gpq.read_canonical(p)
+    def read(self, table: str) -> gpd.GeoDataFrame | pd.DataFrame:
+        """A table staged earlier for this territory (adapters declare it in ``needs``); geo or not."""
+        return _read(self.staging / f"{table}.parquet", self.territory.id)
 
 
 @dataclass(frozen=True)
@@ -91,6 +89,17 @@ def adapter(id: str, *, version: str, sources: tuple[str, ...], produces: tuple[
         ADAPTERS[id] = a
         return a
     return register
+
+
+def _read(path: Path, territory_id: str) -> gpd.GeoDataFrame | pd.DataFrame:
+    if not path.exists():
+        raise FileNotFoundError(f"staged table {path.stem!r} missing for {territory_id}: stage its adapter first")
+    return gpq.read_canonical(path) if b"geo" in (pq.read_schema(path).metadata or {}) else gpq.read_table(path)
+
+
+def read_staged(territory_id: str, table: str, root: Path | None = None) -> gpd.GeoDataFrame | pd.DataFrame:
+    """A staged table of a territory, for ops and pages (geo tables as GeoDataFrames)."""
+    return _read(staging_dir(territory_id, root) / f"{table}.parquet", territory_id)
 
 
 def staging_dir(territory_id: str, root: Path | None = None) -> Path:

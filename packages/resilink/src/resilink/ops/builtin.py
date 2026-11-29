@@ -188,6 +188,167 @@ def benchmark_scores(inp: BenchmarkScoresIn, ctx: OpContext) -> BenchmarkScoresO
                                                          scenarios=s.scenarios) for s in rows])
 
 
+# ------------------------------------------------------------------------------------------- fire weather
+class FireWeatherIn(BaseModel):
+    territory: str = Field("bdr", description="Territory id (real territories whose fire weather is staged)")
+    date: str | None = Field(None, description="Day YYYY-MM-DD; the latest day with complete observations if omitted")
+    days: int = Field(30, ge=1, le=400, description="Days of history in the series, ending on the chosen day")
+
+
+class StationFireWeather(BaseModel):
+    station_id: str
+    name: str
+    lon: float
+    lat: float
+    complete: bool
+    temp: float | None = None
+    rh: float | None = None
+    ws: float | None = None
+    rain: float | None = None
+    ffmc: float | None = None
+    dmc: float | None = None
+    dc: float | None = None
+    isi: float | None = None
+    bui: float | None = None
+    fwi: float | None = None
+    danger_class: str = ""
+
+
+class FireWeatherDay(BaseModel):
+    date: str
+    core_median_fwi: float | None = Field(None, description="Median FWI over the core's stations")
+    core_max_fwi: float | None = None
+    danger_class: str = Field("", description="EFFIS class of the median FWI")
+    official_level: int | None = Field(None, description="Météo des forêts level (1-4) issued the evening before")
+
+
+class FireWeatherOut(BaseModel):
+    territory: str
+    date: str
+    core: FireWeatherDay
+    stations: list[StationFireWeather]
+    series: list[FireWeatherDay]
+    official_check: list[dict[str, Any]] = Field(description="How the core's FWI follows the official levels")
+    method: str
+
+
+def _fire_days(daily: pd.DataFrame, in_core: set[str], levels: pd.DataFrame | None, dep: str) -> pd.DataFrame:
+    from resilink.etl.fwi import danger_class
+
+    d = daily[daily["station_id"].isin(in_core) & daily["complete"]]
+    by = d.groupby("date")["fwi"].agg(core_median_fwi="median", core_max_fwi="max").round(1).reset_index()
+    by["danger_class"] = danger_class(by["core_median_fwi"])
+    if levels is not None:
+        lv = levels[levels["departement"] == dep].set_index("j1_date")["level_j1"]
+        by["official_level"] = by["date"].map(lv)
+    return by
+
+
+@op("hazards.fire_weather", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
+def fire_weather(inp: FireWeatherIn, ctx: OpContext) -> FireWeatherOut:
+    """Fire weather of a real territory: the Canadian FWI System (Météo-France's Indice Forêt Météo) computed on the
+    Météo-France stations of the core from their noon observations, for one day (each station's codes and indices,
+    the core's median and maximum FWI with its EFFIS danger class, the official Météo des forêts level when in season)
+    and the series of the days before. Call when the user asks how dangerous the weather is for wildfires, how dry
+    the vegetation has become, or how a past day compares."""
+    from resilink.etl.staging import list_staged, read_staged
+
+    daily = read_staged(inp.territory, "stg_fire_weather_daily", ctx.data)
+    stations = read_staged(inp.territory, "stg_weather_stations", ctx.data)
+    try:
+        levels = read_staged(inp.territory, "stg_fire_danger_levels", ctx.data)
+    except FileNotFoundError:
+        levels = None
+    recs = {r.table: r for r in list_staged(inp.territory, ctx.data)}
+    check = recs["stg_fire_danger_levels"].qa.get("check", []) if "stg_fire_danger_levels" in recs else []
+    dep = str(check[0]["departement"]) if check else ""
+    in_core = set(stations.loc[stations["in_core"], "station_id"])
+    days = _fire_days(daily, in_core, levels, dep)
+    if days.empty:
+        raise ValueError(f"no complete fire weather day staged for {inp.territory}")
+    date = inp.date or str(days["date"].max())
+    if date not in set(days["date"]):
+        raise ValueError(f"no complete fire weather for {date} in {inp.territory} "
+                         f"(days from {days['date'].min()} to {days['date'].max()})")
+    window = days[days["date"] <= date].tail(inp.days)
+
+    def day(row: pd.Series) -> FireWeatherDay:
+        lvl = row.get("official_level")
+        return FireWeatherDay(date=row["date"], core_median_fwi=row["core_median_fwi"],
+                              core_max_fwi=row["core_max_fwi"], danger_class=row["danger_class"],
+                              official_level=None if lvl is None or pd.isna(lvl) else int(lvl))
+
+    today = daily[daily["date"] == date].set_index("station_id")
+    out = []
+    for s in stations.sort_values("station_id").itertuples():
+        r = today.loc[s.station_id] if s.station_id in today.index else None
+        vals = {k: (None if r is None or pd.isna(r[k]) else round(float(r[k]), 2))
+                for k in ("temp", "rh", "ws", "rain", "ffmc", "dmc", "dc", "isi", "bui", "fwi")}
+        out.append(StationFireWeather(station_id=s.station_id, name=s.name, lon=s.lon, lat=s.lat,
+                                      complete=bool(r is not None and r["complete"]),
+                                      danger_class="" if r is None else str(r["danger_class"]), **vals))
+    return FireWeatherOut(
+        territory=inp.territory, date=date, core=day(days[days["date"] == date].iloc[0]), stations=out,
+        series=[day(r) for _, r in window.iterrows()], official_check=check,
+        method="FWI System (Van Wagner 1987) on Météo-France stations: noon 11:00 UTC, 24 h rain to noon (A-FW-01), "
+               "run from 2015-01-01 with the standard start-up codes (A-FW-02); EFFIS classes (A-FW-03)")
+
+
+class FireEventWeatherIn(BaseModel):
+    territory: str = Field("bdr", description="Territory id")
+    min_fwi: float = Field(0.0, ge=0, description="Keep events whose start day had at least this FWI (0: all events)")
+
+
+class FireEventWeather(BaseModel):
+    scenario_id: str
+    date: str
+    commune: str = ""
+    area_ha: float | None = None
+    station: str = ""
+    distance_km: float | None = None
+    fwi: float | None = None
+    isi: float | None = None
+    bui: float | None = None
+    dc: float | None = None
+    danger_class: str = ""
+
+
+class FireEventWeatherOut(BaseModel):
+    territory: str
+    events: list[FireEventWeather]
+    summary: dict[str, Any]
+
+
+@op("hazards.fire_event_weather", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
+def fire_event_weather(inp: FireEventWeatherIn, ctx: OpContext) -> FireEventWeatherOut:
+    """The fire weather of each past fire of the territory's wildfire catalogue (EFFIS burnt areas since 2016) on its
+    start day, at the nearest Météo-France station: FWI, ISI, BUI, DC and danger class, with the fire's commune and
+    area, plus how start days compare with ordinary summer days. Call when the user asks in what weather past fires
+    started, or whether large fires follow high fire danger."""
+    from resilink.etl.staging import list_staged, read_staged
+
+    ew = read_staged(inp.territory, "stg_wildfire_event_weather", ctx.data)
+    scen = read_staged(inp.territory, "stg_wildfire_scenarios", ctx.data)[["scenario_id", "commune", "area_ha"]]
+    m = ew.merge(scen, on="scenario_id", how="left")
+    if inp.min_fwi > 0:  # otherwise every event, those without a complete weather day last
+        m = m[m["fwi"] >= inp.min_fwi]
+    m = m.sort_values("fwi", ascending=False, na_position="last")
+    rec = {r.table: r for r in list_staged(inp.territory, ctx.data)}["stg_wildfire_event_weather"]
+
+    def num(v: Any) -> float | None:
+        return None if v is None or pd.isna(v) else round(float(v), 2)
+
+    def text(v: Any) -> str:
+        return "" if v is None or (isinstance(v, float) and pd.isna(v)) else str(v)
+
+    events = [FireEventWeather(scenario_id=r.scenario_id, date=str(r.date), commune=text(r.commune),
+                               area_ha=num(r.area_ha), station=text(r.station), distance_km=num(r.distance_km),
+                               fwi=num(r.fwi), isi=num(r.isi), bui=num(r.bui), dc=num(r.dc),
+                               danger_class=text(r.danger_class))
+              for r in m.itertuples()]
+    return FireEventWeatherOut(territory=inp.territory, events=events, summary=rec.qa)
+
+
 # ------------------------------------------------------------------------------------------- data
 class AssetIn(BaseModel):
     release: str = "synthetic-2026.11.0"

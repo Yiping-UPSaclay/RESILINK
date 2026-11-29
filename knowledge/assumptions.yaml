@@ -247,3 +247,24 @@ assumptions:
     grade: C
     sensitivity: true
     evidence_ids: []
+  - id: A-FW-01
+    title: Noon weather of the FWI System from hourly observations
+    statement: The FWI System runs on each Météo-France station from its observation at 11:00 UTC (noon of local standard time) - temperature, relative humidity and 10-minute mean wind at 10 m (m/s x 3.6 for km/h) - and the rain of the 24 hours to noon (hourly totals from 12:00 UTC the day before to 11:00 UTC). A day needs the three noon values and at least 20 of the 24 hourly rain values; missing hours count as dry.
+    rationale: The system is defined on noon local standard time. Météo-France does not publish the hour its Indice Forêt Météo uses. With these inputs, the median FWI of the Bouches-du-Rhône stations rises with every official Météo des forêts level (2024-2026, 371 days, rank correlation 0.77).
+    grade: B
+    sensitivity: true
+    evidence_ids: []
+  - id: A-FW-02
+    title: Start-up of the FWI System codes
+    statement: Each station starts on its first day from 1 January 2015 with the standard codes FFMC 85, DMC 6 and DC 15, and runs all year without overwintering. A day with a missing input keeps the day before's codes and has no index.
+    rationale: Mediterranean stations have no snow cover, so the Canadian spring start does not apply; a year of spin-up before the wildfire catalogue's first season (2016) lets the slow Drought Code settle. Stations have 98 to 99.9 % of complete days.
+    grade: B
+    sensitivity: false
+    evidence_ids: []
+  - id: A-FW-03
+    title: Fire danger classes of the FWI
+    statement: FWI values are classed as in EFFIS - very low under 5.2, low to 11.2, moderate to 21.3, high to 38, very high to 50, extreme from 50.
+    rationale: The bounds up to 38 are those of EFFIS and ECMWF; the EEA labels 38 to 50 very high. The boundary at 50 for extreme was not found in an EFFIS table (checked 2026-11-29). Classes serve display and summaries, not the model.
+    grade: B
+    sensitivity: false
+    evidence_ids: []

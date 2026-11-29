@@ -398,3 +398,49 @@ sources:
     id_strategy: native:id
     priority: P2
     docs_url: https://www.data.gouv.fr/datasets/alea-subi-dans-le-departement-des-bouches-du-rhone-1
+
+  # --- W3 fire weather (verified 2026-11-29) ------------------------------------------------------------------
+  # Météo-France's hourly climatological data per département (data.gouv.fr "Données climatologiques de base -
+  # horaires"), files on Météo-France's object storage: one per decade, the two latest years refreshed daily. UTC
+  # hours; RR1 = rain of the hour ending at that hour (mm), FF = 10-min mean wind at 10 m (m/s), T (deg C), U (%).
+  - &mf_hourly
+    id: meteofrance.hourly_13_latest
+    provider: Météo-France (données climatologiques de base, horaires)
+    connector: http_file
+    base_url: https://meteofrance.s3.sbg.io.cloud.ovh.net
+    dataset: data/synchro_ftp/BASE/HOR/H_13_latest-2025-2026.csv.gz
+    format: csv.gz
+    delimiter: ";"
+    territory_mode: none
+    vintage: "2025-2026, refreshed daily"
+    role: Hourly station weather of the core for the fire weather index (temperature, humidity, wind, rain)
+    licence: Licence Ouverte 2.0
+    sensitivity: public
+    refresh: daily
+    id_strategy: native:NUM_POSTE+AAAAMMJJHH
+    priority: P2
+    docs_url: https://www.data.gouv.fr/datasets/donnees-climatologiques-de-base-horaires
+  - {<<: *mf_hourly, id: meteofrance.hourly_13_2020_2024, dataset: data/synchro_ftp/BASE/HOR/H_13_previous-2020-2024.csv.gz, vintage: "2020-2024", refresh: yearly}
+  - {<<: *mf_hourly, id: meteofrance.hourly_13_2010_2019, dataset: data/synchro_ftp/BASE/HOR/H_13_2010-2019.csv.gz, vintage: "2010-2019", refresh: static}
+  # Météo des forêts: the official fire danger level per département for the next day and the day after (4 levels,
+  # issued at 17:00 from early June to the autumn, since 2023). One file per season; formats differ by year (comma or
+  # semicolon, département codes padded or not, nom_dep or dep_nom).
+  - &mf_mdf
+    id: meteofrance.mdf_2026
+    provider: Météo-France (Météo des forêts, archives)
+    connector: http_file
+    base_url: https://meteofrance.s3.sbg.io.cloud.ovh.net
+    dataset: data/BULLETIN/MDF/mdf_2026.csv.gz
+    format: csv.gz
+    delimiter: ";"
+    territory_mode: none
+    vintage: "Season 2026"
+    role: Official fire danger levels, to check the fire weather index
+    licence: Licence Ouverte 2.0
+    sensitivity: public
+    refresh: yearly, after the season
+    id_strategy: native:date+num_dep
+    priority: P2
+    docs_url: https://www.data.gouv.fr/datasets/archives-de-la-meteo-des-forets
+  - {<<: *mf_mdf, id: meteofrance.mdf_2025, dataset: data/BULLETIN/MDF/mdf_2025.csv.gz, delimiter: ",", vintage: "Season 2025"}
+  - {<<: *mf_mdf, id: meteofrance.mdf_2024, dataset: data/BULLETIN/MDF/mdf_2024.csv.gz, delimiter: ",", vintage: "Season 2024"}
