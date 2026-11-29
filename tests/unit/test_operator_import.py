@@ -31,6 +31,7 @@ SUBS_MAPPING = """
 adapter: generic_mapping
 source_id: opx.test_substations
 target: {layer: elec, class: sub_primary}
+mode: merge
 id: {ns: opx, key_field: CODE}
 columns:
   name: NOM
@@ -43,6 +44,7 @@ LINES_MAPPING = """
 adapter: generic_mapping
 source_id: opx.test_lines
 target: {layer: elec, class: cable_mv}
+mode: replace
 id: {ns: opx, key_field: ID}
 columns:
   normally_open: {field: POSITION, map: {OUVERT: true, FERME: false}}
@@ -108,6 +110,7 @@ def test_mapped_import_is_staged_with_ids_columns_and_qa(opx):
     qa = rec.qa
     assert (qa["rows_in_file"], qa["rows_after_filter"], qa["missing_key"], qa["duplicates"], qa["outside_buffer"],
             qa["rows_staged"]) == (7, 6, 1, 1, 1, 3)
+    assert (qa["mode"], qa["precedence"]) == ("merge", 50)
     assert rec.snapshots[0].startswith("opx.test_substations@")
 
 
@@ -117,6 +120,27 @@ def test_switch_states_come_through_an_explicit_value_map(opx):
     t = gpq.read_canonical(root / "staging" / TERR.id / "stg_import_opx_lines.parquet")
     assert list(t["normally_open"]) == [False, True, None]
     assert rec.qa["values_not_in_map"] == {"normally_open": 1}  # INCONNU stays unknown, and is counted
+    assert (rec.qa["mode"], rec.qa["replaces"]) == ("replace", "elec_distribution")
+
+
+def test_each_mapping_declares_how_it_enters_a_release(tmp_path):
+    """Decision D-OPX: replace for a network delivered whole (lines and switches), merge for attributes of existing
+    assets; switch states never merge onto open-data links, and a merge must bring some attribute."""
+    bad = tmp_path / "bad.yaml"
+    bad.write_text(SUBS_MAPPING.replace("mode: merge\n", ""), encoding="utf-8")
+    with pytest.raises(ValueError, match="mode"):
+        gm.load_mapping(bad)
+    bad.write_text(LINES_MAPPING.replace("mode: replace", "mode: merge"), encoding="utf-8")
+    with pytest.raises(ValueError, match="normally_open"):
+        gm.load_mapping(bad)
+    bad.write_text(SUBS_MAPPING.replace(
+        "columns:\n  name: NOM\n  voltage_kv: {field: TENSION, transform: kv_from_label}\n  operator: {const: Operator X}\n",
+        ""), encoding="utf-8")
+    with pytest.raises(ValueError, match="maps no column"):
+        gm.load_mapping(bad)
+    ok = tmp_path / "ok.yaml"
+    ok.write_text(SUBS_MAPPING.replace("mode: merge", "mode: replace"), encoding="utf-8")
+    assert gm.replaced_subsystem(gm.load_mapping(ok)) == "elec_distribution"
 
 
 def test_a_missing_field_in_the_next_delivery_fails_the_fetch(opx):

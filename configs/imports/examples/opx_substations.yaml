@@ -11,15 +11,19 @@ adapter: generic_mapping
 name: opx_substations
 source_id: opx.substations_2027
 target: {layer: elec, class: sub_primary}       # a class of an installed system pack
+mode: merge                                     # decision D-OPX: merge = attributes for assets the release has
+                                                # (matched by native key, then position; unmatched rows not added);
+                                                # replace = the operator's network replaces the class's subsystem
 id: {ns: opx, key_field: CODE_POSTE}            # rid = elec.sub_primary:opx:<CODE_POSTE>
 columns:                                        # allowed: name, operator, status, voltage_kv + the pack's attributes
   name: NOM
   voltage_kv: {field: TENSION, transform: kv_from_label}
   operator: {const: Operator X}
 where: {ETAT: [EN SERVICE]}                     # optional row filter
-precedence: 90                                  # rank against open data for the same assets (decision D-OPX)
+precedence: 90                                  # merge: rank against open data for the same assets
 sensitivity: restricted
 licence: "Convention RESILINK-Operator X (2027)"
 provenance: {}                                  # proposed_by / approved_by when drafted by an agent
-# A switch-state column on links (class cable_mv, line_mv_aerial or line_hv) uses an explicit value map:
+# Switch states come only with the network they belong to: a mapping of links (class cable_mv, line_mv_aerial or
+# line_hv) with `mode: replace`, delivered for the whole area, and an explicit value map:
 #   normally_open: {field: POSITION, map: {OUVERT: true, FERME: false}}
