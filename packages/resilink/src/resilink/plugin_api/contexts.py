@@ -31,6 +31,7 @@ class NetworkView(Protocol):
     edge_dst: np.ndarray
     edge_cls: np.ndarray
     edge_repair_median_h: np.ndarray
+    edge_attr: dict[str, np.ndarray]  # link attributes declared by system packs, float per edge, NaN = unknown
     cell_id: np.ndarray
     cell_pop: np.ndarray
     supply: dict[str, Any]  # sector -> sparse (cells x nodes) supply shares

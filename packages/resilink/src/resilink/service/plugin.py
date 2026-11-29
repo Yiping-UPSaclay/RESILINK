@@ -12,18 +12,21 @@ from resilink.service.connectivity import ConnectivityService
 
 class ConnectivityParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    topology_mode: Literal["meshed_optimistic"] = "meshed_optimistic"  # A-TOPO-01; radial modes come with OPX data
+    # meshed_optimistic: any path to a source serves (A-TOPO-01, open data). as_operated: links marked
+    # normally_open (operator data, elec pack 0.3) never conduct; unknown states count as closed.
+    topology_mode: Literal["meshed_optimistic", "as_operated"] = "meshed_optimistic"
 
 
 def _factory(params: ConnectivityParams, setup: SetupContext) -> ConnectivityService:
-    return ConnectivityService(setup.net)
+    return ConnectivityService(setup.net, params.topology_mode)
 
 
 connectivity = ModelPlugin(
     card=ModelCard(
-        id="connectivity", version="1.0.1", slot="service",
+        id="connectivity", version="1.1.0", slot="service",
         summary="A node is served when it works and is connected, through working assets, to a working source of "
-                "its own system (all-or-nothing service, meshed-optimistic topology). The default service model; "
+                "its own system (all-or-nothing service). Topology meshed-optimistic by default; as_operated keeps "
+                "normally-open links open when operator data gives switch states. The default service model; "
                 "flow models such as DC-OPF replace it for a subsystem when line data exists.",
         authors=("RESILINK core team",), licence="Apache-2.0", maturity="experimental",
         assumptions=("A-TOPO-01",), applies_to=Applicability(time_scale="both")),

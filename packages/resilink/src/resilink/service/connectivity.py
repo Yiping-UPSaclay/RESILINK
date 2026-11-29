@@ -2,6 +2,10 @@
 connected, through working nodes and links, to a working source of its own system (assumption A-TOPO-01:
 meshed-optimistic topology, since open data has no switch states).
 
+``topology="as_operated"`` (OPX) uses the switch states operators publish: links marked ``normally_open`` (pack
+attribute, ``net.edge_attr``) never conduct, so a feeder is served only through its normal configuration, without
+reconfiguration. Links of unknown state count as closed, so on open data both modes give the same result.
+
 Speed-up for long episodes (D7): ``prepare(fixed_nodes, fixed_edges)`` announces that, until the next ``prepare``,
 the marked nodes and edges work in every call (a fixed node may be reported not working only because a previous
 call found it unserved). The parts connected through fixed elements are then contracted once into single nodes,
@@ -73,17 +77,34 @@ def _quotient(net: NetworkView, fixed_nodes: np.ndarray, fixed_edges: np.ndarray
                      col=col[order].astype(np.int32))
 
 
+def closed_links(net: NetworkView, topology: str = "meshed_optimistic") -> np.ndarray | None:
+    """Links that may conduct: all of them (None) in the meshed-optimistic topology; in the as-operated topology,
+    all but those marked normally open (unknown counts as closed)."""
+    if topology == "meshed_optimistic":
+        return None
+    if topology != "as_operated":
+        raise ValueError(f"unknown topology {topology!r}")
+    state = getattr(net, "edge_attr", {}).get("normally_open")
+    return None if state is None else ~(state == 1.0)
+
+
 class ConnectivityService:
-    def __init__(self, net: NetworkView) -> None:
+    def __init__(self, net: NetworkView, topology: str = "meshed_optimistic") -> None:
         self.net = net
         self._q: _Quotient | None = None
         self._no_src_layer = ~net.layer_has_source[net.layer]
+        self._closed = closed_links(net, topology)
 
     def prepare(self, fixed_nodes: np.ndarray | None, fixed_edges: np.ndarray | None) -> None:
         """Contract what stays working until the next call (None, None: back to the full graph)."""
-        self._q = None if fixed_nodes is None or fixed_edges is None else _quotient(self.net, fixed_nodes, fixed_edges)
+        if fixed_nodes is None or fixed_edges is None:
+            self._q = None
+            return
+        self._q = _quotient(self.net, fixed_nodes, fixed_edges if self._closed is None else fixed_edges & self._closed)
 
     def served(self, node_ok: np.ndarray, edge_ok: np.ndarray) -> np.ndarray:
+        if self._closed is not None:
+            edge_ok = edge_ok & self._closed  # a normally-open link never conducts
         q = self._q
         if q is None:
             return served(self.net, node_ok, edge_ok)

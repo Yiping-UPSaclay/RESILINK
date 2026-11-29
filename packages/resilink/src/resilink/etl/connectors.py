@@ -26,6 +26,7 @@ import hashlib
 import io
 import json
 import re
+import shutil
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -36,6 +37,7 @@ import httpx
 
 from resilink.domain.config import TerritoryConfig
 from resilink.etl.contracts import FieldInfo, SourceMetadata, SourceSpec
+from resilink.io.paths import data_root
 
 USER_AGENT = "resilink-lab/0.1 (research; open-data client)"
 GEO_TYPES = {"geo_shape", "geo_point_2d"}
@@ -352,5 +354,43 @@ class HttpFileConnector:
         })
 
 
+class LocalFileConnector:
+    """A file delivered by an operator under agreement (roadmap OPX). It is read from ``data/imports/`` (git-ignored,
+    never committed) and stored byte for byte as a raw snapshot, so an import gets the same provenance and drift gate
+    as open data: a field missing from the next delivery fails the fetch."""
+
+    def _path(self, spec: SourceSpec) -> Path:
+        base = (data_root() / "imports").resolve()
+        path = (base / spec.dataset).resolve()
+        if base not in path.parents:
+            raise ValueError(f"{spec.id}: a local_file dataset is a path under data/imports/, got {spec.dataset!r}")
+        return path
+
+    def describe(self, spec: SourceSpec) -> SourceMetadata:
+        return SourceMetadata(title=Path(spec.dataset).name, modified=None, licence=spec.licence, fields=[],
+                              has_geometry=False, raw={"path": f"imports/{spec.dataset}", "inspected": False})
+
+    def fetch(self, spec: SourceSpec, territory: TerritoryConfig | None, dest: Path,
+              limit: int | None = None, window: tuple[float, float, float, float] | None = None) -> tuple[str, int | None]:
+        src = self._path(spec)
+        if not src.is_file():
+            raise FileNotFoundError(f"{spec.id}: put the delivered file at data/imports/{spec.dataset}")
+        shutil.copyfile(src, dest)
+        return f"file:imports/{spec.dataset}", None  # a path inside the lab's data, never a personal one
+
+    def inspect(self, spec: SourceSpec, path: Path, meta: SourceMetadata) -> SourceMetadata:
+        """Schema of the delivered layer (fields and types, geometry type, CRS, feature count)."""
+        import pyogrio
+
+        info = pyogrio.read_info(path, layer=spec.layer)
+        fields = [FieldInfo(name=str(n), type=str(t)) for n, t in zip(info["fields"], info["dtypes"], strict=True)]
+        return meta.model_copy(update={
+            "fields": fields, "count": int(info["features"]), "has_geometry": info.get("geometry_type") is not None,
+            "raw": {**meta.raw, "inspected": True, "layer": spec.layer, "crs": info.get("crs"),
+                    "geometry_type": info.get("geometry_type"), "bytes": path.stat().st_size},
+        })
+
+
 CONNECTORS: dict[str, Any] = {"opendatasoft": OpendatasoftConnector(), "datafair": DataFairConnector(),
-                              "wfs": WfsConnector(), "http_file": HttpFileConnector()}
+                              "wfs": WfsConnector(), "http_file": HttpFileConnector(),
+                              "local_file": LocalFileConnector()}

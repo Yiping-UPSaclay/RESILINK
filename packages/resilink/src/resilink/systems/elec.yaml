@@ -3,7 +3,8 @@
 # 0.2.0 (D6): junction classes for real networks. A junction is a point where lines meet outside a substation
 # (or where a line leaves the territory buffer); it has no fragility curve of its own, lines and substations do.
 id: elec
-version: 0.2.0
+# 0.3.0 (OPX): normally_open on links - the switch state operators publish and open data lacks.
+version: 0.3.0
 title: Electricity
 subsystems:
   elec_transmission:
@@ -20,8 +21,12 @@ served:
 attributes:
   line_hv:
     voltage_kv: {unit: kV, description: Nominal voltage}
+    normally_open: {unit: bool, description: "Switch open in the normal configuration (true/false; missing = unknown, treated as closed)"}
   line_mv_aerial:
     aerial_share: {unit: "1", description: Share of the section that is overhead}
+    normally_open: {unit: bool, description: "Switch open in the normal configuration (true/false; missing = unknown, treated as closed)"}
+  cable_mv:
+    normally_open: {unit: bool, description: "Switch open in the normal configuration (true/false; missing = unknown, treated as closed)"}
 tables:  # optional; filled by adapters when data exists (operation models such as DC-OPF need them)
   elec_bus: {v_nom_kv: kV}
   elec_branch_params: {x_pu: pu, r_pu: pu, b_pu: pu, rate_mva: MVA}

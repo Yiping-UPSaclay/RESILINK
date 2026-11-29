@@ -1,0 +1,25 @@
+# Example operator import (roadmap OPX). Not loaded: only configs/imports/*.yaml are. To import a delivery:
+#  1. put the file under data/imports/ (git-ignored; operator files are never committed);
+#  2. add a `local_file` source to configs/sources.yaml, e.g.
+#       - {id: opx.substations_2027, provider: Operator X, connector: local_file, base_url: file,
+#          dataset: opx/postes_2027.gpkg, format: gpkg, layer: postes, licence: "Convention RESILINK-Operator X (2027)",
+#          sensitivity: restricted}
+#  3. copy this file to configs/imports/<name>.yaml (name = file name) and adapt it;
+#  4. `uv run resilink etl imports` checks it; `uv run resilink etl fetch opx.substations_2027` snapshots the file
+#     (drift-gated); `uv run resilink etl stage import.<name>` stages data/staging/<territory>/stg_import_<name>.
+adapter: generic_mapping
+name: opx_substations
+source_id: opx.substations_2027
+target: {layer: elec, class: sub_primary}       # a class of an installed system pack
+id: {ns: opx, key_field: CODE_POSTE}            # rid = elec.sub_primary:opx:<CODE_POSTE>
+columns:                                        # allowed: name, operator, status, voltage_kv + the pack's attributes
+  name: NOM
+  voltage_kv: {field: TENSION, transform: kv_from_label}
+  operator: {const: Operator X}
+where: {ETAT: [EN SERVICE]}                     # optional row filter
+precedence: 90                                  # rank against open data for the same assets (decision D-OPX)
+sensitivity: restricted
+licence: "Convention RESILINK-Operator X (2027)"
+provenance: {}                                  # proposed_by / approved_by when drafted by an agent
+# A switch-state column on links (class cable_mv, line_mv_aerial or line_hv) uses an explicit value map:
+#   normally_open: {field: POSITION, map: {OUVERT: true, FERME: false}}

@@ -68,7 +68,7 @@ assumptions:
   - id: A-TOPO-01
     title: Meshed-optimistic topology
     statement: Any physical path to a functional source restores service instantly (switching assumed instant, ties closed).
-    rationale: Open data has no switch states; radial_nearest_source mode is planned as the pessimistic bound.
+    rationale: Open data has no switch states; radial_nearest_source mode is planned as the pessimistic bound. With operator switch data (OPX), the connectivity model's as_operated topology keeps normally-open links open instead.
     grade: C
     sensitivity: true
     evidence_ids: []

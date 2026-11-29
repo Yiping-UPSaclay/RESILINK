@@ -58,5 +58,9 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   schema 2). `uv run resilink plugins list` shows installed systems, slots and models, and any refused plugin.
 - **New data source** → entry in `configs/sources.yaml` (+ connector if a new portal technology), then an
   adapter producing canonical tables; record cassettes; never weaken the drift gate.
+- **New operator data** (OPX) → the file under `data/imports/` (never committed), a `local_file` source in
+  `configs/sources.yaml`, a mapping `configs/imports/<name>.yaml` (example in `configs/imports/examples/`; no code,
+  only fields, constants, fixed transforms and value maps), then `resilink etl imports`, `etl fetch`, `etl stage
+  import.<name>`. Imports are restricted by default and stop at staging until decision D-OPX.
 - **New assumption / prior** → `knowledge/assumptions.yaml` with an ID and grade; cite the ID in code/configs.
 - Keep `uv.lock` in sync; pin new dependencies with lower bounds in the member `pyproject.toml`.
