@@ -1572,6 +1572,16 @@ on the number of workers (checked on the real release with 1 and 4). Known limit
 deepest water along a contracted edge whatever the flooded length (a length-aware curve is the next step); rare
 scenarios would be cheaper with importance sampling; gas losses are an upper bound (A-SVC-03).
 
+**Wildfire campaign (W2, 2026-11-29).** `configs/experiments/bdr_wildfire_effis.yaml` on `bdr-2027.02.0`: the 132 fires
+of the EFFIS catalogue (A-FIRE-01), each at 1/11 a year, EAL = sum of rate x loss (A-RISK-03). Campaign of record
+`run-323b1c40e7c12070` (commit fb01109): 50,960 worlds in 955 s on 12 workers, median 0.037 processor seconds per
+world. 56 events expose at least one asset, 14 cost any service, five carry 94 % of the summed loss. Monte Carlo
+relative error of the EAL: 1.9 % (all sectors), 2.4 % electricity, 2.3 % telecom, 4.3 % gas. The gas error comes from
+one event, the only one with a gas station in its burnt area (the station fails in about 2 % of worlds and then cuts
+a supply area): it gets 30,000 draws (`inner_by_scenario`), the others 160. Known limits: placeholder fragility
+curves (A-FIRE-05) and HV outage duration (A-FIRE-06); eleven seasons of fires (A-FIRE-01); the historical regime
+(A-FIRE-03) scales the EAL by 1.63 without a run.
+
 **Acceptance (§6):**
 - Analytic synthetic cases match exactly.
 - Property tests pass: monotonicity, the no-dependency case equals single-layer results, relabel invariance, worker-count invariance.

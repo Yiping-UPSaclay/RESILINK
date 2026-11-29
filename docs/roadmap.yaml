@@ -59,7 +59,7 @@ phases:
     items:
       - { id: P2a, name: "Dependencies v1 and wildfire hazard on real data (steps W1, W2, W3, DEP1)", status: in_progress }
       - { id: W1, name: "Wildfire data: EFFIS burnt areas 2016-2026 as an event catalogue (132 fires in the buffer), BDIFF fire records since 1973 (rate check, fire-regime factor 1.63), DDTM 13 aléa subi map; release bdr-2027.02.0, all 8 gates pass (catalogue vs BDIFF burnt area 0.98)", status: done, done_on: 2026-11-29, refs: ["#61"] }
-      - { id: W2, name: "Wildfire hazard model: expected annual loss of an event catalogue (rate x loss), fragility per km of burnt line, short outages of lines switched off for firefighting; campaign on Bouches-du-Rhône", status: not_started }
+      - { id: W2, name: "Wildfire hazard model: expected annual loss of an event catalogue (rate x loss), fragility per km of burnt line (placeholder curves), short outages of lines switched off for firefighting; campaign on Bouches-du-Rhône: 132 events, 50,960 worlds in 16 min on 12 workers, EAL Monte Carlo error 1.9 % (gas 4.3 %)", status: done, done_on: 2026-11-29, refs: ["#62"] }
       - { id: W3, name: "Fire weather: daily FWI from AROME (in-house), Météo des forêts levels, a live fire-danger view; past events linked to their fire weather", status: not_started }
       - { id: DEP1, name: "Dependencies v1: rules linked to accepted evidence from the corpus, backup-autonomy priors fitted from it", status: not_started }
       - { id: E4, name: "Event-driven episode kernel (episode 0.2): revisable repair plans, decision epochs", status: not_started, criteria: [ADR-0008/AC2] }
