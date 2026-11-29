@@ -7,8 +7,9 @@ import re
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from packaging.version import InvalidVersion, Version
 
-PLUGIN_API_VERSION = "0.1.1"  # draft until two independent theses have used it (ADR-0008 §10)
+PLUGIN_API_VERSION = "0.1.2"  # draft until two independent theses have used it (ADR-0008 §10)
 # 0.1.1 (OPX): NetworkView.edge_attr, additive (plugins written for 0.1.0 run unchanged)
+# 0.1.2 (W2): ScenarioInfo.annual_rate for events of a catalogue, additive (A-RISK-03)
 
 SEMVER_RE = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:[-+][0-9A-Za-z.\-+]+)?$")
 ID_RE = re.compile(r"^[a-z][a-z0-9_]*$")

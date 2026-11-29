@@ -55,7 +55,7 @@ def test_disabled_dependencies_become_the_no_dependencies_model(small_cfg):
 @pytest.mark.parametrize("component, message", [
     ({"hazard": {"model": "no_such_model"}}, "no model 'no_such_model'"),
     ({"hazard": {"model": "connectivity"}}, "answers the 'service' slot, not 'hazard'"),
-    ({"fragility": {"model": "lognormal_library", "version": "==9.9"}}, "installed version is 1.0.0"),
+    ({"fragility": {"model": "lognormal_library", "version": "==9.9"}}, "installed version is 1.1.0"),
     ({"consequence": [{"model": "people_hours", "params": {"disruption_threshold_h": -1}}]}, "invalid parameters"),
     ({"fragility": {"model": "lognormal_library", "params": {"library": "configs/missing.yaml"}}}, "does not exist"),
 ])

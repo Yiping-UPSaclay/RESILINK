@@ -1,0 +1,39 @@
+# First wildfire risk campaign on Bouches-du-Rhône (roadmap W2), on release bdr-2027.02.0.
+# Hazard: the event catalogue of past fires mapped by EFFIS since 2016 (A-FIRE-01, A-FIRE-02): each fire meeting the
+# territory buffer is one event at its annual rate (1/11 for the seasons 2016-2026); the expected annual loss is the
+# sum of rate x loss (A-RISK-03). The historical fire regime (A-FIRE-03) multiplies every rate, hence the EAL, by
+# 1.63 (rate_scale) and needs no second run. Fragility: placeholder curves (A-FIRE-05); high-voltage lines that fail
+# are back in hours (A-FIRE-06). Dependencies, cascade, restoration and consequence as in the flood campaign (D7).
+schema: 2
+experiment: bdr_wildfire_effis
+release: bdr-2027.02.0
+orchestrator: {model: episode, params: {horizon_h: 72.0}}
+# Monte Carlo: a pilot of 16 draws per event (2,112 worlds in 40 s on 12 workers, 2026-11-29) gave the catalogue's EAL
+# a relative error of 7.9 % (electricity) and 7.0 % (telecom); 14 of the 132 events cost any service and five carry
+# 94 % of the summed loss. 160 draws per event bring the error under 3 %.
+design:
+  sampler: nested_mc
+  outer: 10
+  inner: 16
+  seed: 20270219
+  workers: 12
+components:
+  hazard:
+    model: fire_footprints
+    params:
+      set_id: effis_burnt_areas
+      rate_scale: 1.0
+      skip_edge_classes: [backhaul_logical]   # logical links: no fire damages them
+  fragility: {model: lognormal_library, params: {library: configs/fragility/wildfire_v1.yaml}}
+  dependency:
+    model: proximity_softmax
+    version: "==1.0.0"
+    params:
+      rules: knowledge/dependency_rules.yaml
+      lambda_scale: {prior: lognormal, median: 1.0, gsd: 1.5}   # A-DEP-03 epistemic spread
+      backup_scale: {prior: lognormal, median: 1.0, gsd: 1.4}   # A-TEL-01..03 epistemic spread
+  service: {default: {model: connectivity}}
+  propagation: {model: topological_temporal, params: {time_step_h: 0.25}}
+  restoration: {model: independent_repair, params: {median_h: {line_hv: 4.0}}}   # A-FIRE-06
+  consequence: [{model: people_hours, params: {disruption_threshold_h: 4}}]
+outputs: {keep_traces: 5, tier: internal}

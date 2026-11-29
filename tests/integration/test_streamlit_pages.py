@@ -141,6 +141,28 @@ def test_risk_page_renders():
     assert any(str(m.label).startswith("EAL") for m in at.metric)
 
 
+def test_risk_page_shows_a_wildfire_run_as_events(monkeypatch, tmp_path, release):
+    """A run over an event catalogue: events-a-year chart, events named by place, the chosen fire on the map."""
+    import streamlit as st
+
+    from resilink.experiments import run_experiment
+    from resilink.io.results import ResultsStore
+    from tests.integration.test_wildfire_model import RELEASE, fire_config, publish_fire_release
+
+    monkeypatch.setenv("RESILINK_DATA", str(tmp_path))
+    publish_fire_release(release, tmp_path)
+    run_experiment(fire_config(), store=ResultsStore(tmp_path), data=tmp_path)
+    st.cache_data.clear()
+    at = page("views/risk.py", release_request=RELEASE, clearance="internal")
+    assert_deck_specs_are_valid(at)
+    assert at.selectbox(key="risk-scenario").label == "Event"
+    assert at.selectbox(key="risk-scenario").value == "fire_a"  # the costliest first; fire_b costs nothing
+    assert any("A-RISK-03" in c.value for c in at.caption)
+    layers = [lay["id"] for el in at.get("deck_gl_json_chart") for lay in json.loads(el.proto.json)["layers"]]
+    assert any(i.startswith("fire-") for i in layers) and not any(i.startswith("flood-") for i in layers)
+    st.cache_data.clear()
+
+
 def test_risk_page_hides_results_of_a_real_territory_at_public_clearance(testland):
     at = page("views/risk.py", clearance="public")
     assert not at.get("deck_gl_json_chart")

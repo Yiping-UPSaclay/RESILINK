@@ -21,7 +21,10 @@ CAUSE_LABEL: dict[int, str] = {CAUSE_DIRECT: "direct", CAUSE_INTRA: "intra", CAU
 class ScenarioInfo:
     scenario_id: str
     return_period_y: float
-    set_id: str = ""  # scenarios integrated together over return periods (e.g. river floods); "" = one set
+    set_id: str = ""  # scenarios assessed together (e.g. river floods); "" = one set
+    # Events of a catalogue (e.g. past wildfires) carry their own annual rate: the set's expected annual loss is then
+    # the sum of rate x loss (A-RISK-03). None: the set integrates over return periods (A-RISK-01).
+    annual_rate: float | None = None
 
 
 @dataclass(frozen=True)

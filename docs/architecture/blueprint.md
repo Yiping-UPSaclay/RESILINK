@@ -1094,8 +1094,8 @@ RESTORATION = SlotDefinition(
 
 | Slot | Triggers (phase) | Cardinality | Owns on the board / emits | Built-in model |
 |---|---|---|---|---|
-| `hazard` | `episode.start` (10) | single | `hazard.intensity`; emits `hazard.changed` (at t=0, later for evolving hazards) | `flood_footprints` |
-| `fragility` | `hazard.changed` (20) | single | `damage.state`, `damage.functionality`; emits `damage.changed` | `lognormal_library` |
+| `hazard` | `episode.start` (10) | single | `hazard.intensity`; emits `hazard.changed` (at t=0, later for evolving hazards) | `flood_footprints`, `fire_footprints` (W2) |
+| `fragility` | `hazard.changed` (20) | single | `damage.state`, `damage.functionality`; emits `damage.changed` | `lognormal_library` (curve families lognormal, constant, per km) |
 | `dependency` | start of each outer sample | single | dependency realisation (read by propagation) | `proximity_softmax` |
 | `restoration` | `damage.changed`, `decision.epoch` (30) | single | `repair.start_h`, `repair.finish_h`; emits `element.changed` | `independent_repair` |
 | `propagation` | `damage.changed`, `element.changed` (40) | single | `service.served`, `service.level`, `outage.hours`; emits `service.changed`, `element.changed` (backup exhausted) | `topological_temporal` |
@@ -1355,7 +1355,8 @@ def stream(seed: int, level: int, s: int, o: int, i: int, slot: str, name: str) 
   - epistemic bands p05/p50/p95;
   - VaR/CVaR (Rockafellar–Uryasev);
   - Monte Carlo relative standard error;
-  - EAL (A-RISK-01);
+  - EAL: integrated over return periods (A-RISK-01), or for an event catalogue the sum of rate × loss with the
+    catalogue's Monte Carlo error `eal_set_mc_rel_se` (A-RISK-03, W2);
   - the `model_uncertainty` breakdown when a slot has alternatives.
 - **Grounding works unchanged.** `ValueRef.table` is a `str` checked against the manifest catalog; it was a closed `Literal`. Grounding, ViewSpecs and the `catalog.*` and `experiments.*` ops therefore cover plugin outputs with no extra code.
 - **Tier.** A grain that includes `node` or `edge` makes a table at least `restricted` on real territories, and a card may only raise a tier.
@@ -1364,6 +1365,7 @@ def stream(seed: int, level: int, s: int, o: int, i: int, slot: str, name: str) 
 ```python
 def var_cvar(loss, alpha, w=None) -> tuple[float, float]: ...        # Rockafellar–Uryasev, weighted
 def eal_from_return_periods(rp_years, mean_loss, tail) -> float: ...  # trapezoid over AEP
+def eal_from_events(annual_rates, mean_loss) -> float: ...           # event catalogue: sum of rate x loss
 def trace_explain(trace: CascadeTrace, rid: str) -> CausalChain: ...  # deterministic causal chain (feeds the Analyst)
 ```
 
