@@ -9,6 +9,7 @@ import shutil
 import sys
 import tempfile
 from pathlib import Path
+from typing import Annotated
 
 import typer
 
@@ -37,6 +38,8 @@ def _utf8_output() -> None:
 app.add_typer(ops_app, name="ops")
 app.add_typer(kn_app, name="knowledge")
 app.add_typer(etl_app, name="etl")
+tiles_app = typer.Typer(no_args_is_help=True, help="Vector tiles of a release (PMTiles, served by Martin)")
+app.add_typer(tiles_app, name="tiles")
 app.add_typer(plugins_app, name="plugins")
 
 
@@ -148,6 +151,27 @@ def etl_release(version: str = typer.Option(..., help="CalVer of the release, e.
     typer.echo(f"published {rel.release_id} at {rel.root} (content hash {rel.manifest.content_hash()[:16]})")
 
 
+@tiles_app.command("build")
+def tiles_build(release_id: str,
+                only: Annotated[list[str] | None, typer.Option(help="Build only these tilesets")] = None) -> None:
+    """Build the vector tilesets of a release (configs/layers.yaml `tilesets`) into data/tiles/ with tippecanoe
+    (Docker). Serve them with: docker compose -f docker/compose.yaml --profile tiles up -d"""
+    from resilink.etl.tiles import build_tiles
+
+    for ts in build_tiles(release_id, only=only or ()):
+        typer.echo(f"{ts.file}  tier={ts.tier}  zooms={ts.zooms[0]}-{ts.zooms[1]}  features={ts.features}")
+    typer.echo("Martin reads new files at start: docker compose -f docker/compose.yaml --profile tiles restart martin")
+
+
+@tiles_app.command("list")
+def tiles_list(release_id: str) -> None:
+    """Show the tilesets built for a release."""
+    from resilink.etl.tiles import load_manifest
+
+    m = load_manifest(release_id)
+    typer.echo(json.dumps(m, indent=2, ensure_ascii=False) if m else f"no tiles built for {release_id}")
+
+
 @app.command()
 def demo(config: str = "configs/experiments/synthetic_demo.yaml") -> None:
     """Build the synthetic release (if needed), run the demo experiment and print headline metrics."""
@@ -224,11 +248,41 @@ def knowledge_refresh() -> None:
 
 
 @kn_app.command("search")
-def knowledge_search(query: str, limit: int = 6) -> None:
+def knowledge_search(query: str, limit: int = 6,
+                     docs: bool = typer.Option(False, "--docs", help="Search the document corpus instead")) -> None:
     ks = KnowledgeStore()
+    if docs:
+        typer.echo(ks.search_chunks(query, limit, max_tier="internal")[["doc_id", "page", "score", "text"]]
+                   .assign(text=lambda d: d["text"].str.slice(0, 100)).to_string(index=False))
+        return
     if ks.entity_count() == 0:
         ks.refresh_curated()
     typer.echo(ks.search(query, limit)[["kid", "label", "score"]].to_string(index=False))
+
+
+@kn_app.command("ingest")
+def knowledge_ingest(doc_ids: Annotated[list[str] | None, typer.Argument(help="Documents to (re)ingest; all when omitted")] = None,
+                     force: bool = typer.Option(False, help="Re-extract documents already stored")) -> None:
+    """Fetch, check against the SHA-256 pin, extract and index the corpus (knowledge/corpus.yaml + lab docs)."""
+    from resilink.knowledge.corpus import ingest
+
+    r = ingest(KnowledgeStore(), doc_ids or None, force=force)
+    typer.echo(f"ingested {len(r.ingested)}, unchanged {len(r.unchanged)}, removed {len(r.dropped)}; "
+               f"{r.chunks} chunks indexed")
+    for doc_id, sha in r.unpinned.items():
+        typer.echo(f"  unpinned {doc_id}: add `sha256: {sha}` to knowledge/corpus.yaml after checking the file")
+    for doc_id, err in r.failed.items():
+        typer.echo(f"  FAILED {doc_id}: {err}", err=True)
+    if r.failed:
+        raise typer.Exit(1)
+
+
+@kn_app.command("docs")
+def knowledge_docs() -> None:
+    """The documents in the knowledge store (after ingest)."""
+    df = KnowledgeStore().documents()
+    typer.echo(df[["doc_id", "kind", "pages", "tier", "published", "sha256"]]
+               .assign(sha256=lambda d: d["sha256"].str.slice(0, 12)).to_string(index=False))
 
 
 if __name__ == "__main__":

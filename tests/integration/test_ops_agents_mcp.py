@@ -108,3 +108,15 @@ def test_staged_tables_lists_real_data_by_clearance(human):
     assert out.tables[0].qa == {"cells": 3}
     full = call("etl.staged_tables", {"territory": "optest"}, human).output
     assert {t.table for t in full.tables} == {"grid_cells", "nodes"} and full.withheld == 0
+
+
+def test_document_text_never_reaches_an_agent_that_can_compute_or_propose():
+    """Invariant I5: external document text (docs.*) is served only to roles without compute or propose tools."""
+    from resilink.io.paths import load_yaml
+
+    for name, role in load_yaml("configs/ai/models.yaml")["roles"].items():
+        specs = REGISTRY.allowed(max_side_effect=SideEffect[role["autonomy"].upper()], tier=Tier.RESTRICTED,
+                                 names=list(role["ops"]))
+        has_text = any(s.name.startswith("docs.") for s in specs)
+        acts = any(s.side_effect >= SideEffect.COMPUTE for s in specs)
+        assert not (has_text and acts), f"role {name} reads document text and can act on it"

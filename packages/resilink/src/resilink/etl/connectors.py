@@ -37,9 +37,9 @@ import httpx
 
 from resilink.domain.config import TerritoryConfig
 from resilink.etl.contracts import FieldInfo, SourceMetadata, SourceSpec
+from resilink.io.http import USER_AGENT
 from resilink.io.paths import data_root
 
-USER_AGENT = "resilink-lab/0.1 (research; open-data client)"
 GEO_TYPES = {"geo_shape", "geo_point_2d"}
 
 

@@ -1,33 +1,159 @@
-"""Streamlit AppTest smoke tests (pages render without exceptions; AI-off home degrades gracefully)."""
+"""Streamlit AppTest smoke tests of the lab UI (ADR-0009): the router, every view through it, the shared context and
+the map specs each page sends to the browser."""
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
+import geopandas as gpd
 import pytest
 from streamlit.testing.v1 import AppTest
 
 APP = Path(__file__).resolve().parents[2] / "apps" / "streamlit"
+HOME = str(APP / "Home.py")
+LITERAL_PROPS = {"pointRadiusUnits", "lineWidthUnits", "radiusUnits", "widthUnits"}
+MAX_MAP_BYTES = 5_000_000  # ADR-0009 budget: map data sent per view
 
 
-def test_home_without_ai(monkeypatch):
+def assert_deck_specs_are_valid(at: AppTest) -> None:
+    """pydeck prefixes '@@=' to plain strings: a doubled prefix, or a unit sent as an expression, breaks the map in
+    the browser while the page itself runs fine (seen 2026-11-28: 'Unexpected "@" at character 0')."""
+    charts = at.get("deck_gl_json_chart")
+    assert charts, "no map on the page"
+    for el in charts:
+        assert "@@=@@=" not in el.proto.json
+        assert len(el.proto.json) <= MAX_MAP_BYTES
+        for layer in json.loads(el.proto.json)["layers"]:
+            for prop in LITERAL_PROPS & set(layer):
+                assert not str(layer[prop]).startswith("@@="), (layer["id"], prop, layer[prop])
+
+
+def page(path: str, timeout: int = 120, **state) -> AppTest:
+    """Run the router, then the view at ``path`` (as the sidebar navigation would)."""
+    at = AppTest.from_file(HOME, default_timeout=timeout)
+    for k, v in state.items():
+        at.session_state[k] = v
+    at.run()
+    assert not at.exception, at.exception
+    at.switch_page(path).run()
+    assert not at.exception, at.exception
+    return at
+
+
+@pytest.fixture
+def testland(monkeypatch, tmp_path):
+    """A data root with the synthetic release and a 'real' territory made from it (territory outlines included)."""
+    import streamlit as st
+
+    from resilink.io.release import publish_release
+    from resilink.synthetic import ensure_synthetic_release
+
+    monkeypatch.setenv("RESILINK_DATA", str(tmp_path))
+    syn = ensure_synthetic_release()
+    tables = {name: (syn.read(name), entry.sensitivity) for name, entry in syn.manifest.tables.items()}
+    core = syn.read("admin_areas").union_all()
+    tables["territory_extent"] = (gpd.GeoDataFrame(
+        {"extent_id": ["core", "buffer"], "kind": ["core", "buffer"], "buffer_m": [0.0, 2000.0]},
+        geometry=[core, core.buffer(2000)], crs=syn.read("admin_areas").crs), "public")
+    publish_release("testland-2026.11.0", tables, territory={"id": "testland", "name": "Testland"},
+                    qa={"status": "pass"}, root=tmp_path)
+    st.cache_data.clear()
+    yield "testland-2026.11.0"
+    st.cache_data.clear()
+
+
+def test_router_opens_the_lab_overview():
+    at = AppTest.from_file(HOME, default_timeout=60).run()
+    assert not at.exception, at.exception
+    assert at.title[0].value == "RESILINK lab"
+    assert any("synthetic test territory" in c.value for c in at.caption)  # no real territory in the test data
+    assert {s.label for s in at.sidebar.selectbox} >= {"Your clearance", "Territory release", "Run"}
+
+
+def test_copilot_without_ai(monkeypatch):
     monkeypatch.setenv("RESILINK_AI", "off")
-    at = AppTest.from_file(str(APP / "Home.py"), default_timeout=60).run()
-    assert not at.exception
+    at = page("views/copilot.py", timeout=60)
     assert any("AI is off" in w.value for w in at.warning)
+
+
+def test_overview_maps_real_territories(testland):
+    at = AppTest.from_file(HOME, default_timeout=120).run()
+    assert not at.exception, at.exception
+    assert_deck_specs_are_valid(at)
+    assert any("Testland" in m.value for m in at.markdown)
+    assert at.sidebar.selectbox(key="release").value == testland  # real territories come first
+
+
+def test_territory_page(testland):
+    at = page("views/territory.py")
+    assert at.title[0].value == "Testland"
+    assert_deck_specs_are_valid(at)
+    assert any("assets" in str(m.label) for m in at.metric)
+
+
+def test_context_request_applies_before_the_widgets(testland):
+    at = page("views/territory.py", release_request="synthetic-2026.11.0")
+    assert at.sidebar.selectbox(key="release").value == "synthetic-2026.11.0"
+    assert at.title[0].value.startswith("Synthetic")
 
 
 @pytest.mark.usefixtures("small_run")
 def test_risk_page_renders():
-    at = AppTest.from_file(str(APP / "pages" / "1_Risk.py"), default_timeout=120).run()
-    assert not at.exception, at.exception
+    at = page("views/risk.py")
+    assert_deck_specs_are_valid(at)
+    assert any(str(m.label).startswith("EAL") for m in at.metric)
+
+
+def test_risk_page_hides_results_of_a_real_territory_at_public_clearance(testland):
+    at = page("views/risk.py", clearance="public")
+    assert not at.get("deck_gl_json_chart")
+    assert any("internal" in w.value for w in at.warning) or any("No run" in i.value for i in at.info)
 
 
 def test_ops_console_renders():
-    at = AppTest.from_file(str(APP / "pages" / "3_Ops_console.py"), default_timeout=60).run()
-    assert not at.exception, at.exception
+    page("views/ops_console.py", timeout=60)
 
 
 def test_review_page_renders():
-    at = AppTest.from_file(str(APP / "pages" / "2_Review.py"), default_timeout=60).run()
-    assert not at.exception, at.exception
+    page("views/review.py", timeout=60)
+
+
+def test_data_page_renders():
+    at = page("views/data.py")
+    assert_deck_specs_are_valid(at)
+    assert any("QA" in str(m.label) for m in at.metric)
+
+
+@pytest.mark.usefixtures("small_run")
+def test_network_page_renders_and_shows_dependencies():
+    at = page("views/network.py")
+    assert_deck_specs_are_valid(at)
+    assert any("Relies on" in m.value or "Relied on by" in m.value for m in at.markdown)
+
+
+@pytest.mark.usefixtures("small_run")
+def test_network_page_opens_on_a_clicked_asset():
+    from resilink.io.results import ResultsStore
+
+    store = ResultsStore()
+    run = next(r["run_id"] for r in store.list_runs() if store.has_table(r["run_id"], "dependencies"))
+    rid = store.read(run, "dependencies")["dependent_rid"].iloc[0]
+    at = page("views/network.py", network_asset=rid)
+    assert at.selectbox(key="network-asset").value == rid
+
+
+def test_knowledge_page_shows_assumptions_and_reads_a_document(monkeypatch, tmp_path):
+    import streamlit as st
+
+    from resilink.knowledge import corpus
+    from resilink.knowledge.store import KnowledgeStore
+
+    monkeypatch.setenv("RESILINK_DATA", str(tmp_path))
+    monkeypatch.setattr(corpus, "external_entries", lambda path=corpus.CORPUS_FILE: [])  # lab documents only
+    corpus.ingest(KnowledgeStore())
+    st.cache_data.clear()
+    at = page("views/knowledge.py", timeout=60)
+    assert at.selectbox(key="knowledge-assumption").value == "A-DEP-03"
+    assert at.selectbox(key="knowledge-doc").value.startswith("lab.")
+    assert any("invariant I5" in c.value for c in at.caption)

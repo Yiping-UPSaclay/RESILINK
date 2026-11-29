@@ -39,11 +39,25 @@ CREATE TABLE IF NOT EXISTS evidence (evidence_id VARCHAR PRIMARY KEY, quantity V
 CREATE TABLE IF NOT EXISTS documents (doc_id VARCHAR PRIMARY KEY, title VARCHAR, url VARCHAR, licence VARCHAR,
     tier VARCHAR, sha256 VARCHAR, pages INTEGER);
 CREATE TABLE IF NOT EXISTS chunks (chunk_id VARCHAR PRIMARY KEY, doc_id VARCHAR, page INTEGER, text VARCHAR);
+CREATE TABLE IF NOT EXISTS doc_pages (doc_id VARCHAR, page INTEGER, label VARCHAR, text VARCHAR,
+    PRIMARY KEY (doc_id, page));
 CREATE TABLE IF NOT EXISTS ai_provenance (provenance_id VARCHAR PRIMARY KEY, session_id VARCHAR, role VARCHAR,
     provider VARCHAR, model VARCHAR, effort VARCHAR, prompt_sha VARCHAR, tool_calls_json VARCHAR,
     usage_json VARCHAR, cost_usd DOUBLE, stop_reason VARCHAR, started_at TIMESTAMP, ended_at TIMESTAMP,
     approved_by VARCHAR);
 """
+
+
+_DOCUMENT_COLUMNS = ("publisher", "published", "language", "format", "kind", "ingested_at")
+_TIERS = {"public": 0, "internal": 1, "restricted": 2}
+
+
+def _visible(max_tier: str) -> list[str]:
+    return [t for t, r in _TIERS.items() if r <= _TIERS[max_tier]]
+
+
+def _in(values: list[str] | tuple[str, ...]) -> str:
+    return ", ".join("?" * len(values))
 
 
 class ValueRef(BaseModel):
@@ -67,6 +81,8 @@ class KnowledgeStore:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         with self._con() as con:
             con.execute(_SCHEMA)
+            for col in _DOCUMENT_COLUMNS:  # added in P1d; older stores get them here
+                con.execute(f"ALTER TABLE documents ADD COLUMN IF NOT EXISTS {col} VARCHAR")
 
     @contextmanager
     def _con(self) -> Iterator[duckdb.DuckDBPyConnection]:
@@ -120,6 +136,96 @@ class KnowledgeStore:
         with self._con() as con:
             return int(con.execute("SELECT count(*) FROM kg_entities").fetchone()[0])  # type: ignore[index]
 
+    # ---- document corpus (P1d): pages for quote checks, chunks for BM25 -------------------------------
+    def replace_document(self, meta: dict[str, Any], pages: list[tuple[int, str, str]],
+                         chunks: list[tuple[str, int, str]]) -> None:
+        """Store one document (metadata, page texts, chunks), replacing an earlier ingestion of it."""
+        doc_id = meta["doc_id"]
+        cols = ["doc_id", "title", "url", "licence", "tier", "sha256", "pages", *_DOCUMENT_COLUMNS]
+        values = [meta.get(c) if c == "pages" or meta.get(c) is None else str(meta[c]) for c in cols]
+        with self._con() as con:
+            for table in ("documents", "doc_pages", "chunks"):
+                con.execute(f"DELETE FROM {table} WHERE doc_id = ?", [doc_id])
+            con.execute(f"INSERT INTO documents ({', '.join(cols)}) VALUES ({_in(cols)})", values)
+            if pages:
+                con.executemany("INSERT INTO doc_pages VALUES (?,?,?,?)", [(doc_id, n, lab, t) for n, lab, t in pages])
+            if chunks:
+                con.executemany("INSERT INTO chunks VALUES (?,?,?,?)", [(cid, doc_id, n, t) for cid, n, t in chunks])
+
+    def drop_documents(self, keep: set[str]) -> list[str]:
+        """Remove documents no longer registered; returns their ids."""
+        with self._con() as con:
+            gone = [r[0] for r in con.execute("SELECT doc_id FROM documents").fetchall() if r[0] not in keep]
+            for doc_id in gone:
+                for table in ("documents", "doc_pages", "chunks"):
+                    con.execute(f"DELETE FROM {table} WHERE doc_id = ?", [doc_id])
+        return gone
+
+    def index_chunks(self) -> int:
+        """(Re)build the BM25 index over the chunks (Porter stemming, accents stripped: English and French)."""
+        with self._con() as con:
+            load_extension(con, "fts")
+            n = int(con.execute("SELECT count(*) FROM chunks").fetchone()[0])  # type: ignore[index]
+            if n:
+                con.execute("PRAGMA create_fts_index('chunks', 'chunk_id', 'text', overwrite=1)")
+        return n
+
+    def documents(self, max_tier: str = "restricted") -> pd.DataFrame:
+        tiers = _visible(max_tier)
+        with self._con() as con:
+            return con.execute(f"""SELECT doc_id, kind, title, publisher, published, language, licence, tier, pages,
+                                   sha256, url, ingested_at FROM documents WHERE tier IN ({_in(tiers)})
+                                   ORDER BY kind, doc_id""", tiers).df()
+
+    def search_chunks(self, query: str, limit: int = 8, max_tier: str = "public",
+                      kinds: tuple[str, ...] = ("external", "lab")) -> pd.DataFrame:
+        cols = ["chunk_id", "doc_id", "page", "text", "title", "kind", "tier", "score"]
+        tiers = _visible(max_tier)
+        with self._con() as con:
+            load_extension(con, "fts")
+            try:
+                return con.execute(
+                    f"""SELECT c.chunk_id, c.doc_id, c.page, c.text, d.title, d.kind, d.tier, c.score FROM (
+                          SELECT *, fts_main_chunks.match_bm25(chunk_id, ?) AS score FROM chunks) c
+                        JOIN documents d USING (doc_id)
+                        WHERE c.score IS NOT NULL AND d.tier IN ({_in(tiers)}) AND d.kind IN ({_in(kinds)})
+                        ORDER BY c.score DESC LIMIT ?""",
+                    [query, *tiers, *kinds, limit],
+                ).df()
+            except duckdb.Error:
+                return pd.DataFrame(columns=cols)
+
+    def page(self, doc_id: str, page: int) -> dict[str, Any] | None:
+        keys = ["text", "label", "title", "tier", "url", "kind", "pages", "publisher", "published"]
+        with self._con() as con:
+            row = con.execute(f"""SELECT {', '.join(('p.' if k in ('text', 'label') else 'd.') + k for k in keys)}
+                                  FROM doc_pages p JOIN documents d USING (doc_id)
+                                  WHERE p.doc_id = ? AND p.page = ?""", [doc_id, page]).fetchone()
+        return None if row is None else dict(zip(keys, row, strict=True))
+
+    # ---- evidence (verbatim quotes, human-approved) -------------------------------------------------------
+    def add_evidence(self, row: dict[str, Any], created_by: str, provenance_id: str | None = None) -> tuple[str, str]:
+        """Record proposed evidence and its proposal in the Review queue; returns (evidence_id, proposal_id)."""
+        evidence_id = "ev-" + uuid.uuid4().hex[:10]
+        with self._con() as con:
+            con.execute("INSERT INTO evidence VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", [
+                evidence_id, row["quantity"], row.get("value"), row.get("low"), row.get("high"), row["unit"],
+                row.get("conditions", ""), row["doc_id"], row["page"], row["quote"], True, "proposed", None, None,
+                provenance_id])
+        title = f"Evidence {row['quantity']} from {row['doc_id']} p. {row['page']}"
+        pid = self.add_proposal("evidence", title, {**row, "evidence_id": evidence_id}, created_by, provenance_id)
+        return evidence_id, pid
+
+    def evidence(self, status: str | None = None, quantity: str | None = None) -> pd.DataFrame:
+        q = "SELECT e.*, d.title AS doc_title FROM evidence e LEFT JOIN documents d USING (doc_id) WHERE 1=1"
+        args: list[Any] = []
+        if status:
+            q, args = q + " AND e.status = ?", [*args, status]
+        if quantity:
+            q, args = q + " AND e.quantity = ?", [*args, quantity]
+        with self._con() as con:
+            return con.execute(q + " ORDER BY e.quantity, e.evidence_id", args).df()
+
     # ---- op-call log (grounding targets, I1 / I6) -----------------------------------------------------
     def record_call(self, op: str, inp: BaseModel, out: BaseModel, principal: str, session_id: str | None) -> str:
         in_json, out_json = canonical_json(inp), canonical_json(out)
@@ -159,6 +265,9 @@ class KnowledgeStore:
                 raise ValueError(f"{proposal_id} already {row[2]}")
             con.execute("UPDATE proposals SET status=?, reviewer=?, decided_at=?, decision_note=? WHERE proposal_id=?",
                         [status, reviewer, _now(), note, proposal_id])
+            if row[0] == "evidence":
+                con.execute("UPDATE evidence SET status=?, reviewer=?, reviewed_at=? WHERE evidence_id=?",
+                            ["accepted" if approve else "rejected", reviewer, _now(), json.loads(row[1])["evidence_id"]])
             if approve and row[0] == "finding":
                 p = json.loads(row[1])
                 con.execute("INSERT INTO findings VALUES (?,?,?,?,?,?,?,?)", [

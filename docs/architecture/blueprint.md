@@ -378,6 +378,40 @@ def run_tool(block, session) -> dict:                       # called for EVERY t
 
 **Retrieval.** In P1–P2, agentic search over the structured catalog plus BM25 over the corpus is enough. Vector search is added in P3 using a **local multilingual open-weight embedding model**, chosen by a small French/English retrieval eval; no embeddings are sent to external services. Hybrid ranking uses reciprocal-rank fusion.
 
+**As built (v1, 2026-11-29, roadmap P1d).**
+- **Corpus register.** `knowledge/corpus.yaml` lists the external documents, each with publisher, date, URL,
+  licence, tier and a SHA-256 pin. The lab's own documents (blueprint, ADRs) are added automatically, one "page" per
+  level-2 section.
+- **Seed corpus.** Three public documents on telecom and network resilience, which bear on the power-dependency
+  assumptions:
+  - Arcep's note on network resilience (May 2025);
+  - the support of the Arcep/DGE webinar of 21 May 2025;
+  - the DGPR guide to decree 2022-1077 on network resilience to natural hazards (August 2025).
+- **Ingestion.** `resilink knowledge ingest` downloads each document once into `data/knowledge/corpus/`. A file that
+  differs from its pin fails, and the new file is kept beside the old one for a human to compare (the same drift gate
+  as the data sources). The text is extracted per page (pypdf), split into overlapping chunks of about 1,000
+  characters, and indexed with BM25 (DuckDB fts, Porter stemming, accents stripped). The seed corpus plus the lab
+  documents give 526 chunks.
+- **Untrusted text (I5).**
+  - External text is served only by `docs.search`, `docs.read_page` and `docs.list`, with a notice that it is data.
+  - No agent role that can compute or propose holds these operations, which a test enforces.
+  - `knowledge.search` stays on trusted knowledge: curated entities plus the lab documents, fused by
+    reciprocal-rank fusion.
+- **Evidence.**
+  - `evidence.propose` takes a quantity of the ontology's vocabulary (`evidence_quantities`, each linked to the
+    assumptions it informs), a value or range with its unit, the document, the page and a quote.
+  - The quote must appear on the stored page after the same normalisation on both sides: NFKC, typographic quotes
+    and dashes made plain, words broken at a line end joined, whitespace collapsed. Otherwise the proposal is
+    refused.
+  - Accepted proposals enter the Review queue, which shows the quote. A human decision sets the evidence to accepted
+    or rejected.
+  - Turning accepted evidence into a prior remains a reviewed change to `assumptions.yaml`.
+- **UI.** The Knowledge page (Governance) shows:
+  - assumptions with their grade and evidence;
+  - the documents and a page reader;
+  - search over the lab's knowledge or over the documents.
+- **Not yet.** The Evidence Curator agent (P2c), vector search (P3), and HTML documents.
+
 ### 1.8 Learned compute: surrogates and active learning [D, P4]
 
 ```python
@@ -1552,6 +1586,8 @@ scenarios would be cheaper with importance sampling; gas losses are an upper bou
 
 Pipeline: DuckDB → FlatGeobuf (EPSG:4326) → `tippecanoe -o …pmtiles -l <layer> -Z… -z… --drop-densest-as-needed -y …` ✔.
 
+**As built (P1c, 2026-11-28).** `resilink tiles build <release>` reads the tilesets declared in `configs/layers.yaml` (`tilesets:` - table or node and edge classes, zooms, tier, attribution), writes each as FlatGeobuf in WGS84 and runs tippecanoe 2.79.0 in its pinned container (`docker/tippecanoe.Dockerfile`, built from the release tag). Output: `data/tiles/<release>__<name>.pmtiles` plus `<release>__tiles.json` (tier, zooms, features), which the UI reads. Martin 1.16.1 (`docker/compose.yaml`, profile `tiles`) serves every file on 127.0.0.1:3000 only, since asset tilesets are internal. Polygon tables are written as MultiPolygons only (tippecanoe reads one FlatGeobuf geometry type; 50 repaired TRI footprints were geometry collections). Logical links are never tiled. Floods get one tileset per scenario. On `bdr-2027.01.0`: communes 2.0 MB, electricity HV 1.0 MB, MV lines 26 MB, MV/LV substations 4.1 MB, gas 0.4 MB, telecom 1.1 MB, 8 flood tilesets of 5-51 MB (175 MB in all, built in 7 minutes). Run values (cell disruption) colour the 200 m grid in the browser, sent with id and value only; pages fall back to GeoJSON for small releases (under 300,000 points per layer), so the synthetic territory needs no Docker.
+
 **Filtering:**
 - Server side: DuckDB bbox (covering column) plus whitelisted attribute filters. GeoJSON is capped at 5k features or 5 MB, returning 413 beyond that.
 - Client side: MapLibre `filter` expressions on tile attributes.
@@ -1576,12 +1612,36 @@ Pipeline: DuckDB → FlatGeobuf (EPSG:4326) → `tippecanoe -o …pmtiles -l <la
 
 ## 8. Streamlit MVP page plan
 
-The Copilot is the home page; the canonical views remain.
+Structure since UI v1 (ADR-0009, 2026-11-28): the home page is a map of France; the Copilot is a page of its own.
 
 ```
-apps/streamlit/Home.py              # Lab Copilot: chat (st.chat_input / st.chat_message), plan cards with Approve/Edit, rendered ViewSpecs
-apps/streamlit/pages/ 1_Data · 2_Network · 3_Hazards · 4_Cascade · 5_Risk · 6_Sensitivity · 7_Interventions · 8_Runs · 9_Review · 10_Knowledge
+apps/streamlit/Home.py      # router: page config, st.navigation by section, context bar (clearance, release, run)
+apps/streamlit/views/       # Lab: overview (France), copilot · Territory: territory, data, network · Analysis: risk
+                            # Governance: review, knowledge, ops_console   (P2 adds hazards, cascade, sensitivity,
+                            # interventions, runs into these sections)
+apps/streamlit/lib/         # context.py (one context), mapview.py (one map component), style.py (conventions),
+                            # render.py (ViewSpec renderer, loaders, tiles)
 ```
+
+As built (2026-11-28):
+- **Context.** Clearance, territory release and run are chosen once in the sidebar and read by every page
+  (`get_context()`); no page has its own selector. A page asks for another release or run with `request()`, applied
+  on the next run before the widgets are drawn.
+- **Overview.** Territories with a release are drawn on France (core and buffer outlines) and coloured by status
+  (release built, campaign run, scored against an observed event). Selecting one sets the context and opens the
+  territory overview. Below the map: real territories, runs, scored releases, proof-of-concept criteria met.
+- **Territory overview.** QA status, assets per system, inhabited cells, population, the latest campaign's expected
+  annual loss with its 5-95 % band (internal tier) and its benchmark score, then the map.
+- **One map component** (`map_view`), used by every territory and analysis page:
+  - a layer panel grouped as Context, Networks, Hazard and Results, read from the `configs/layers.yaml` tilesets;
+  - a legend with units (flood by depth class, results on one sequential scale);
+  - zoom hints relative to the map's starting zoom; layers above the viewer's clearance listed as hidden;
+  - an asset card whose button opens Network on that asset.
+- **Budgets on Bouches-du-Rhône** (measured 2026-11-28, AppTest): every page under 0.8 s cold and 0.2 s warm. The
+  largest map payload is 636 kB (Risk, the 200 m results grid); the network layers are vector tiles.
+- **Tests.** Every page runs through the router (AppTest), with the map-specification check and the 5 MB cap.
+- **Not yet on `map_view`.** The Copilot's generated views (ViewSpec) still use the older renderer in `render.py`,
+  with the same colours; they move onto `map_view` with the P2c agents.
 
 | Page | Purpose | Key components | Acceptance |
 |---|---|---|---|

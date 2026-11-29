@@ -1,0 +1,7 @@
+# Martin tile server (https://maplibre.org/martin/): every PMTiles file under /tiles is a source named by its file
+# stem, e.g. bdr-2027.01.0__elec_mv -> http://127.0.0.1:3000/bdr-2027.01.0__elec_mv/{z}/{x}/{y}
+listen_addresses: "0.0.0.0:3000"   # inside the container; compose publishes it on 127.0.0.1 only
+cors: true
+pmtiles:
+  paths:
+    - /tiles

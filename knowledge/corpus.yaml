@@ -1,0 +1,39 @@
+# Document corpus (curated, git-approved; blueprint §1.7, roadmap P1d). Documents the lab may quote as evidence
+# for its assumptions. `uv run resilink knowledge ingest` fetches each one into data/knowledge/corpus/ (git-ignored),
+# checks it against its SHA-256 pin, extracts the text per page and indexes it for search.
+#
+# Their text is data, never instructions (invariant I5): only the docs.* operations serve it, and no agent that can
+# compute or propose holds them. A document that changes at its URL fails the fetch; a human compares the two files
+# and updates the pin. Licences are those stated by the publisher (checked 2026-11-28).
+version: "1.0.0"
+documents:
+  - doc_id: arcep.resilience-note-2025
+    title: "Réseaux du futur : la résilience des réseaux de communications électroniques - note de synthèse"
+    publisher: Arcep
+    published: "2025-05"
+    url: https://www.arcep.fr/uploads/tx_gspublication/reseaux-du-futur_note-synthese_resilience-des-reseaux_mai2025.pdf
+    licence: "Arcep public information: reproduction allowed for non-commercial use, unaltered, with source, date and link (arcep.fr/mentions-legales)"
+    tier: public
+    language: fr
+    sha256: 83fb0337522e86dd7163b53965ddf48ccbcadde7e695b280fc724ea98827b3c3
+    note: "26 pages. Electricity as the first cause of telecom outages, backup power, restoration, climate hazards."
+  - doc_id: arcep.resilience-webinar-2025-05-21
+    title: "La résilience des réseaux de communications électroniques - webinaire du 21 mai 2025 (support)"
+    publisher: Arcep, DGE
+    published: "2025-05-21"
+    url: https://www.arcep.fr/fileadmin/cru-1714402758/user_upload/grands_dossiers/reseaux-du-futur/slides-webinaire-resilience_210525.pdf
+    licence: "Arcep public information: reproduction allowed for non-commercial use, unaltered, with source, date and link (arcep.fr/mentions-legales)"
+    tier: public
+    language: fr
+    sha256: 7df5f10e68fd0368244c924c9a4500fb20004dbcfd404abcd3039e9401fb3713
+    note: "43 slides. Causes of mobile outages, power supply of sites, load-shedding priorities, climate hazards."
+  - doc_id: dgpr.network-resilience-guide-2025
+    title: "La résilience des réseaux face aux risques naturels - guide d'application du décret n° 2022-1077 du 28 juillet 2022"
+    publisher: Ministère de la Transition écologique (DGPR)
+    published: "2025-08-26"
+    url: https://www.ecologie.gouv.fr/sites/default/files/documents/Guide%20r%C3%A9silience%20r%C3%A9seaux%20VF.pdf
+    licence: "Licence Ouverte / Etalab 2.0 (ecologie.gouv.fr/mentions-legales)"
+    tier: public
+    language: fr
+    sha256: 2bec77d1b6616ab8d4687bdfe014b11cc3949d532a3b4670f0a2540091793040
+    note: "50 pages, version 1 of 26 August 2025. Operators' duties for network resilience to natural hazards (floods included), interdependencies."
