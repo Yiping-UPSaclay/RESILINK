@@ -4,9 +4,9 @@ P0: stdio transport for local MCP clients (e.g. ``claude mcp add resilink -- uv 
 P3: Streamable HTTP behind Caddy + OAuth (spec 2026-07-28), identity -> tier/autonomy.
 Every tool call goes through ``resilink.ops.call`` (validation, policy, op-call logging).
 
-Tier (decision D24): every tool result reaches the client's model, and the usual clients (Claude Code, Claude
-Desktop) run on the Anthropic API, so the server serves public data unless ``RESILINK_MCP_TIER=internal`` is set for
-a client whose model runs on an EU-hosted endpoint. Restricted data is never served (invariant I4).
+Tier: every tool result reaches the client's model, so the server serves at most the tiers the AI policy lets go to
+an external model (``RESILINK_MCP_TIER``, default internal: open-data-derived, decision D24). Restricted data, which
+includes any stakeholder or operator data, is never served (invariant I4).
 """
 
 from __future__ import annotations
@@ -32,7 +32,7 @@ INSTRUCTIONS = (
 
 
 def _context_factory() -> Callable[[], OpContext]:
-    tier = Tier.parse(os.environ.get("RESILINK_MCP_TIER", "public"))
+    tier = Tier.parse(os.environ.get("RESILINK_MCP_TIER", "internal"))
     if tier >= Tier.RESTRICTED:
         raise ValueError("RESILINK_MCP_TIER=restricted: restricted data never goes to an MCP client's model (I4)")
     autonomy = SideEffect[os.environ.get("RESILINK_MCP_AUTONOMY", "compute").upper()]

@@ -12,22 +12,15 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 from resilink.domain.vocab import Tier
 from resilink.experiments import run_experiment
-from resilink.io.paths import data_root, load_experiment, load_yaml, repo_root
+from resilink.io.paths import load_experiment, load_yaml, repo_root
 from resilink.ops import SideEffect, call, load_builtin_ops
 from resilink.ops.recording import make_context
-from resilink.synthetic import ensure_synthetic_release
-
-# The suites ask about the synthetic territory only (fabricated, no real asset). They get a data root of their own,
-# so a session can never read a real release, and on that root alone internal-tier answers may use the public
-# tier's provider (decision D24: real internal data goes only to the EU-hosted endpoint).
-EVAL_DATA = "data/eval-root"
 
 
 def compute_truth(task: dict[str, Any], run_id: str) -> dict[str, Any]:
@@ -74,9 +67,7 @@ def main() -> None:
     ap.add_argument("--suite", default="golden")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
-    os.environ["RESILINK_DATA"] = str(repo_root() / EVAL_DATA)
     load_builtin_ops()
-    ensure_synthetic_release()
     spec = load_yaml(f"evals/{args.suite}/tasks.yaml")
     run = run_experiment(load_experiment(spec["experiment"]))
     results = []
@@ -86,10 +77,8 @@ def main() -> None:
             results.append({"id": task["id"], "truth": {k: v for k, v in truth.items() if k != "payload"}})
             continue
         from resilink_ai.gateway import AgentSession
-        from resilink_ai.policy import load_policy
 
-        session = AgentSession("copilot", user_clearance=Tier.INTERNAL, principal="agent:copilot:eval",
-                               policy=load_policy().for_fabricated_data(data_root()), data=data_root())
+        session = AgentSession("copilot", user_clearance=Tier.INTERNAL, principal="agent:copilot:eval")
         results.append(grade(task, truth, session.ask(task["question"])))
     report = {"suite": spec["suite"], "run_id": run.run_id, "dry_run": args.dry_run,
               "finished_at": datetime.now(UTC).isoformat(), "results": results}

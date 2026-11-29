@@ -8,11 +8,14 @@ providers:
     project_id_env: GCP_PROJECT
 
 # Data tier -> provider allowed to see data of that tier. "none" = no external LLM for that tier.
-# Decision D24 (2026-11-29): public data may go to the Anthropic API; internal data only to an EU-hosted endpoint;
-# restricted data to none. Until GCP_PROJECT is set, sessions of internal clearance are capped at public data.
+# Decision D24 (2026-11-29): all the lab's data is open data today, so public and internal (asset-level, derived
+# from open data) may go to the Anthropic API; restricted data, which includes any stakeholder or operator data
+# (imports default to restricted), never goes to an external model. vertex_eu is kept ready: if private data ever
+# needs an EU-hosted endpoint, route its tier there. A provider that is not set up is never used; sessions are
+# then capped at the highest tier that can be served.
 routing:
   public: anthropic
-  internal: vertex_eu
+  internal: anthropic
   restricted: none
 
 quotas:

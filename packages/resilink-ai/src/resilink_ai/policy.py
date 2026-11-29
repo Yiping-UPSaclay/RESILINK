@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import dataclasses
 import hashlib
 import os
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 from resilink.domain.vocab import Tier
@@ -62,8 +60,7 @@ class AIPolicy:
             raise PolicyDenied(f"no external LLM may process '{tier.label}' data (invariant I4)")
         provider = self.providers[name]
         if missing := provider.missing_setup():
-            raise PolicyDenied(f"'{tier.label}' data may only go to {name} (decision D24), which is not set up: "
-                               f"{missing}")
+            raise PolicyDenied(f"'{tier.label}' data may only go to {name}, which is not set up: {missing}")
         return provider
 
     def routable(self, tier: Tier) -> bool:
@@ -72,21 +69,12 @@ class AIPolicy:
 
     def session_tier(self, user_clearance: Tier) -> Tier:
         """Cap the agent session at the highest tier <= user clearance whose provider is allowed and set up.
-        Agents therefore never receive data their provider is not allowed to see: until the EU endpoint is set up,
-        an internal-clearance session sees public data only (decision D24), never internal data on another one."""
+        Agents therefore never receive data their provider is not allowed to see, and a tier routed to an endpoint
+        that is not set up (e.g. the EU one, decision D24) is withheld, never sent to another provider."""
         for tier in sorted(Tier, reverse=True):
             if tier <= user_clearance and self.routable(tier):
                 return tier
         raise PolicyDenied("no tier is routable to an LLM provider")
-
-    def for_fabricated_data(self, root: Path) -> AIPolicy:
-        """Routing for a data root that holds only the synthetic territory (fabricated, no real asset), as the eval
-        suites use: its internal tier may go to the public tier's provider. Refused when the root holds any real
-        territory, since sessions can read every release under their root (decision D24)."""
-        real = sorted(p.name for p in (root / "releases").glob("*") if p.is_dir() and p.name != "synthetic")
-        if real:
-            raise PolicyDenied(f"{root} holds real territories {real}: their internal data follows decision D24")
-        return dataclasses.replace(self, routing={**self.routing, Tier.INTERNAL: self.routing[Tier.PUBLIC]})
 
     def cost_usd(self, model: str, usage: dict[str, int]) -> float:
         p = self.prices.get(model)

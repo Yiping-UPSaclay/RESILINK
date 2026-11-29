@@ -35,39 +35,33 @@ def test_autonomy_and_tier_are_enforced():
     assert "experiments.submit" not in allowed and "proposals.decide" not in allowed
 
 
-def test_restricted_tier_never_routed_to_external_llm(monkeypatch):
-    monkeypatch.setenv("GCP_PROJECT", "test-project")
+def test_restricted_tier_never_routed_to_external_llm():
     pol = load_policy()
     with pytest.raises(PolicyDenied):
         pol.provider_for(Tier.RESTRICTED)
     assert pol.session_tier(Tier.RESTRICTED) == Tier.INTERNAL  # sessions are capped (I4)
 
 
-def test_internal_data_goes_only_to_the_eu_endpoint(monkeypatch):
-    """Decision D24: public data may go to the Anthropic API; internal data only to the EU-hosted endpoint, and
-    while that endpoint is not set up an internal-clearance session sees public data only."""
+def test_open_data_tiers_go_to_the_anthropic_api():
+    """Decision D24: all the lab's data is open data today, so public and internal go to the Anthropic API."""
+    pol = load_policy()
+    assert {pol.provider_for(t).kind for t in (Tier.PUBLIC, Tier.INTERNAL)} == {"anthropic"}
+
+
+def test_a_tier_routed_to_an_endpoint_not_set_up_is_withheld(monkeypatch):
+    """The EU endpoint is kept ready (D24). Routed to it but not set up, a tier is withheld (the session is capped
+    below it), never sent to another provider."""
+    import dataclasses
+
     monkeypatch.delenv("GCP_PROJECT", raising=False)
     pol = load_policy()
-    assert pol.provider_for(Tier.PUBLIC).kind == "anthropic"
-    with pytest.raises(PolicyDenied, match="D24"):
-        pol.provider_for(Tier.INTERNAL)
-    assert pol.session_tier(Tier.INTERNAL) == Tier.PUBLIC
+    eu = dataclasses.replace(pol, routing={**pol.routing, Tier.INTERNAL: "vertex_eu"})
+    with pytest.raises(PolicyDenied, match="GCP_PROJECT"):
+        eu.provider_for(Tier.INTERNAL)
+    assert eu.session_tier(Tier.INTERNAL) == Tier.PUBLIC
     monkeypatch.setenv("GCP_PROJECT", "test-project")
-    eu = pol.provider_for(Tier.INTERNAL)
-    assert (eu.kind, eu.params["region"]) == ("vertex", "eu")
-    assert pol.session_tier(Tier.INTERNAL) == Tier.INTERNAL
-
-
-def test_fabricated_data_may_use_the_public_provider_only_without_real_territories(tmp_path, monkeypatch):
-    monkeypatch.delenv("GCP_PROJECT", raising=False)
-    (tmp_path / "releases" / "synthetic" / "2026.11.0").mkdir(parents=True)
-    pol = load_policy().for_fabricated_data(tmp_path)
-    assert pol.provider_for(Tier.INTERNAL).kind == "anthropic" and pol.session_tier(Tier.INTERNAL) == Tier.INTERNAL
-    with pytest.raises(PolicyDenied):
-        pol.provider_for(Tier.RESTRICTED)
-    (tmp_path / "releases" / "bdr" / "2027.01.0").mkdir(parents=True)
-    with pytest.raises(PolicyDenied, match="bdr"):
-        load_policy().for_fabricated_data(tmp_path)
+    assert (eu.provider_for(Tier.INTERNAL).kind, eu.providers["vertex_eu"].params["region"]) == ("vertex", "eu")
+    assert eu.session_tier(Tier.INTERNAL) == Tier.INTERNAL
 
 
 def test_all_roles_default_to_opus_5_5():

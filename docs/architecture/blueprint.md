@@ -1770,7 +1770,7 @@ FastAPI's in-process `BackgroundTasks` are unsuitable for heavy work ✔, so job
 | Tier | Allowed endpoints | Default |
 |---|---|---|
 | public | Anthropic API (incl. Batches, Managed Agents), Vertex EU, Bedrock EU | Anthropic API |
-| internal | **Decided (D24, 2026-11-29): an EU-hosted endpoint only** (Vertex `eu` / Bedrock EU; portable subset only), even for open-data-derived data | `vertex_eu`; until it is set up (`GCP_PROJECT`), internal-clearance sessions are capped at public data, and the MCP server serves public data by default (ADR-0007) |
+| internal | **Decided (D24, 2026-11-29): the Anthropic API**, because all the lab's data is open data today; an EU-resident endpoint (`vertex_eu`, Vertex `eu`; portable subset only) is configured and kept ready for private data | Anthropic API; a tier routed to an endpoint that is not set up is withheld, never sent elsewhere (ADR-0007) |
 | restricted | None by default (AI off for these artifacts); an EU-resident endpoint only with written approval | None |
 
 **Threats and controls:**
@@ -1937,7 +1937,7 @@ gantt
 | **D21** | **Knowledge plane: curated YAML in git (approval ledger) + DuckDB machine store (BM25 now, HNSW later)** | **E** | Reviewable diffs; one engine ✔ | Multi-writer → D12 |
 | **D22** | **Evidence via strict tool calls + deterministic verbatim-quote verification (not the citations feature)** | **E (P2)** | ✔ F10 incompatibility; provider-portable | — |
 | **D23** | **Generative UI via validated `ViewSpec` (MapSpec + constrained Vega-Lite as a JSON string), values only from `ValueRef`** | **E (P2)** | Grounding by construction; ✔ schema limits | — |
-| **D24** | **Tier → endpoint routing; restricted never external; internal tier only on an EU-hosted endpoint, public tier on the Anthropic API (decided 2026-11-29)** | **E** | ✔ F9 (no EU pin on the first-party API) | Institutional policy |
+| **D24** | **Tier → endpoint routing; restricted (incl. any stakeholder data) never external; public and internal (open-data-derived) on the Anthropic API; EU endpoint kept ready (decided 2026-11-29)** | **E** | ✔ F9 (no EU pin on the first-party API) | Private data arrives |
 | D25 | Builder agent (Claude Agent SDK) for self-extension through PRs; **v2.2:** an integration-assistant role (plugin drafting from students' code) moved to P2 | D (P2 integration, P4 adapters) | ✔ F11 hooks and subagents | Earlier if the plugin backlog grows |
 | D26 | Managed Agents for public-tier scheduled jobs only | O | First-party only; US/global geo | — |
 | D27 | Message Batches for bulk public-tier extraction | D | −50 % ✔ | — |

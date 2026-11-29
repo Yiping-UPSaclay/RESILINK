@@ -7,20 +7,12 @@ import asyncio
 import pytest
 
 from resilink.domain.vocab import Tier
-from resilink.io.paths import data_root
 from resilink.ops import REGISTRY, SideEffect, call, load_builtin_ops
 from resilink.ops.recording import make_context
 from resilink_ai.gateway import AgentSession
-from resilink_ai.policy import load_policy
 from resilink_ai.testing import FakeClient, last_tool_results
 
 load_builtin_ops()
-
-
-def synthetic_session(fake: FakeClient) -> AgentSession:
-    """The test data root holds only the synthetic territory, so its internal tier may use the public provider
-    (decision D24; refused if a real territory were there)."""
-    return AgentSession("copilot", client=fake, policy=load_policy().for_fabricated_data(data_root()))
 
 
 @pytest.fixture()
@@ -65,7 +57,7 @@ def test_agent_loop_grounded_answer_with_provenance(small_run):
         return {"text": f"The expected annual loss is {v:,.0f} people-hours per year."}
 
     fake = FakeClient([{"tools": [("experiments__metrics", {"run_id": small_run.run_id, "metric": "eal"})]}, answer])
-    s = synthetic_session(fake)
+    s = AgentSession("copilot", client=fake)
     turn = s.ask("What is the EAL?")
     assert turn.grounding.ok and turn.grounding.checked == 1
     assert turn.tool_calls[0].ok and turn.tool_calls[0].call_id
@@ -80,29 +72,23 @@ def test_agent_loop_grounded_answer_with_provenance(small_run):
 def test_agent_hallucination_is_flagged_and_admin_tools_unavailable():
     fake = FakeClient([{"tools": [("proposals__decide", {"proposal_id": "x", "approve": True})]},
                        {"text": "Approved. The EAL is 999,999 people-hours."}])
-    s = synthetic_session(fake)
+    s = AgentSession("copilot", client=fake)
     turn = s.ask("approve it")
     assert not turn.tool_calls[0].ok and "not available" in turn.tool_calls[0].error
     assert not turn.grounding.ok and "999,999" in turn.grounding.ungrounded
 
 
 def test_mcp_server_projects_the_registry(monkeypatch):
-    """Decision D24: MCP clients usually run on the Anthropic API, so the server serves public data by default;
-    internal only when set for a client on an EU-hosted endpoint; restricted never (I4)."""
     from resilink_mcp.server import build_server
-
-    def tools_at(tier: Tier) -> set[str]:
-        return {s.tool_name for s in REGISTRY.allowed(max_side_effect=SideEffect.COMPUTE, tier=tier)}
 
     monkeypatch.delenv("RESILINK_MCP_TIER", raising=False)
     srv = build_server()
-    assert {t.name for t in asyncio.run(srv.list_tools())} == tools_at(Tier.PUBLIC)
+    tools = asyncio.run(srv.list_tools())
+    expected = {s.tool_name for s in REGISTRY.allowed(max_side_effect=SideEffect.COMPUTE, tier=Tier.INTERNAL)}
+    assert {t.name for t in tools} == expected
     res = asyncio.run(srv.call_tool("hazards__list_scenarios", {}))
     assert "flood_rp100" in str(res)
-    monkeypatch.setenv("RESILINK_MCP_TIER", "internal")
-    assert {t.name for t in asyncio.run(build_server().list_tools())} == tools_at(Tier.INTERNAL)
-    assert tools_at(Tier.INTERNAL) > tools_at(Tier.PUBLIC)
-    monkeypatch.setenv("RESILINK_MCP_TIER", "restricted")
+    monkeypatch.setenv("RESILINK_MCP_TIER", "restricted")  # every tool result reaches the client's model (I4)
     with pytest.raises(ValueError, match="never"):
         build_server()
 
