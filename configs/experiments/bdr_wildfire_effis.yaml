@@ -10,11 +10,14 @@ release: bdr-2027.02.0
 orchestrator: {model: episode, params: {horizon_h: 72.0}}
 # Monte Carlo: a pilot of 16 draws per event (2,112 worlds in 40 s on 12 workers, 2026-11-29) gave the catalogue's EAL
 # a relative error of 7.9 % (electricity) and 7.0 % (telecom); 14 of the 132 events cost any service and five carry
-# 94 % of the summed loss. 160 draws per event bring the error under 3 %.
+# 94 % of the summed loss. 160 draws per event bring the error under 3 % for electricity and telecom. One event,
+# effis_273687, is the only one with a gas station in its burnt area: the station fails in about 2 % of worlds but
+# then cuts a whole supply area (gas error 45 % with 160 draws, 79 % of the all-sector variance), hence its draws.
 design:
   sampler: nested_mc
   outer: 10
   inner: 16
+  inner_by_scenario: {effis_273687: 1600}
   seed: 20270219
   workers: 12
 components:
