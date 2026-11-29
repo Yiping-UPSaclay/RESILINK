@@ -45,7 +45,7 @@ phases:
       # Follow-ups from D7 (P2): length-aware line fragility; importance sampling for rare scenarios; the
       # climate-change TRI scenarios as their own experiment; gas losses are an upper bound (A-SVC-03).
       - { id: D7, name: "First flood risk campaign on Bouches-du-Rhône: 6 TRI scenarios, 60,520 worlds in 29 min on 12 workers, Monte Carlo error under 3.3 %; exposure, cascade and connectivity made fast enough", status: done, done_on: 2026-11-28, target: 2027-01-15, criteria: [POC/AC2], refs: ["#49"] }
-      - { id: OPX, name: "Operator-data readiness: switch-state field in the elec pack; generic mapping importer", status: not_started }
+      - { id: OPX, name: "Operator-data readiness: switch-state field in the elec pack, as-operated topology; generic mapping importer (local files, drift-gated, code-free mappings)", status: done, done_on: 2026-11-29, refs: ["#55"] }
       - { id: P1b, name: "Steward agent (drift, mappings, entity resolution) + Review page", status: not_started }
       - { id: P1c, name: "Map layers as vector tiles (PMTiles, tippecanoe + Martin in Docker), Data and Network pages, maps usable on the real release", status: done, done_on: 2026-11-28, refs: ["#50"] }
       - { id: P1d, name: "Knowledge plane v1: document corpus (pinned, page-level, BM25), docs.* ops quarantined (I5), evidence with verbatim quotes, Knowledge page", status: done, done_on: 2026-11-29, refs: ["#54"] }
@@ -115,5 +115,6 @@ decisions:   # status: open | decided (with `decision` and `decided_on`)
   - { id: D-DOCKER, question: "Install Docker Desktop (WSL 2)", needed_for: "map tiles (P1c)", status: decided, decision: "Docker Desktop 29.9 on WSL 2 installed on the lab laptop (licence: education use, to confirm with the university)", decided_on: 2026-11-28 }
   - { id: D-APIKEY, question: "Anthropic API key for live agents and evals", needed_for: "Copilot end to end, integration assistant (P2)", status: open }
   - { id: D-METEO, question: "Météo-France API key", needed_for: "wildfire weather inputs (P2)", status: open }
+  - { id: D-OPX, question: "How does a staged operator import enter a release: replace the open-data subsystem it covers, or merge asset by asset (native key, then position) with precedence?", needed_for: "first operator delivery in a release (imports stop at staging until then)", status: open }
   - { id: D-UI, question: "ADR-0009 open questions: France map with all département boundaries or territory outlines only? Interface language (English, French, both)? Copilot as a side panel on every page or its own page only?", needed_for: "ADR-0009 accepted (UI v1 is built with: outlines only, English, own page)", status: open }
   - { id: D24, question: "May internal-tier data go to the Anthropic API, or only to an EU-resident endpoint (Vertex/Bedrock)?", needed_for: "P3 (P0–P2 use the Anthropic API on open-data-derived data)", status: open }

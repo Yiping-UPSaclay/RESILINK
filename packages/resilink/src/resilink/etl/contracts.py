@@ -16,10 +16,13 @@ class SourceSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     provider: str
-    connector: Literal["opendatasoft", "datafair", "wfs", "http_file", "georisques_api", "datagouv_series"]
+    connector: Literal["opendatasoft", "datafair", "wfs", "http_file", "georisques_api", "datagouv_series",
+                       "local_file"]
     base_url: str
-    dataset: str = Field(description="Dataset id (portals), feature type (WFS) or file path under base_url (http_file)")
-    format: Literal["parquet", "geojson", "csv", "zip", "pbf"] = "geojson"
+    dataset: str = Field(description="Dataset id (portals), feature type (WFS), file path under base_url (http_file) "
+                         "or under data/imports/ (local_file)")
+    format: Literal["parquet", "geojson", "csv", "zip", "pbf", "gpkg"] = "geojson"
+    layer: str | None = Field(None, description="local_file: layer of a multi-layer file (GeoPackage)")
     territory_field: str | None = Field(None, description="Field used to filter by département")
     territory_value: Literal["code", "name"] = Field("code", description="Filter on département code or name")
     territory_mode: Literal["field", "buffer_bbox", "extent_bbox", "communes", "none"] = Field(

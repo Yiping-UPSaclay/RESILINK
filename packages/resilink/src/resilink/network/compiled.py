@@ -35,6 +35,7 @@ class CompiledNetwork:
     index: dict[str, int] = field(repr=False, default_factory=dict)
     edge_index: dict[str, int] = field(repr=False, default_factory=dict)
     layer_names: tuple[str, ...] = ()  # systems present in the release, sorted; position = layer code
+    edge_attr: dict[str, np.ndarray] = field(default_factory=dict)  # pack-declared link attributes, NaN = unknown
 
     @property
     def n(self) -> int:
@@ -66,6 +67,23 @@ def _repair_times(catalog: SystemCatalog, systems: pd.Series, classes: pd.Series
     pairs = list(zip(systems, classes, strict=True))
     lookup = {p: catalog.repair_median_h(*p) for p in set(pairs)}
     return np.array([lookup[p] for p in pairs], dtype=float)
+
+
+def _edge_attributes(catalog: SystemCatalog, edges: pd.DataFrame) -> dict[str, np.ndarray]:
+    """Link attributes declared by the installed packs and present in the release, as floats (NaN = unknown;
+    booleans 1.0 / 0.0). A value only counts on the classes that declare the attribute."""
+    out: dict[str, np.ndarray] = {}
+    for system in catalog.systems:
+        pack = catalog.pack(system)
+        for cls in pack.link_classes:
+            for name in pack.attributes.get(cls, {}):
+                if name not in edges.columns:
+                    continue
+                arr = out.setdefault(name, np.full(len(edges), np.nan))
+                on = ((edges["layer"] == system) & (edges["class"] == cls)).to_numpy()
+                arr[on] = pd.to_numeric(edges.loc[on, name].astype("object").where(edges.loc[on, name].notna()),
+                                        errors="coerce").astype(float).to_numpy()
+    return out
 
 
 def compile_network(release: Release, catalog: SystemCatalog | None = None) -> CompiledNetwork:
@@ -117,7 +135,7 @@ def compile_network(release: Release, catalog: SystemCatalog | None = None) -> C
     return CompiledNetwork(
         release_id=release.release_id, rid=rid, layer=layer, cls=cls, is_source=is_source, xy=xy,
         repair_median_h=repair, edge_rid=edge_rid, edge_src=edge_src, edge_dst=edge_dst, edge_cls=edge_cls,
-        edge_repair_median_h=edge_repair, cell_id=cell_id, cell_pop=grid["pop"].to_numpy(dtype=float),
+        edge_repair_median_h=edge_repair, edge_attr=_edge_attributes(catalog, edges), cell_id=cell_id, cell_pop=grid["pop"].to_numpy(dtype=float),
         cell_commune=grid["admin_commune"].to_numpy(dtype=object), supply=supply, layer_has_source=has_src,
         index=index, edge_index={r: i for i, r in enumerate(edge_rid)}, layer_names=layer_names,
     )

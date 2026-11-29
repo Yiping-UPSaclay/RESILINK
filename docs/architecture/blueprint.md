@@ -843,6 +843,26 @@ licence: "Convention RESILINK–OperatorX (2027)"
 provenance: { proposed_by: "prov_…", approved_by: "…" }   # filled when drafted by an agent
 ```
 
+**As built (OPX, 2026-11-29).**
+- **Delivery.** An operator's file lives in `data/imports/` (git-ignored) and is declared as a `local_file` source.
+  Fetching it copies it byte for byte into a raw snapshot. Its schema (fields and types, geometry type, CRS, feature
+  count) is read with pyogrio and drift-gated like open data, so a field missing from the next delivery fails the
+  fetch.
+- **Mapping.** Each file `configs/imports/<name>.yaml` registers an adapter `import.<name>`, which produces
+  `stg_import_<name>`. The mapping's content hash is part of the adapter version.
+- **Columns.** A column is a field, a constant, a field through a fixed transform (`str`, `float`, `int`, `upper`,
+  `lower`, `kv_from_label`), or a field through an explicit value map. The mapping holds no code.
+- **Allowed targets.** Only `name`, `operator`, `status`, `voltage_kv` and the attributes the system pack declares
+  for the class.
+- **Ids and QA.** Ids are `<system>.<class>:<ns>:<key>`. Rows without a key, with a key outside the id grammar,
+  duplicated, or outside the territory buffer are dropped and counted in the staged table's QA record, along with
+  values missing from a map.
+- **Tier.** Imports default to `restricted`.
+- `resilink etl imports` checks the mappings and lists the columns each may fill. An example is in
+  `configs/imports/examples/`.
+- **Not decided (D-OPX).** How a staged import enters a release: replacing the open-data subsystem it covers, or
+  merging asset by asset by native key or position, with `precedence`. Imports stop at staging until then.
+
 ### 5.4 Entity resolution (deterministic first, AI for the long tail)
 
 1. **Deterministic passes:**
@@ -1031,7 +1051,12 @@ synthetic: resilink.systems.elec:synthetic_assets  # fixture used by the conform
 **Rules.**
 - **Additive.** A new pack only adds things. It may add dependency rules involving other packs' classes, e.g. water pumps depend on `elec.sub_mv_lv`.
 - **Gated.** A pack becomes a release-schema option only after the pack checks pass (§6.15).
-- **Ready for operator data.** Operator networks usually come with switch positions (normally-open points) that open data lacks. The `elec` pack will declare an edge attribute for them (roadmap item OPX), so service models can use the real configuration instead of the `topology_mode` assumption.
+- **Ready for operator data.** Operator networks usually come with switch positions (normally-open points) that open data lacks.
+  - Since OPX, the `elec` pack (0.3.0) declares `normally_open` on its link classes.
+  - Pack-declared link attributes reach models as `net.edge_attr` (plugin API 0.1.1, additive; NaN = unknown).
+  - The connectivity model's `topology_mode: as_operated` keeps normally-open links open. The default
+    `meshed_optimistic` (A-TOPO-01) closes every tie instantly.
+  - Unknown states count as closed, so on open data both modes give the same result.
 
 ### 6.4 Slot definitions [E]
 
