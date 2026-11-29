@@ -1,0 +1,24 @@
+# Wildfire fragility library v1 (roadmap W2), for the hazard model fire_footprints.
+# Nodes: P(fail) when inside a past fire's burnt area (family constant; intensity "burnt" = 1).
+# Lines: P(fail) = 1 - exp(-rate_per_km x km inside the burnt area) (family per_km; intensity in km).
+# Classes without a curve are not damaged by fire: underground MV cables, buried gas pipelines, logical links.
+# Every value is a grade-C engineering placeholder (A-FIRE-05) awaiting evidence (operators' post-fire reports,
+# literature on distribution networks in wildfires): change them through the evidence pipeline, not by hand.
+version: "1.0.0"
+hazard: wildfire
+repair_sigma: 0.5
+curves:
+  # electricity
+  - {asset_class: sub_mv_lv,      family: constant, p: 0.25, im_type: burnt, assumption_id: A-FIRE-05, grade: C}   # pole-mounted ones burn, cabins mostly survive; the mix is not published
+  - {asset_class: sub_primary,    family: constant, p: 0.05, im_type: burnt, assumption_id: A-FIRE-05, grade: C}   # fenced, cleared yards
+  - {asset_class: sub_tx,         family: constant, p: 0.05, im_type: burnt, assumption_id: A-FIRE-05, grade: C}
+  - {asset_class: generator,      family: constant, p: 0.05, im_type: burnt, assumption_id: A-FIRE-05, grade: C}
+  - {asset_class: line_mv_aerial, family: per_km, rate_per_km: 0.5, im_type: burnt_length_km, assumption_id: A-FIRE-05, grade: C}  # poles and conductors
+  - {asset_class: line_hv,        family: per_km, rate_per_km: 0.3, im_type: burnt_length_km, assumption_id: A-FIRE-05, grade: C}  # mostly switched off for firefighting (A-FIRE-06)
+  # telecom
+  - {asset_class: mobile_site,    family: constant, p: 0.30, im_type: burnt, assumption_id: A-FIRE-05, grade: C}   # mast cables, radio and power cabinets
+  - {asset_class: exchange,       family: constant, p: 0.05, im_type: burnt, assumption_id: A-FIRE-05, grade: C}
+  # gas: surface installations only
+  - {asset_class: delivery_station, family: constant, p: 0.02, im_type: burnt, assumption_id: A-FIRE-05, grade: C}
+  - {asset_class: compressor,     family: constant, p: 0.02, im_type: burnt, assumption_id: A-FIRE-05, grade: C}
+  # gas junctions are nodes of buried pipelines (from noding): no curve

@@ -68,3 +68,21 @@ def test_eal_is_integrated_per_set_and_summed():
     assert sets["river"] == pytest.approx(river) and sets["sea"] == pytest.approx(0.01 * 50)
     assert len(eal) == 1 and eal.iloc[0] == pytest.approx(river + 0.5)
     assert np.isclose(sets.sum(), eal.iloc[0])
+
+
+def test_event_catalogue_is_summed_and_cannot_mix_with_return_periods():
+    scen = [ScenarioInfo("r100", 100.0, "river"),
+            ScenarioInfo("f1", 11.0, "fires", annual_rate=1 / 11), ScenarioInfo("f2", 11.0, "fires", annual_rate=1 / 11)]
+    loss = {"r100": 100.0, "f1": 22.0, "f2": 0.0}
+    rows = [(s, o, i, "elec", loss[sc.scenario_id] + i, loss[sc.scenario_id])
+            for s, sc in enumerate(scen) for o in range(2) for i in range(2)]
+    losses = pd.DataFrame(rows, columns=["s", "o", "i", "sector", "loss_total", "loss_direct"])
+    m = compute_metrics(SimpleNamespace(scenarios=scen, outer=2, inner=2), losses)
+    allsec = m[m["sector"] == "all"].set_index(["metric", "scenario_id"])["value"]
+    assert allsec[("eal_set", "fires")] == pytest.approx((22.5 + 0.5) / 11)  # A-RISK-03: sum of rate x mean loss
+    assert allsec[("eal_set", "river")] == pytest.approx(0.01 * 100.5)  # A-RISK-01, one scenario: flat tail
+    assert allsec[("eal", "annual")] == pytest.approx((22.5 + 0.5) / 11 + 1.005)
+    assert ("eal_set_mc_rel_se", "fires") in allsec.index and ("eal_set_mc_rel_se", "river") not in allsec.index
+    mixed = [ScenarioInfo("r10", 10.0, "x"), ScenarioInfo("e", 11.0, "x", annual_rate=0.1)]
+    with pytest.raises(ValueError, match="mixes events"):
+        compute_metrics(SimpleNamespace(scenarios=mixed, outer=2, inner=2), losses[losses["s"] < 2])

@@ -233,3 +233,17 @@ assumptions:
     grade: B
     sensitivity: false
     evidence_ids: []
+  - id: A-FIRE-05
+    title: Wildfire fragility library v1
+    statement: All wildfire fragility curves in configs/fragility/wildfire_v1.yaml are grade-C engineering placeholders - a constant probability of failure for a node inside a burnt area (MV/LV substations 0.25, mobile sites 0.30, primary and transmission substations, exchanges and generators 0.05, gas stations 0.02) and a rate per km of line inside it (overhead MV 0.5, HV 0.3); underground cables, buried pipelines and logical links are not damaged.
+    rationale: No open source gives damage rates of French networks in wildfires; the values order the classes by exposure of their equipment (wooden poles and pole-mounted transformers, mast cables, cleared substation yards). To be replaced through the evidence pipeline (operators' post-fire reports, literature).
+    grade: C
+    sensitivity: true
+    evidence_ids: []
+  - id: A-FIRE-06
+    title: High-voltage lines switched off while a fire passes
+    statement: A high-voltage line failing in a wildfire is back after a median of 4 hours (lognormal, sigma of the experiment), instead of the 48 hours of a damaged line, because the main effect of a fire on such a line is to be switched off while firefighters work beneath it or smoke makes it arc.
+    rationale: Steel pylons rarely suffer from fire; the transmission operator de-energises lines at the firefighters' request and re-energises them once the front has passed. The duration is a placeholder (grade C) pending outage records.
+    grade: C
+    sensitivity: true
+    evidence_ids: []

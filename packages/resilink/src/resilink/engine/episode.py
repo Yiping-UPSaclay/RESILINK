@@ -18,7 +18,7 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict, Field
 
 from resilink.plugin_api import Applicability, ModelCard, ModelPlugin, ScenarioInfo, SetupContext
-from resilink.risk.metrics import amplification_ratio, eal_from_return_periods, var_cvar
+from resilink.risk.metrics import amplification_ratio, eal_from_events, eal_from_return_periods, var_cvar
 
 
 @dataclass(frozen=True)
@@ -152,18 +152,30 @@ def compute_metrics(camp: Campaign, losses: pd.DataFrame) -> pd.DataFrame:
     allsec = losses.groupby(["s", "o", "i"], as_index=False)[["loss_total", "loss_direct"]].sum().assign(sector="all")
     frame = pd.concat([losses[["s", "o", "i", "sector", "loss_total", "loss_direct"]], allsec], ignore_index=True)
     rp = np.array([sc.return_period_y for sc in camp.scenarios])
+    rate = np.array([sc.annual_rate or 0.0 for sc in camp.scenarios])
     sets: dict[str, list[int]] = {}  # A-RISK-02: one EAL per scenario set, summed over sets
     for s, sc in enumerate(camp.scenarios):
         sets.setdefault(sc.set_id, []).append(s)
+    events: dict[str, bool] = {}  # set -> event catalogue (A-RISK-03) rather than return periods (A-RISK-01)
+    for k, idx in sets.items():
+        rated = [camp.scenarios[s].annual_rate is not None for s in idx]
+        if any(rated) and not all(rated):
+            raise ValueError(f"scenario set {k!r} mixes events (annual rates) with return-period scenarios")
+        events[k] = all(rated)
+
+    def set_eal(k: str, idx: list[int], means: np.ndarray) -> float:
+        return eal_from_events(rate[idx], means[idx]) if events[k] else eal_from_return_periods(rp[idx], means[idx])
 
     for sector, g in frame.groupby("sector", sort=True):
         per_outer_means = np.zeros((camp.outer, len(camp.scenarios)))
+        se2 = np.zeros(len(camp.scenarios))  # squared Monte Carlo standard error of each scenario's mean loss
         for s, scen in enumerate(camp.scenarios):
             gs = g[g["s"] == s]
             x = gs["loss_total"].to_numpy()
             d = gs["loss_direct"].to_numpy()
             by_o = gs.groupby("o")["loss_total"].mean().reindex(range(camp.outer)).to_numpy()
             per_outer_means[:, s] = by_o
+            se2[s] = float(x.var(ddof=1)) / len(x) if len(x) > 1 else np.nan
             p05, p50, p95 = np.percentile(by_o, [5, 50, 95])
             var95, cvar95 = var_cvar(x, 0.95)
             rows += [
@@ -182,12 +194,18 @@ def compute_metrics(camp: Campaign, losses: pd.DataFrame) -> pd.DataFrame:
                  "value": float(x.std(ddof=1) / np.sqrt(len(x)) / x.mean()) if len(x) > 1 and x.mean() > 0 else np.nan,
                  "p05": np.nan, "p50": np.nan, "p95": np.nan, "unit": "ratio"},
             ]
-        by_set = {k: np.array([eal_from_return_periods(rp[idx], per_outer_means[o, idx]) for o in range(camp.outer)])
+        by_set = {k: np.array([set_eal(k, idx, per_outer_means[o]) for o in range(camp.outer)])
                   for k, idx in sets.items()}
         for set_id, eal_s in sorted(by_set.items()):
             p05, p50, p95 = np.percentile(eal_s, [5, 50, 95])
             rows.append({"metric": "eal_set", "scenario_id": set_id or "all", "sector": sector,
                          "value": float(eal_s.mean()), "p05": p05, "p50": p50, "p95": p95, "unit": f"{unit}/year"})
+            if events[set_id]:  # many small events: the catalogue's EAL error, not each event's, is what matters
+                idx = sets[set_id]
+                se = float(np.sqrt(np.sum(rate[idx] ** 2 * se2[idx])))
+                rows.append({"metric": "eal_set_mc_rel_se", "scenario_id": set_id or "all", "sector": sector,
+                             "value": se / float(eal_s.mean()) if eal_s.mean() > 0 else np.nan,
+                             "p05": np.nan, "p50": np.nan, "p95": np.nan, "unit": "ratio"})
         eal_o = np.sum(list(by_set.values()), axis=0)
         p05, p50, p95 = np.percentile(eal_o, [5, 50, 95])
         rows.append({"metric": "eal", "scenario_id": "annual", "sector": sector, "value": float(eal_o.mean()),

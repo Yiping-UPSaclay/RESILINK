@@ -21,13 +21,14 @@ def _factory(params: LognormalLibraryParams, setup: SetupContext) -> LognormalFr
 
 lognormal_library = ModelPlugin(
     card=ModelCard(
-        id="lognormal_library", version="1.0.0", slot="fragility",
-        summary="Binary flood damage from a library of lognormal fragility curves per asset class "
-                "(P(fail | depth) = Phi(ln(depth/median)/beta)). The default fragility model; use another "
-                "library file to test alternative curves.",
+        id="lognormal_library", version="1.1.0", slot="fragility",
+        summary="Binary damage from a library of fragility curves per asset class, for one hazard: lognormal in the "
+                "intensity (flood depth: P(fail | depth) = Phi(ln(depth/median)/beta)), a constant probability inside "
+                "the hazard's footprint, or a probability per km of exposed line (wildfire). The default fragility "
+                "model; use another library file for another hazard or to test alternative curves.",
         authors=("RESILINK core team",), licence="Apache-2.0", maturity="experimental",
-        assumptions=("A-FRAG-01",),
-        applies_to=Applicability(im_types=("depth_m",), time_scale="episode"),
+        assumptions=("A-FRAG-01", "A-FIRE-05"),
+        applies_to=Applicability(im_types=("depth_m", "burnt", "burnt_length_km"), time_scale="episode"),
         writes=(STANDARD["damage.state"],), streams=("damage",)),
     params=LognormalLibraryParams, factory=_factory,
 )

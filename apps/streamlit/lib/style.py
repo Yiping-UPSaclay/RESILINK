@@ -1,7 +1,8 @@
 """Visual conventions of the lab (ADR-0009 rule 5), in one place; the React theme will take the same values (P4).
 
 * Systems: Okabe-Ito colours, colour-blind safe - electricity amber, gas blue, telecom reddish purple.
-* Hazard: one blue scale, darker for deeper water classes (TRI depth class upper bound). Results: one sequential scale (light yellow to dark red).
+* Hazard: one blue scale, darker for deeper water classes (TRI depth class upper bound); past fires' burnt areas in
+  dark brown, the chosen event darker. Results: one sequential scale (light yellow to dark red).
 * Territory status on the France map: grey (release built), amber (campaign run), green (scored against an event).
 * Numbers: people-hours as k / M; estimates with their 5-95 % band where one exists; tiers as badges.
 """
@@ -9,12 +10,14 @@
 from __future__ import annotations
 
 import math
+import re
 
 SYSTEM_COLORS: dict[str, tuple[int, int, int]] = {"elec": (230, 159, 0), "gas": (0, 114, 178),
                                                   "telecom": (204, 121, 167), "facility": (120, 120, 120)}
 SYSTEM_LABELS = {"elec": "Electricity", "gas": "Gas", "telecom": "Mobile telecom", "facility": "Facilities"}
 COMMUNE_COLOR = (150, 150, 150)
 FLOOD_COLOR = (33, 113, 181)
+FIRE_COLOR = (90, 60, 40)  # burnt areas: dark brown, apart from the systems' hues and the results' yellow-to-red scale
 # Flood depth classes by the upper bound of the TRI class (``im_max``, metres): light to dark blue
 FLOOD_STOPS = [(0.5, (158, 202, 225), "up to 0.5 m"), (1.0, (66, 146, 198), "0.5 to 1 m"),
                (2.0, (33, 113, 181), "1 to 2 m"), (float("inf"), (8, 48, 107), "over 2 m")]
@@ -43,6 +46,19 @@ def flood_color_js(alpha: int = 120, prop: str = "properties.im_max") -> str:
 def flood_legend(scenario: str) -> str:
     rows = "".join(swatch(c, label) for _, c, label in FLOOD_STOPS)
     return f'<div style="font-size:0.85em;margin:4px 0">Flood {scenario}: water depth</div>{rows}'
+
+
+def fire_color_js(selected: str | None = None, alpha: int = 150) -> str:
+    """deck.gl expression for burnt areas: the selected event (property ``scenario_id``) dark, the others faint."""
+    r, g, b = FIRE_COLOR
+    if not selected or not re.fullmatch(r"[\w.-]+", selected):
+        return f"[{r}, {g}, {b}, {alpha}]"
+    return f"properties.scenario_id === '{selected}' ? [{r}, {g}, {b}, {alpha}] : [{r}, {g}, {b}, 35]"
+
+
+def fire_legend(selected: str | None = None) -> str:
+    label = f"Burnt area of {selected}" if selected else "Burnt areas of past fires"
+    return swatch(FIRE_COLOR, f"{label} (EFFIS)")
 
 
 def result_color(v: float) -> tuple[int, int, int]:

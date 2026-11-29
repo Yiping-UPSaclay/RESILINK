@@ -52,6 +52,7 @@ service = "resilink.slots:SERVICE"
 [project.entry-points."resilink.models"]
 connectivity = "resilink.service.plugin:connectivity"
 episode = "resilink.engine.episode:episode"
+fire_footprints = "resilink.hazards.wildfire:fire_footprints"
 flood_footprints = "resilink.hazards.plugin:flood_footprints"
 independent_repair = "resilink.restoration.plugin:independent_repair"
 lognormal_library = "resilink.fragility.plugin:lognormal_library"

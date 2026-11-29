@@ -32,6 +32,9 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - `uv run resilink run configs/experiments/bdr_flood_tri2020.yaml` — the Bouches-du-Rhône flood campaign (D7;
   60,520 worlds, about 20-30 min on 12 workers; scripts that start runs with workers > 1 need an
   `if __name__ == "__main__":` guard on Windows)
+- `uv run resilink run configs/experiments/bdr_wildfire_effis.yaml` — the wildfire campaign (W2): past fires mapped by
+  EFFIS since 2016 as an event catalogue on release bdr-2027.02.0; EAL = sum of rate x loss (A-RISK-03); its
+  fragility curves are placeholders (A-FIRE-05)
 - `uv run resilink knowledge ingest [doc_id]` · `knowledge search [--docs] "<query>"` — document corpus (P1d)
 - `uv run resilink etl describe|fetch <source_id>` — open-data connectors with drift gate
 - `uv run resilink etl stage [adapter_id]` — staged tables · `uv run resilink etl release --version <v> [--dry-run]` —

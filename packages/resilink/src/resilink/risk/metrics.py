@@ -36,6 +36,12 @@ def eal_from_return_periods(return_periods: np.ndarray, mean_loss: np.ndarray) -
     return body + float(aep[-1] * ls[-1])
 
 
+def eal_from_events(annual_rates: np.ndarray, mean_loss: np.ndarray) -> float:
+    """Expected annual loss of an event catalogue (A-RISK-03): each event recurs independently at its annual rate,
+    so EAL = sum of rate x mean loss."""
+    return float(np.sum(np.asarray(annual_rates, dtype=float) * np.asarray(mean_loss, dtype=float)))
+
+
 def amplification_ratio(total: float, direct: float) -> float:
     """Total loss / loss attributable to directly damaged suppliers (interdependency amplification)."""
     return float(total / direct) if direct > 0 else float("nan")

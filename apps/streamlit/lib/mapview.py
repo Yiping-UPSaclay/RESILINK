@@ -21,6 +21,7 @@ import streamlit as st
 from lib import style
 from lib.context import Context
 from lib.render import GEOJSON_MAX_COORDS, _mvt, geo, grid_corners, served_tilesets, view_state
+from resilink.experiments.runner import get_release
 from resilink.io.paths import load_yaml
 
 GROUPS = ("Context", "Networks", "Hazard", "Results")
@@ -32,7 +33,7 @@ class Item:
     group: str
     label: str
     tier: str
-    kind: str  # outline | network | flood | grid
+    kind: str  # outline | network | flood | fire | grid
     tileset: str | None = None
     table: str | None = None
     select: dict[str, tuple[str, ...]] | None = None
@@ -60,6 +61,8 @@ def items() -> list[Item]:
         net("telecom", "Mobile telecom", "telecom"),
         Item("flood", "Hazard", "Flood scenario", ts["hazard_flood"]["tier"], "flood", tileset="hazard_flood",
              table="hazard_footprints", minzoom=ts["hazard_flood"]["zooms"][0], color=style.FLOOD_COLOR),
+        Item("fire", "Hazard", "Past fires (EFFIS)", ts["hazard_wildfire"]["tier"], "fire", tileset="hazard_wildfire",
+             table="hazard_footprints", minzoom=ts["hazard_wildfire"]["zooms"][0], color=style.FIRE_COLOR),
         Item("results", "Results", "Run result per cell", "internal", "grid"),
     ]
 
@@ -105,6 +108,25 @@ def _flood_fallback(release: str, scenario: str, i: int, notes: list[str]) -> li
         return []
     return [pdk.Layer("GeoJsonLayer", id=f"flood-{i}", data=g[["band", "im_max", "geometry"]].__geo_interface__,
                       filled=True, get_fill_color=style.flood_color_js(), get_line_color=[*style.FLOOD_COLOR, 160],
+                      line_width_min_pixels=0.5, pickable=True)]
+
+
+def _fire_fallback(release: str, scenario: str | None, i: int, notes: list[str]) -> list[pdk.Layer]:
+    """Burnt areas of the release's wildfire events from the table (releases without tiles)."""
+    rel = get_release(release)
+    if not rel.has("hazard_scenarios"):
+        return []
+    hz = rel.read("hazard_scenarios")
+    g = geo(release, "hazard_footprints")
+    g = g[g["scenario_id"].isin(hz.loc[hz["hazard"] == "wildfire", "scenario_id"])]
+    if not len(g):
+        notes.append("This release has no wildfire events.")
+        return []
+    if int(shapely.get_num_coordinates(g.geometry.to_numpy()).sum()) > GEOJSON_MAX_COORDS:
+        notes.append(f"Past fires: too detailed without vector tiles (`resilink tiles build {release}`).")
+        return []
+    return [pdk.Layer("GeoJsonLayer", id=f"fire-{i}", data=g[["scenario_id", "geometry"]].__geo_interface__,
+                      filled=True, get_fill_color=style.fire_color_js(scenario), get_line_color=[*style.FIRE_COLOR, 200],
                       line_width_min_pixels=0.5, pickable=True)]
 
 
@@ -178,6 +200,14 @@ def map_view(ctx: Context, key: str, *, default: Sequence[str] = ("communes", "e
             else:
                 layers += _flood_fallback(release, scenario, i, notes)
             legend.append(style.flood_legend(scenario))
+        elif it.kind == "fire":
+            if it.tileset in tiles:
+                layers.append(_mvt(release, it.tileset, tiles[it.tileset], i, filled=True,
+                                   get_fill_color=style.fire_color_js(scenario),
+                                   get_line_color=[*style.FIRE_COLOR, 200], line_width_min_pixels=0.5))
+            else:
+                layers += _fire_fallback(release, scenario, i, notes)
+            legend.append(style.fire_legend(scenario))
         elif it.tileset in tiles:
             if it.kind == "outline":
                 layers.append(_mvt(release, it.tileset, tiles[it.tileset], i, filled=False,

@@ -1094,8 +1094,8 @@ RESTORATION = SlotDefinition(
 
 | Slot | Triggers (phase) | Cardinality | Owns on the board / emits | Built-in model |
 |---|---|---|---|---|
-| `hazard` | `episode.start` (10) | single | `hazard.intensity`; emits `hazard.changed` (at t=0, later for evolving hazards) | `flood_footprints` |
-| `fragility` | `hazard.changed` (20) | single | `damage.state`, `damage.functionality`; emits `damage.changed` | `lognormal_library` |
+| `hazard` | `episode.start` (10) | single | `hazard.intensity`; emits `hazard.changed` (at t=0, later for evolving hazards) | `flood_footprints`, `fire_footprints` (W2) |
+| `fragility` | `hazard.changed` (20) | single | `damage.state`, `damage.functionality`; emits `damage.changed` | `lognormal_library` (curve families lognormal, constant, per km) |
 | `dependency` | start of each outer sample | single | dependency realisation (read by propagation) | `proximity_softmax` |
 | `restoration` | `damage.changed`, `decision.epoch` (30) | single | `repair.start_h`, `repair.finish_h`; emits `element.changed` | `independent_repair` |
 | `propagation` | `damage.changed`, `element.changed` (40) | single | `service.served`, `service.level`, `outage.hours`; emits `service.changed`, `element.changed` (backup exhausted) | `topological_temporal` |
@@ -1355,7 +1355,8 @@ def stream(seed: int, level: int, s: int, o: int, i: int, slot: str, name: str) 
   - epistemic bands p05/p50/p95;
   - VaR/CVaR (Rockafellar–Uryasev);
   - Monte Carlo relative standard error;
-  - EAL (A-RISK-01);
+  - EAL: integrated over return periods (A-RISK-01), or for an event catalogue the sum of rate × loss with the
+    catalogue's Monte Carlo error `eal_set_mc_rel_se` (A-RISK-03, W2);
   - the `model_uncertainty` breakdown when a slot has alternatives.
 - **Grounding works unchanged.** `ValueRef.table` is a `str` checked against the manifest catalog; it was a closed `Literal`. Grounding, ViewSpecs and the `catalog.*` and `experiments.*` ops therefore cover plugin outputs with no extra code.
 - **Tier.** A grain that includes `node` or `edge` makes a table at least `restricted` on real territories, and a card may only raise a tier.
@@ -1364,6 +1365,7 @@ def stream(seed: int, level: int, s: int, o: int, i: int, slot: str, name: str) 
 ```python
 def var_cvar(loss, alpha, w=None) -> tuple[float, float]: ...        # Rockafellar–Uryasev, weighted
 def eal_from_return_periods(rp_years, mean_loss, tail) -> float: ...  # trapezoid over AEP
+def eal_from_events(annual_rates, mean_loss) -> float: ...           # event catalogue: sum of rate x loss
 def trace_explain(trace: CascadeTrace, rid: str) -> CausalChain: ...  # deterministic causal chain (feeds the Analyst)
 ```
 
@@ -1569,6 +1571,16 @@ Campaign of record: `run-b1792a94924aee29` (clean commit cc81169), 60,520 worlds
 on the number of workers (checked on the real release with 1 and 4). Known limits, for P2: line fragility uses the
 deepest water along a contracted edge whatever the flooded length (a length-aware curve is the next step); rare
 scenarios would be cheaper with importance sampling; gas losses are an upper bound (A-SVC-03).
+
+**Wildfire campaign (W2, 2026-11-29).** `configs/experiments/bdr_wildfire_effis.yaml` on `bdr-2027.02.0`: the 132 fires
+of the EFFIS catalogue (A-FIRE-01), each at 1/11 a year, EAL = sum of rate x loss (A-RISK-03). Campaign of record
+`run-323b1c40e7c12070` (clean commit 721836f): 50,960 worlds in 738 s on 12 workers (955 s for a first run of the
+same code, whose results it reproduced identically), median 0.037 processor seconds per world. 56 events expose at least one asset, 14 cost any service, five carry 94 % of the summed loss. Monte Carlo
+relative error of the EAL: 1.9 % (all sectors), 2.4 % electricity, 2.3 % telecom, 4.3 % gas. The gas error comes from
+one event, the only one with a gas station in its burnt area (the station fails in about 2 % of worlds and then cuts
+a supply area): it gets 30,000 draws (`inner_by_scenario`), the others 160. Known limits: placeholder fragility
+curves (A-FIRE-05) and HV outage duration (A-FIRE-06); eleven seasons of fires (A-FIRE-01); the historical regime
+(A-FIRE-03) scales the EAL by 1.63 without a run.
 
 **Acceptance (§6):**
 - Analytic synthetic cases match exactly.
