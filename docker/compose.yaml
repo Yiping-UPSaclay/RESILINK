@@ -1,0 +1,23 @@
+# Local services (blueprint §3.2). P1c: map tiles. Images are pinned; data lives in ../data (never in images).
+#   docker compose -f docker/compose.yaml --profile tiles up -d     # Martin on http://127.0.0.1:3000 (local only)
+#   docker compose -f docker/compose.yaml --profile tools build      # tippecanoe image (used by `resilink tiles build`)
+name: resilink
+services:
+  martin:
+    image: ghcr.io/maplibre/martin:${MARTIN_TAG:-1.16.1}
+    profiles: ["tiles"]
+    command: ["--config", "/config/config.yaml"]
+    volumes:
+      - ./martin:/config:ro
+      - ${RESILINK_DATA:-../data}/tiles:/tiles:ro
+    ports: ["127.0.0.1:3000:3000"]   # internal-tier tilesets: never listen beyond this machine
+    restart: unless-stopped
+  tippecanoe:
+    image: resilink/tippecanoe:${TIPPECANOE_TAG:-2.79.0}
+    build:
+      context: .
+      dockerfile: tippecanoe.Dockerfile
+      args: {TIPPECANOE_TAG: "${TIPPECANOE_TAG:-2.79.0}"}
+    profiles: ["tools"]
+    volumes:
+      - ${RESILINK_DATA:-../data}:/data

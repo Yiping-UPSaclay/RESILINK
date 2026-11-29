@@ -40,6 +40,8 @@ app.add_typer(kn_app, name="knowledge")
 app.add_typer(etl_app, name="etl")
 bench_app = typer.Typer(no_args_is_help=True, help="Proving ground: score runs against observed events")
 app.add_typer(bench_app, name="benchmark")
+tiles_app = typer.Typer(no_args_is_help=True, help="Vector tiles of a release (PMTiles, served by Martin)")
+app.add_typer(tiles_app, name="tiles")
 app.add_typer(plugins_app, name="plugins")
 
 
@@ -157,6 +159,27 @@ def benchmark_list() -> None:
 
     for s in list_scores():
         typer.echo(f"{s.computed_at}  {s.benchmark}  {s.release_id}  {s.run_id}  {s.path}")
+
+
+@tiles_app.command("build")
+def tiles_build(release_id: str,
+                only: Annotated[list[str] | None, typer.Option(help="Build only these tilesets")] = None) -> None:
+    """Build the vector tilesets of a release (configs/layers.yaml `tilesets`) into data/tiles/ with tippecanoe
+    (Docker). Serve them with: docker compose -f docker/compose.yaml --profile tiles up -d"""
+    from resilink.etl.tiles import build_tiles
+
+    for ts in build_tiles(release_id, only=only or ()):
+        typer.echo(f"{ts.file}  tier={ts.tier}  zooms={ts.zooms[0]}-{ts.zooms[1]}  features={ts.features}")
+    typer.echo("Martin reads new files at start: docker compose -f docker/compose.yaml --profile tiles restart martin")
+
+
+@tiles_app.command("list")
+def tiles_list(release_id: str) -> None:
+    """Show the tilesets built for a release."""
+    from resilink.etl.tiles import load_manifest
+
+    m = load_manifest(release_id)
+    typer.echo(json.dumps(m, indent=2, ensure_ascii=False) if m else f"no tiles built for {release_id}")
 
 
 @app.command()

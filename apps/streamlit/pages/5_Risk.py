@@ -6,18 +6,21 @@ import altair as alt
 import streamlit as st
 
 from lib.render import render_view
+from lib.session import clearance
 from resilink.io.results import ResultsStore
 from resilink.knowledge.store import ValueRef
 from resilink.views import MapLayerSpec, ViewSpec
 
 st.set_page_config(page_title="RESILINK · Risk", layout="wide")
 st.title("Risk")
+viewer = clearance()
 store = ResultsStore()
 runs = store.list_runs()
 if not runs:
     st.info("No runs yet. Run `uv run resilink demo` (or ask the Copilot / Ops console to submit an experiment).")
     st.stop()
 
+runs = sorted(runs, key=lambda r: r["created"] or "", reverse=True)  # the latest run first
 run_id = st.selectbox("Run", [r["run_id"] for r in runs], format_func=lambda r: f"{r} · {next(x['experiment'] for x in runs if x['run_id'] == r)}")
 manifest = store.manifest(run_id)
 metrics = store.read(run_id, "metrics")
@@ -41,7 +44,7 @@ st.altair_chart(alt.Chart(lf).mark_line().encode(
 
 st.dataframe(metrics[metrics.sector == sector].drop(columns=["sector"]), hide_index=True)
 
-scenario = st.selectbox("Scenario for map", sorted(s for s in metrics.scenario_id.unique() if s != "annual"))
+scenario = st.selectbox("Scenario for map", sorted(metrics.loc[metrics.metric == "mean_loss", "scenario_id"].unique()))
 map_sector = sector if sector != "all" else "elec"
 render_view(ViewSpec(
     title=f"P(disruption > threshold) · {map_sector} · {scenario}", release=manifest["release_id"],
@@ -51,4 +54,4 @@ render_view(ViewSpec(
         MapLayerSpec(layer_id="flood_footprints", scenario_id=scenario),
         MapLayerSpec(layer_id="infrastructure_edges"),
         MapLayerSpec(layer_id="infrastructure_nodes"),
-    ]), key="riskmap")
+    ]), key="riskmap", viewer=viewer)

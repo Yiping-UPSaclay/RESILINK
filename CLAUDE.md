@@ -34,6 +34,9 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - `uv run resilink etl stage [adapter_id]` — staged tables · `uv run resilink etl release --version <v> [--dry-run]` —
   build a release from staging, run its QA gates, publish only if all pass (report in `data/qa/<release>.json`)
 - `uv run streamlit run apps/streamlit/Home.py` — UI · `uv run resilink-mcp` — MCP server (stdio)
+- Map tiles (P1c, Docker Desktop): `uv run resilink tiles build <release_id>` (tippecanoe in its container ->
+  `data/tiles/<release>__<name>.pmtiles`), then `docker compose -f docker/compose.yaml --profile tiles up -d`
+  (Martin on 127.0.0.1:3000; `restart martin` after a new build). Large releases have no map without them.
 - `uv run python -m evals.runner --suite golden [--dry-run]` — agent evals (live run costs money)
 
 ## Progress tracking (end of every work session)
