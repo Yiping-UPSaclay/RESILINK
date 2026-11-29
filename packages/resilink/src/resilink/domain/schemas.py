@@ -84,6 +84,10 @@ HAZARD_SCENARIO_SCHEMA = pa.DataFrameSchema(
         "scenario_id": pa.Column(str, unique=True),
         "hazard": pa.Column(str),
         "set_id": pa.Column(str),
+        # return_periods: scenarios of a set are integrated over their return periods (A-RISK-01);
+        # event_catalogue: each scenario is one past event recurring at annual_rate, return_period_y = the record's
+        # span in years (A-FIRE-01); a set's EAL is then the sum of rate x loss (A-RISK-03)
+        "set_kind": pa.Column(str, pa.Check.isin(["return_periods", "event_catalogue"]), required=False),
         "return_period_y": pa.Column(float, pa.Check.gt(0)),
         "annual_rate": pa.Column(float, pa.Check.in_range(0.0, 1.0)),
         "im_type": pa.Column(str),
@@ -103,6 +107,18 @@ HAZARD_FOOTPRINT_SCHEMA = _GeoSchema(  # one polygon per intensity band; im_max 
     strict=False,
 )
 
+HAZARD_ZONE_SCHEMA = _GeoSchema(  # a published hazard map (zoning in classes), e.g. wildfire aléa subi
+    {
+        "zone_id": pa.Column(str, unique=True),
+        "hazard": pa.Column(str),
+        "map_id": pa.Column(str),
+        "class_code": pa.Column(int, pa.Check.ge(0)),
+        "class": pa.Column(str),
+        "geometry": pa.Column(Geometry(crs=CANONICAL_CRS)),
+    },
+    strict=False,
+)
+
 TABLE_SCHEMAS = {"nodes": NODE_SCHEMA, "edges": EDGE_SCHEMA, "grid_cells": GRID_SCHEMA, "admin_areas": ADMIN_SCHEMA,
                  "territory_extent": EXTENT_SCHEMA, "hazard_scenarios": HAZARD_SCENARIO_SCHEMA,
-                 "hazard_footprints": HAZARD_FOOTPRINT_SCHEMA}
+                 "hazard_footprints": HAZARD_FOOTPRINT_SCHEMA, "hazard_zones": HAZARD_ZONE_SCHEMA}

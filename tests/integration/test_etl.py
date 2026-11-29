@@ -215,3 +215,72 @@ def test_datagouv_sites_indisponibles_series_contract():
                   params={"q": "2026-10-21", "page_size": 20})
     hit = [x for x in r.json()["data"] if x["title"] == "2026-10-21.geojson"]
     assert hit and hit[0]["url"].endswith("2026-10-21.geojson") and hit[0]["extras"].get("analysis:checksum")
+
+
+@pytest.mark.network
+@pytest.mark.vcr
+def test_effis_wfs_burnt_areas_contract(tmp_path: Path):
+    """EFFIS's MapServer: GeoJSON named 'geojson', EPSG:4326 only, latitude-first BBOX (W1, 2026-11-29)."""
+    import json
+
+    from resilink.etl.connectors import WfsConnector
+
+    spec = load_sources()["effis.burnt_areas"]
+    meta = WfsConnector().describe(spec)
+    assert meta.has_geometry and meta.count and meta.count > 1000  # every fire mapped in Europe since 2016
+    assert {"id", "FIREDATE", "FINALDATE", "PROVINCE", "COMMUNE", "AREA_HA"} <= {f.name for f in meta.fields}
+    dest = tmp_path / "burnt.geojson"
+    WfsConnector().fetch(spec, None, dest, limit=2, window=(4.9, 43.3, 5.6, 43.6))  # around the Étang de Berre
+    feats = json.loads(dest.read_text(encoding="utf-8"))["features"]
+    assert len(feats) == 2 and feats[0]["geometry"]["type"] in {"Polygon", "MultiPolygon"}
+    ring = feats[0]["geometry"]["coordinates"][0]
+    lon, lat = (ring[0] if feats[0]["geometry"]["type"] == "Polygon" else ring[0][0])[:2]
+    assert 4 < lon < 6.5 and 43 < lat < 44  # GeoJSON order: longitude first
+
+
+def _slim_bdiff_export(response: dict) -> dict:
+    """Record the BDIFF export without the two PDFs the site bundles with it (641 kB of documentation), keeping
+    Incendies.csv as served; session cookies are dropped as for every cassette."""
+    import io
+    import zipfile
+
+    response["headers"] = {k: v for k, v in response["headers"].items() if k.lower() != "set-cookie"}
+    body = response["body"]["string"]
+    if isinstance(body, bytes) and body[:2] == b"PK":
+        out = io.BytesIO()
+        with zipfile.ZipFile(io.BytesIO(body)) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("Incendies.csv", src.read("Incendies.csv"))
+        response["body"]["string"] = out.getvalue()
+        response["headers"] = {k: ([str(len(out.getvalue()))] if k.lower() == "content-length" else v)
+                               for k, v in response["headers"].items()}
+    return response
+
+
+@pytest.mark.network
+@pytest.mark.vcr(before_record_response=_slim_bdiff_export)
+def test_bdiff_export_contract(tmp_path: Path):
+    """The BDIFF form's session export (one campaign to keep the cassette small) and its columns (W1)."""
+    from datetime import date
+
+    from resilink.etl.adapters.wildfire import BDIFF_COLUMNS
+    from resilink.etl.connectors import BdiffConnector
+    from resilink.io.paths import load_territory
+
+    spec = load_sources()["bdiff.incendies_13"].model_copy(update={"period": (date(2025, 1, 1), date(2025, 12, 31))})
+    conn, dest = BdiffConnector(), tmp_path / "data.zip"
+    conn.fetch(spec, load_territory("configs/territories/bdr.yaml"), dest)  # raises if the selection was lost
+    meta = conn.inspect(spec, dest, conn.describe(spec))
+    assert [f.name for f in meta.fields] == list(BDIFF_COLUMNS)
+    assert meta.raw["selection"]["Département(s)"] == "13" and meta.count and meta.count > 20
+
+
+@pytest.mark.network
+@pytest.mark.vcr
+def test_alea_subi_archive_is_still_listed_on_data_gouv():
+    import httpx
+
+    spec = load_sources()["ddtm13.alea_subi"]
+    j = httpx.get("https://www.data.gouv.fr/api/1/datasets/alea-subi-dans-le-departement-des-bouches-du-rhone-1/",
+                  headers=UA, timeout=60).json()
+    assert f"{spec.base_url}/{spec.dataset}" in {r["url"] for r in j["resources"]}
+    assert j["license"] == "lov2"

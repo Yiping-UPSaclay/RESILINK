@@ -90,7 +90,14 @@ def _frames(release: Any, spec: dict[str, Any]) -> list[tuple[str, gpd.GeoDataFr
         frame = gpd.GeoDataFrame(pd.concat(parts, ignore_index=True), geometry="geometry", crs=parts[0].crs)
         out = [("", frame)]
     else:
+        if not release.has(spec["table"]):
+            return []  # e.g. an older release without hazard maps
         frame = release.read(spec["table"])
+        if "hazard" in spec:  # footprints of one hazard's scenarios: a release holds several hazards
+            scen = release.read("hazard_scenarios")
+            frame = frame[frame["scenario_id"].isin(scen.loc[scen["hazard"] == spec["hazard"], "scenario_id"])]
+            if not len(frame):
+                return []
         frame = frame[[*spec.get("columns", []), "geometry"]]
         if set(frame.geometry.geom_type) <= {"Polygon", "MultiPolygon", "GeometryCollection"}:
             frame = _polygonal(frame)

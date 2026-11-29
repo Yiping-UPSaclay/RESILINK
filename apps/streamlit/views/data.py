@@ -88,5 +88,6 @@ if built and not tiles:
 elif tiles:
     st.caption("Vector tiles: " + ", ".join(f"{n} {style.TIER_BADGES.get(t['tier'], t['tier'])}"
                                            for n, t in sorted(tiles.items())))
-scen = sorted(rel.read("hazard_scenarios")["scenario_id"]) if rel.has("hazard_scenarios") else []
+hz = rel.read("hazard_scenarios") if rel.has("hazard_scenarios") else None
+scen = sorted(hz.loc[hz["hazard"] == "flood", "scenario_id"]) if hz is not None else []  # the flood layer's choice
 map_view(ctx, "data", default=("communes", "elec_hv", "gas_tx", "telecom"), scenarios=scen)

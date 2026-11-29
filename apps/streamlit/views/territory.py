@@ -64,7 +64,8 @@ else:
                    f"AUC {min(aucs):.2f}-{max(aucs):.2f} across scenarios (0.5 = chance)." if aucs else "")
 
 st.subheader("Map")
-scen = sorted(rel.read("hazard_scenarios")["scenario_id"]) if rel.has("hazard_scenarios") else []
+hz = rel.read("hazard_scenarios") if rel.has("hazard_scenarios") else None
+scen = sorted(hz.loc[hz["hazard"] == "flood", "scenario_id"]) if hz is not None else []  # the flood layer's choice
 map_view(ctx, "territory", default=("communes", "elec_hv", "gas_tx", "telecom"), scenarios=scen)
 
 st.subheader("More")

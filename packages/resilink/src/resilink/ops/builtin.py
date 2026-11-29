@@ -285,9 +285,12 @@ class ScenarioList(BaseModel):
 
 @op("hazards.list_scenarios", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
 def list_scenarios(inp: ReleaseIn, ctx: OpContext) -> ScenarioList:
-    """List hazard scenarios of a release with return periods. Call before designing or explaining an experiment."""
+    """List hazard scenarios of a release: hazard, set, and either a return period (sets integrated over return
+    periods) or an annual rate (event catalogues: each scenario is one past event, e.g. a wildfire). Call before
+    designing or explaining an experiment."""
     df = get_release(inp.release, ctx.data).read("hazard_scenarios")
-    return ScenarioList(scenarios=_records(df[["scenario_id", "hazard", "return_period_y", "im_type", "im_unit"]]))
+    cols = ["scenario_id", "hazard", "set_id", "set_kind", "return_period_y", "annual_rate", "im_type", "im_unit"]
+    return ScenarioList(scenarios=_records(df[[c for c in cols if c in df.columns]]))
 
 
 class ExposureIn(BaseModel):

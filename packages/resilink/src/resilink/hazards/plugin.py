@@ -12,7 +12,7 @@ from resilink.plugin_api import STANDARD, Applicability, ModelCard, ModelPlugin,
 
 class FloodFootprintsParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    scenarios: list[str] | None = None  # None = every flood scenario of the release
+    scenarios: list[str] | None = None  # None = every flood scenario of the release (other hazards are left out)
     skip_edge_classes: list[str] = []  # links no flood damages (e.g. logical backhaul): not intersected
 
 
@@ -20,8 +20,12 @@ class FloodFootprints:
     """Flood scenarios from the release's hazard footprints; intensity = maximum depth at each asset."""
 
     def __init__(self, params: FloodFootprintsParams, setup: SetupContext) -> None:
-        table = setup.release.read("hazard_scenarios").sort_values("return_period_y")
+        table = setup.release.read("hazard_scenarios")
+        table = table[table["hazard"] == "flood"].sort_values("return_period_y")  # releases hold other hazards too
         if params.scenarios:
+            unknown = sorted(set(params.scenarios) - set(table["scenario_id"]))
+            if unknown:
+                raise ValueError(f"not flood scenarios of release {setup.release.release_id}: {unknown}")
             table = table[table["scenario_id"].isin(params.scenarios)]
         self._exposure = compute_exposure(setup.release, table["scenario_id"].tolist(), params.skip_edge_classes)
         self._scenarios = [ScenarioInfo(r.scenario_id, float(r.return_period_y), str(r.set_id)) for r in table.itertuples()]
@@ -40,7 +44,7 @@ class FloodFootprints:
 
 flood_footprints = ModelPlugin(
     card=ModelCard(
-        id="flood_footprints", version="1.1.0", slot="hazard",
+        id="flood_footprints", version="1.1.1", slot="hazard",
         summary="Flood scenarios taken from the hazard footprints stored in the release (polygons with a maximum "
                 "depth and a return period); each asset gets the deepest water it touches. The default hazard model.",
         authors=("RESILINK core team",), licence="Apache-2.0", maturity="experimental",

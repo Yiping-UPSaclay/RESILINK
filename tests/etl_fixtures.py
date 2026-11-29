@@ -354,6 +354,84 @@ OUTAGE_DAYS = {  # ARCEP's daily unavailable sites: trailing space in recent cod
 }
 
 
+EFFIS_XSD = """<?xml version="1.0" encoding="UTF-8"?>
+<schema xmlns="http://www.w3.org/2001/XMLSchema" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:ms="http://mapserver.gis.umn.edu/mapserver"
+  targetNamespace="http://mapserver.gis.umn.edu/mapserver"><complexType name="modis.ba.polyType"><complexContent>
+  <extension base="gml:AbstractFeatureType"><sequence>
+  <element name="msGeometry" type="gml:GeometryPropertyType" minOccurs="0" maxOccurs="1"/>
+  """ + "".join(f'<element name="{f}" minOccurs="0" type="string"/>' for f in (
+    "id", "FIREDATE", "FINALDATE", "LASTUPDATE", "COUNTRY", "PROVINCE", "COMMUNE", "AREA_HA", "CLASS")) + """
+  </sequence></extension></complexContent></complexType></schema>"""
+# EFFIS burnt areas (id, start, end, Lambert-93 box, commune, province): served in WGS84 without a CRS member
+EFFIS_FIRES = [
+    ("101", "2020-07-10 14:00:00", "2020-07-11 09:30:00", (X0 + 1000, Y0 + 1000, X0 + 3000, Y0 + 2000), "Commune 13001",
+     "Bouches-du-Rhône"),  # 200 ha inside the core
+    ("102", "2024-08-02 13:00:00", "2024-08-02 20:00:00", (X0 + 9500, Y0 + 5000, X0 + 10500, Y0 + 5500), "Commune 84001",
+     "Vaucluse"),  # straddles the core's edge: half in the buffer
+    ("103", "2023-07-01 12:00:00", "2023-07-01 18:00:00", (X0 - 1900, Y0 - 1900, X0 - 1800, Y0 - 1800), "Corner",
+     "Bouches-du-Rhône"),  # in the buffer's bounding box but beyond its rounded corner: dropped
+]
+BDIFF_ROWS = [  # (campaign, number, insee, alert, area m2, cause): 60 and 200 ha in the past, 180 ha in 2020
+    (1975, 11, "13001", "1975-07-01 14:00:00", 600_000, "Malveillance"),
+    (1990, 12, "13002", "1990-08-01 15:30:00", 2_000_000, ""),
+    (2020, 13, "13001", "2020-07-10 14:05:00", 1_800_000, "Involontaire (travaux)"),
+    (2024, 14, "13002", "2024-08-02 13:10:00", 1_000, "Accidentelle"),
+]
+BDIFF_HEADER = ('Année;Numéro;Département;"Code INSEE";"Nom de la commune";"Date de première alerte";'
+                '"Surface parcourue (m2)";"Surface forêt (m2)";"Surface maquis garrigues (m2)";'
+                '"Autres surfaces naturelles hors forêt (m2)";"Surfaces agricoles (m2)";"Autres surfaces (m2)";'
+                '"Surface autres terres boisées (m2)";"Surfaces non boisées naturelles (m2)";'
+                '"Surfaces non boisées artificialisées (m2)";"Surfaces non boisées (m2)";"Précision des surfaces";'
+                '"Type de peuplement";Nature;"Décès ou bâtiments touchés";"Nombre de décès";'
+                '"Nombre de bâtiments totalement détruits";"Nombre de bâtiments partiellement détruits";'
+                '"Précision de la donnée"')
+ALEA = [(1, 1.0, "Très faible à nul", (X0, Y0, X0 + 2000, Y0 + 2000)), (2, 4.0, "Fort", (X0 + 2000, Y0, X0 + 4000, Y0 + 2000)),
+        (3, 6.0, "Exceptionnel", (X0 + 4000, Y0, X0 + 5000, Y0 + 1000))]
+
+
+def effis_features() -> list[dict]:
+    feats = []
+    for fid, start, end, (x0, y0, x1, y1), commune, province in EFFIS_FIRES:
+        ring = [lonlat(x, y) for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1), (x0, y0))]
+        feats.append({"type": "Feature", "geometry": {"type": "Polygon", "coordinates": [ring]}, "properties": {
+            "id": fid, "FIREDATE": start, "FINALDATE": end, "LASTUPDATE": end, "COUNTRY": "FR", "PROVINCE": province,
+            "COMMUNE": commune, "AREA_HA": str(round((x1 - x0) * (y1 - y0) / 1e4)), "CLASS": "FireSeason"}})
+    return feats
+
+
+def bdiff_zip(selection: tuple[str, str, str] | None) -> bytes:
+    """The export for a selection (départements, first and last campaign); None = the site's default selection."""
+    deps, first, last = selection or ("", "2025", "2025")
+    rows = [r for r in BDIFF_ROWS if int(first) <= r[0] <= int(last) and (not deps or r[2][:2] in deps.split(","))]
+    where = f'"Département(s) : {deps}"' if deps else '"France entière"'
+    lines = [f'"Nombre d\'incendies suivant les critères de sélection : {len(rows)}"',
+             f'"Critères de sélection =>";"Date de première alerte, jusqu\'à : {last}-12-31 23:59:00";'
+             f'"Période de répétition de la sélection : {first},{last}";{where};"Type de feu : F"', BDIFF_HEADER]
+    for camp, num, insee, alert, m2, cause in rows:
+        lines.append(f'{camp};{num};"{insee[:2]}";"{insee}";"Commune {insee}";"{alert}";{m2};{m2 // 2};{m2 // 2};0;;;;;;;'
+                     f';"1";"{cause}";;;;;""')
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("Incendies.csv", "\n".join(lines) + "\n")
+    return buf.getvalue()
+
+
+def alea_zip(tmp: Path, wrong_label: bool = False) -> bytes:
+    import geopandas as gpd
+
+    d = tmp / "alea_src" / "dataset"
+    d.mkdir(parents=True, exist_ok=True)
+    gdf = gpd.GeoDataFrame({"id": [a[0] for a in ALEA], "gridcode": [a[1] for a in ALEA],
+                            "subi": ["Elevé" if wrong_label and a[0] == 2 else a[2] for a in ALEA],
+                            "geometry": [box(*a[3]) for a in ALEA]}, crs="EPSG:2154")
+    gdf.to_file(d / "L_ALEA_SUBI_013.shp", engine="pyogrio")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        for f in sorted(d.iterdir()):
+            z.write(f, f"dataset/{f.name}")
+    return buf.getvalue()
+
+
 class Portal:
     """Answers the connectors' requests; ``seen`` records query parameters, ``files`` the static downloads."""
 
@@ -364,10 +442,24 @@ class Portal:
         self.md5_override: str | None = None
         self.deps, self.communes = wfs_features()
         self.tmp = tmp
+        self.bdiff_session: tuple[str, str, str] | None = None
+        self.bdiff_lose_session = False
+        self.alea_wrong_label = False
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path, q = request.url.path, dict(request.url.params)
         self.seen.append({"path": path, **q})
+        if path.endswith("/effis"):
+            return self._effis(q)
+        if path == "/incendies":  # BDIFF search form: the selection lives in the session
+            self.bdiff_session = (q.get("if[deprts][value]", ""), q["if[periodeAnnees][anneeDeb]"],
+                                  q["if[periodeAnnees][anneeFin]"])
+            return httpx.Response(200, text="<form name=\"if\"></form>", headers={"Set-Cookie": "PHPSESSID=s1; Path=/"})
+        if path == "/incendies/zip":
+            known = "PHPSESSID=s1" in request.headers.get("cookie", "") and not self.bdiff_lose_session
+            return httpx.Response(200, content=bdiff_zip(self.bdiff_session if known else None))
+        if path == "/atomArchive/GetResource":
+            return httpx.Response(200, content=alea_zip(self.tmp, self.alea_wrong_label))
         m = re.search(r"tri_2020_sig_di_(\d\d)\.zip$", path)
         if m:
             return httpx.Response(200, content=tri_zip(self.tmp, m.group(1)))
@@ -445,6 +537,23 @@ class Portal:
         body = "﻿" + "\n".join([TOTALS_HEADER, *rows[after:after + size]]) + "\n"
         return httpx.Response(200, headers=headers, content=body.encode("utf-8"))
 
+    def _effis(self, q: dict[str, str]) -> httpx.Response:
+        """MapServer as EFFIS runs it: GeoJSON named 'geojson', EPSG:4326 only (lat, lon BBOX), no CRS member."""
+        if q["REQUEST"] == "DescribeFeatureType":
+            return httpx.Response(200, content=EFFIS_XSD.encode())
+        feats = effis_features()
+        if q.get("RESULTTYPE") == "hits":
+            return httpx.Response(200, text=f'<wfs:FeatureCollection numberMatched="{len(feats)}"/>')
+        if q["OUTPUTFORMAT"] != "geojson" or q["SRSNAME"] != "EPSG:4326":
+            return httpx.Response(502, text="InvalidParameterValue")
+        lat0, lon0, lat1, lon1, crs = q["BBOX"].split(",")
+        assert crs == "urn:ogc:def:crs:EPSG::4326"
+        window = box(float(lon0), float(lat0), float(lon1), float(lat1))
+        feats = sorted((f for f in feats if shapely.geometry.shape(f["geometry"]).intersects(window)),
+                       key=lambda f: f["properties"][q.get("SORTBY", "id")])
+        start, count = int(q["STARTINDEX"]), int(q["COUNT"])
+        return httpx.Response(200, json={"type": "FeatureCollection", "features": feats[start:start + count]})
+
     def _wfs(self, q: dict[str, str]) -> httpx.Response:
         if q["REQUEST"] == "DescribeFeatureType":
             return httpx.Response(200, content=XSD.encode())
@@ -466,7 +575,7 @@ class Portal:
 def make_portal(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Portal:
     """Route the connectors' HTTP client to a fresh mock portal (used by the ``portal`` fixture in conftest)."""
     p = Portal(tmp_path)
-    monkeypatch.setattr(conn_mod, "_client", lambda: httpx.Client(transport=httpx.MockTransport(p.handler)))
+    monkeypatch.setattr(conn_mod, "_client", lambda *a: httpx.Client(transport=httpx.MockTransport(p.handler)))
     monkeypatch.setattr(conn_mod.WfsConnector, "PAGE", 2)  # exercise paging
     monkeypatch.setattr(conn_mod.DataFairConnector, "PAGE", 1)
     return p
@@ -487,3 +596,4 @@ GAS_SOURCES = ("natran.trace250", "grdf.network", "odre.gas_power_plants", "osm.
                "osm.geofabrik.languedoc_roussillon")
 OBSERVATION_SOURCES = ("georisques.catnat", "arcep.outages_2026_10")
 FLOOD_SOURCES = tuple(f"georisques.tri2020_{d}" for d in ("13", "30", "34", "83", "84"))
+WILDFIRE_SOURCES = ("effis.burnt_areas", "bdiff.incendies_13", "ddtm13.alea_subi")

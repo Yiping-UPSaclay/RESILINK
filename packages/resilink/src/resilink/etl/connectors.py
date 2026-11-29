@@ -16,6 +16,14 @@ Verified 2026-11-26 (real-data track, D1):
 * Static files — publisher downloads such as INSEE's zip archives. insee.fr sends no Content-Length,
   Last-Modified, ETag or range support, so the schema is read from the downloaded file (``inspect``) and the
   drift gate runs on it before the snapshot is published.
+
+Verified 2026-11-29 (wildfire, roadmap W1):
+
+* EFFIS WFS (MapServer 7.6, ``https://maps.effis.emergency.copernicus.eu/effis``): GeoJSON is named ``geojson``
+  (``application/json`` is refused), only EPSG:4326 can be requested (``wfs_srs``), paging and ``SORTBY`` work.
+  The bulk burnt-area download on data.effis.emergency.copernicus.eu answers HEAD but refuses every GET (an
+  S3 object encrypted with KMS behind CloudFront), so the WFS is the way in.
+* BDIFF (``https://bdiff.agriculture.gouv.fr``): a session-bound search form and its CSV export (``BdiffConnector``).
 """
 
 from __future__ import annotations
@@ -27,24 +35,34 @@ import io
 import json
 import re
 import shutil
+import ssl
 import zipfile
+from collections.abc import Sequence
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
+import certifi
 import httpx
 
 from resilink.domain.config import TerritoryConfig
 from resilink.etl.contracts import FieldInfo, SourceMetadata, SourceSpec
 from resilink.io.http import USER_AGENT
-from resilink.io.paths import data_root
+from resilink.io.paths import data_root, resolve
 
 GEO_TYPES = {"geo_shape", "geo_point_2d"}
 
 
-def _client() -> httpx.Client:
-    return httpx.Client(timeout=120, follow_redirects=True, headers={"User-Agent": USER_AGENT})
+def _client(intermediates: Sequence[str] = ()) -> httpx.Client:
+    """HTTP client of the connectors. ``intermediates``: PEM files completing a chain the server sends incomplete
+    (``SourceSpec.tls_intermediates``); the chain must still reach a root of the certifi bundle."""
+    verify: ssl.SSLContext | bool = True
+    if intermediates:
+        verify = ssl.create_default_context(cafile=certifi.where())
+        for pem in intermediates:
+            verify.load_verify_locations(cafile=str(resolve(pem)))
+    return httpx.Client(timeout=120, follow_redirects=True, headers={"User-Agent": USER_AGENT}, verify=verify)
 
 
 def _departements(territory: TerritoryConfig | None, spec: SourceSpec) -> list[str]:
@@ -219,9 +237,9 @@ class WfsConnector:
         )
 
     def _get_all(self, c: httpx.Client, base_url: str, typename: str, srs: str, *, sort_by: str | None,
-                 limit: int | None = None, **filters: Any) -> tuple[str, Any, list[dict[str, Any]]]:
-        params = self._params("GetFeature", TYPENAMES=typename, OUTPUTFORMAT="application/json", SRSNAME=srs,
-                              **filters)
+                 limit: int | None = None, output_format: str = "application/json",
+                 **filters: Any) -> tuple[str, Any, list[dict[str, Any]]]:
+        params = self._params("GetFeature", TYPENAMES=typename, OUTPUTFORMAT=output_format, SRSNAME=srs, **filters)
         if sort_by:
             params["SORTBY"] = sort_by
         features: list[dict[str, Any]] = []
@@ -241,14 +259,18 @@ class WfsConnector:
               limit: int | None = None, window: tuple[float, float, float, float] | None = None) -> tuple[str, int | None]:
         from shapely.geometry import shape  # only to size the territory window
 
-        if spec.territory_mode == "extent_bbox":
-            raise ValueError(f"{spec.id}: use buffer_bbox for WFS sources")
-
-        srs = territory.crs_metric if territory else "EPSG:2154"
+        srs = spec.wfs_srs or (territory.crs_metric if territory else "EPSG:2154")
         deps = _departements(territory, spec)
         filters: dict[str, Any] = {}
         with _client() as c:
-            if spec.territory_mode == "field" and deps and spec.territory_field:
+            if spec.territory_mode == "extent_bbox":
+                # servers without the territory's départements (EFFIS): the staged extent's WGS84 bounds, in the
+                # axis order WFS 2.0 gives EPSG:4326 (latitude first)
+                if window is None:
+                    raise ValueError(f"{spec.id}: extent_bbox needs the staged territory extent")
+                lon0, lat0, lon1, lat1 = window
+                filters["BBOX"] = f"{lat0},{lon0},{lat1},{lon1},urn:ogc:def:crs:EPSG::4326"
+            elif spec.territory_mode == "field" and deps and spec.territory_field:
                 filters["CQL_FILTER"] = _in_list(spec.territory_field, deps)
             elif spec.territory_mode == "buffer_bbox" and territory is not None:
                 if not (spec.territory_layer and spec.territory_field and deps):
@@ -263,7 +285,11 @@ class WfsConnector:
                        max(x[2] for x in b) + pad, max(x[3] for x in b) + pad)
                 filters["BBOX"] = ",".join(f"{v:.0f}" for v in box) + f",urn:ogc:def:crs:EPSG::{srs.split(':')[-1]}"
             url, crs, features = self._get_all(c, spec.base_url, spec.dataset, srs, sort_by=_native_key(spec),
-                                               limit=limit, **filters)
+                                               limit=limit, output_format=spec.wfs_output_format, **filters)
+        # MapServer's GeoJSON names no CRS: record the one requested (GeoJSON coordinates are longitude first)
+        epsg = srs.split(":")[-1]
+        crs = crs or {"type": "name", "properties": {
+            "name": "urn:ogc:def:crs:OGC:1.3:CRS84" if epsg == "4326" else f"urn:ogc:def:crs:EPSG::{epsg}"}}
         dest.write_text(json.dumps({"type": "FeatureCollection", "crs": crs, "features": features},
                                    ensure_ascii=False), encoding="utf-8")
         return url, len(features)
@@ -517,7 +543,86 @@ class LocalFileConnector:
         })
 
 
+BDIFF_MEMBER = "Incendies.csv"
+BDIFF_HEADER_START = "Année;"
+
+
+def bdiff_lines(path: Path) -> tuple[list[str], list[str]]:
+    """The export's preamble (the lines stating the selection) and its table (header first)."""
+    with zipfile.ZipFile(path) as z:
+        text = z.read(BDIFF_MEMBER).decode("utf-8-sig")
+    lines = text.splitlines()
+    head = next((i for i, ln in enumerate(lines) if ln.startswith(BDIFF_HEADER_START)), None)
+    if head is None:
+        raise ValueError(f"{path.name}: no table header starting with {BDIFF_HEADER_START!r} in {BDIFF_MEMBER}")
+    return lines[:head], [ln for ln in lines[head:] if ln.strip()]
+
+
+def bdiff_selection(preamble: list[str]) -> dict[str, str]:
+    """The ``"Critères de sélection =>"`` line as {criterion: value}, plus the announced count under ``count``."""
+    out: dict[str, str] = {}
+    for line in preamble:
+        cells = [c.strip().strip('"') for c in line.split(";")]
+        if cells and cells[0].startswith("Critères de sélection"):
+            out.update(dict(tuple(x.strip() for x in c.split(" : ", 1)) for c in cells[1:] if " : " in c))
+        m = re.search(r"Nombre d'incendies suivant les critères de sélection : (\d+)", line)
+        if m:
+            out["count"] = m.group(1)
+    return out
+
+
+class BdiffConnector:
+    """BDIFF, the national forest-fire database (Ministry of Agriculture, operated by IGN; verified 2026-11-29). The
+    search form (GET ``<base_url>/<dataset>`` with ``if[...]`` parameters) keeps the selection in the session and
+    ``<dataset>/zip`` exports it: ``Incendies.csv``, preceded by lines that state the selection and the number of
+    fires. A lost session silently exports the default selection (all of France, last campaign), so the export is
+    checked against the request. ``period`` gives the campaigns (years); the territory's départements filter."""
+
+    def _url(self, spec: SourceSpec) -> str:
+        return f"{spec.base_url.rstrip('/')}/{spec.dataset.strip('/')}"
+
+    def describe(self, spec: SourceSpec) -> SourceMetadata:
+        # the form publishes no schema: the columns are read from the export (``inspect``) and gated there
+        return SourceMetadata(title=f"BDIFF {spec.dataset}", modified=None, licence=spec.licence, fields=[],
+                              has_geometry=False, raw={"url": self._url(spec), "inspected": False})
+
+    def fetch(self, spec: SourceSpec, territory: TerritoryConfig | None, dest: Path,
+              limit: int | None = None, window: tuple[float, float, float, float] | None = None) -> tuple[str, int | None]:
+        if spec.period is None:
+            raise ValueError(f"{spec.id}: a bdiff source needs a period (first and last campaign)")
+        first, last = spec.period[0].year, spec.period[1].year
+        deps = _departements(territory, spec)
+        params = {"if[periodeAnnees][anneeDeb]": str(first), "if[periodeAnnees][anneeFin]": str(last)}
+        if deps:
+            params["if[deprts][value]"] = ",".join(deps)
+        with _client(spec.tls_intermediates) as c:  # one client: the selection lives in its session cookie
+            r = c.get(self._url(spec), params=params)
+            r.raise_for_status()
+            z = c.get(f"{self._url(spec)}/zip")
+            z.raise_for_status()
+        dest.write_bytes(z.content)
+        sel = bdiff_selection(bdiff_lines(dest)[0])
+        years = re.findall(r"\d{4}", sel.get("Période de répétition de la sélection", ""))
+        got_deps = sorted(re.findall(r"\d[\dAB]", sel.get("Département(s)", "")))
+        if years != [str(first), str(last)] or got_deps != sorted(deps):
+            raise ValueError(f"{spec.id}: the export's selection {sel} is not the one requested "
+                             f"(campaigns {first}-{last}, départements {deps}); the session was probably lost")
+        return str(r.url), None
+
+    def inspect(self, spec: SourceSpec, path: Path, meta: SourceMetadata) -> SourceMetadata:
+        """Columns and row count of the export; the count must match the one the export announces."""
+        preamble, table = bdiff_lines(path)
+        sel = bdiff_selection(preamble)
+        rows = len(table) - 1
+        if "count" in sel and int(sel["count"]) != rows:
+            raise ValueError(f"{spec.id}: the export announces {sel['count']} fires but holds {rows} rows")
+        return meta.model_copy(update={
+            "fields": [FieldInfo(name=n.strip('"'), type="text") for n in table[0].split(";")], "count": rows,
+            "raw": {**meta.raw, "inspected": True, "selection": sel, "bytes": path.stat().st_size},
+        })
+
+
 CONNECTORS: dict[str, Any] = {"opendatasoft": OpendatasoftConnector(), "datafair": DataFairConnector(),
                               "wfs": WfsConnector(), "http_file": HttpFileConnector(),
                               "georisques_api": GeorisquesApiConnector(), "datagouv_series": DataGouvSeriesConnector(),
-                              "local_file": LocalFileConnector()}
+                              "local_file": LocalFileConnector(), "bdiff": BdiffConnector()}

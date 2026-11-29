@@ -338,3 +338,63 @@ sources:
     id_strategy: native:station_anfr+operateur
     priority: P1
     docs_url: https://www.data.gouv.fr/datasets/sites-indisponibles
+
+  # --- W1 wildfire (verified 2026-11-29) ----------------------------------------------------------------------
+  # EFFIS burnt areas: one polygon per mapped fire (about 30 ha and more; smaller ones since Sentinel-2, 2018),
+  # with start and end dates, commune and land cover. The WFS layer modis.ba.poly holds the seasons 2016 onward;
+  # the bulk download (data.effis.emergency.copernicus.eu/.../effis_layer.zip) refuses every GET (KMS-encrypted
+  # object), so the older seasons are out of reach. Dates "may not correspond to ignition and extinction" (EFFIS).
+  - id: effis.burnt_areas
+    provider: European Commission JRC (EFFIS, Copernicus Emergency Management Service)
+    connector: wfs
+    base_url: https://maps.effis.emergency.copernicus.eu/effis
+    dataset: ms:modis.ba.poly
+    format: geojson
+    territory_mode: extent_bbox
+    wfs_output_format: geojson
+    wfs_srs: "EPSG:4326"
+    vintage: "Fire seasons 2016 onward, as served on the fetch date"
+    role: Footprints of past fires (wildfire event catalogue)
+    licence: "CC BY 4.0 (European Union, EFFIS)"
+    sensitivity: public
+    refresh: yearly, after the fire season (November)
+    id_strategy: native:id
+    priority: P2
+    docs_url: https://forest-fire.emergency.copernicus.eu/applications/data-and-services
+  # BDIFF: every forest fire per commune since 1973 (alert date and hour, area burnt by land type, cause). No
+  # geometry. Its terms (mentions légales, section 7): free personal, associative or professional use, not
+  # sold or charged for, reproduced without alteration, with the site cited; data.gouv.fr lists Licence Ouverte.
+  - id: bdiff.incendies_13
+    provider: Ministère de l'Agriculture (BDIFF, operated by IGN)
+    connector: bdiff
+    base_url: https://bdiff.agriculture.gouv.fr
+    dataset: incendies
+    format: zip
+    territory_mode: field
+    period: [1973-01-01, 2025-12-31]
+    tls_intermediates: ["configs/certs/harica-geant-tls-rsa-1.pem"]   # the server sends a stale intermediate
+    role: Fire records of the core since 1973, to check the event catalogue's rates and measure the change of regime
+    licence: "BDIFF terms: non-commercial reuse without alteration, citing https://bdiff.agriculture.gouv.fr"
+    sensitivity: public
+    refresh: yearly, after the fire season
+    id_strategy: native:annee+numero
+    priority: P2
+    docs_url: https://bdiff.agriculture.gouv.fr/
+  # Aléa subi (DDTM 13, June 2014): wildfire hazard faced by people and property near woodland, in six classes
+  # (PPRIF guide of 2002: intensity and occurrence), vectorised from a 30 m raster; département 13 only.
+  - id: ddtm13.alea_subi
+    provider: DDTM des Bouches-du-Rhône (Géo-IDE)
+    connector: http_file
+    base_url: https://atom.geo-ide.developpement-durable.gouv.fr
+    dataset: atomArchive/GetResource?id=07dcdabb-7d96-4ecf-a25c-329317cc765d&dataType=dataset
+    format: zip
+    territory_mode: none
+    members: ["dataset/L_ALEA_SUBI_013.*"]
+    vintage: "June 2014"
+    role: Wildfire hazard classes of the core (map layer, exposure of assets)
+    licence: "Licence Ouverte 2.0 (cite DDTM13, data of June 2014)"
+    sensitivity: public
+    refresh: manual
+    id_strategy: native:id
+    priority: P2
+    docs_url: https://www.data.gouv.fr/datasets/alea-subi-dans-le-departement-des-bouches-du-rhone-1
