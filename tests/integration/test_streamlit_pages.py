@@ -141,3 +141,19 @@ def test_network_page_opens_on_a_clicked_asset():
     rid = store.read(run, "dependencies")["dependent_rid"].iloc[0]
     at = page("views/network.py", network_asset=rid)
     assert at.selectbox(key="network-asset").value == rid
+
+
+def test_knowledge_page_shows_assumptions_and_reads_a_document(monkeypatch, tmp_path):
+    import streamlit as st
+
+    from resilink.knowledge import corpus
+    from resilink.knowledge.store import KnowledgeStore
+
+    monkeypatch.setenv("RESILINK_DATA", str(tmp_path))
+    monkeypatch.setattr(corpus, "external_entries", lambda path=corpus.CORPUS_FILE: [])  # lab documents only
+    corpus.ingest(KnowledgeStore())
+    st.cache_data.clear()
+    at = page("views/knowledge.py", timeout=60)
+    assert at.selectbox(key="knowledge-assumption").value == "A-DEP-03"
+    assert at.selectbox(key="knowledge-doc").value.startswith("lab.")
+    assert any("invariant I5" in c.value for c in at.caption)

@@ -231,11 +231,41 @@ def knowledge_refresh() -> None:
 
 
 @kn_app.command("search")
-def knowledge_search(query: str, limit: int = 6) -> None:
+def knowledge_search(query: str, limit: int = 6,
+                     docs: bool = typer.Option(False, "--docs", help="Search the document corpus instead")) -> None:
     ks = KnowledgeStore()
+    if docs:
+        typer.echo(ks.search_chunks(query, limit, max_tier="internal")[["doc_id", "page", "score", "text"]]
+                   .assign(text=lambda d: d["text"].str.slice(0, 100)).to_string(index=False))
+        return
     if ks.entity_count() == 0:
         ks.refresh_curated()
     typer.echo(ks.search(query, limit)[["kid", "label", "score"]].to_string(index=False))
+
+
+@kn_app.command("ingest")
+def knowledge_ingest(doc_ids: Annotated[list[str] | None, typer.Argument(help="Documents to (re)ingest; all when omitted")] = None,
+                     force: bool = typer.Option(False, help="Re-extract documents already stored")) -> None:
+    """Fetch, check against the SHA-256 pin, extract and index the corpus (knowledge/corpus.yaml + lab docs)."""
+    from resilink.knowledge.corpus import ingest
+
+    r = ingest(KnowledgeStore(), doc_ids or None, force=force)
+    typer.echo(f"ingested {len(r.ingested)}, unchanged {len(r.unchanged)}, removed {len(r.dropped)}; "
+               f"{r.chunks} chunks indexed")
+    for doc_id, sha in r.unpinned.items():
+        typer.echo(f"  unpinned {doc_id}: add `sha256: {sha}` to knowledge/corpus.yaml after checking the file")
+    for doc_id, err in r.failed.items():
+        typer.echo(f"  FAILED {doc_id}: {err}", err=True)
+    if r.failed:
+        raise typer.Exit(1)
+
+
+@kn_app.command("docs")
+def knowledge_docs() -> None:
+    """The documents in the knowledge store (after ingest)."""
+    df = KnowledgeStore().documents()
+    typer.echo(df[["doc_id", "kind", "pages", "tier", "published", "sha256"]]
+               .assign(sha256=lambda d: d["sha256"].str.slice(0, 12)).to_string(index=False))
 
 
 if __name__ == "__main__":
