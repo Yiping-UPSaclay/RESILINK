@@ -1,5 +1,5 @@
 # ADR-0009 — Lab UI structure and visualisation conventions (UI v1)
-Status: proposed (2026-11-28)
+Status: accepted (2026-11-29; proposed 2026-11-28, built as UI v1 in P1f; open questions decided as D-UI)
 
 **Context.** The Streamlit lab grew page by page: a flat list (Copilot, Data, Network, Risk, Review, Ops console),
 each page with its own release or run selector and its own map. Since P1c, maps work on the real territory (vector
@@ -15,10 +15,10 @@ the React canvas (P4, ADR-0003) will replace Streamlit page by page. The structu
 2. **Home is a map of France.** Every territory with a release is drawn over the base map (core and buffer
    outlines), coloured by status: release built · campaign run · scored against an observed event. Selecting one
    sets the context and opens its overview. A strip below gives lab status (releases, latest runs,
-   proof-of-concept criteria). The Copilot becomes its own page and a side panel when AI is on; it is no longer the
-   landing page.
+   proof-of-concept criteria). The Copilot is a side panel beside every page when AI is on (a sidebar switch opens
+   and closes it; the conversation follows the user from page to page); it is no longer the landing page.
 3. **Navigation in sections** (`st.navigation`, replacing numbered files):
-   *Lab* — Overview, Copilot · *Territory* — Overview, Data & QA, Network, Hazards · *Analysis* — Risk, Cascade,
+   *Lab* — Overview · *Territory* — Overview, Data & QA, Network, Hazards · *Analysis* — Risk, Cascade,
    Sensitivity, Interventions, Runs · *Governance* — Review, Knowledge, Ops console. Pages not yet built are not listed.
 4. **One map component** for every page: base map following the theme; a layer panel grouped as Context (communes,
    200 m grid), Networks (electricity HV/MV/MV-LV, gas, telecom), Hazard (one scenario), Results (one run metric);
@@ -52,11 +52,12 @@ test and the map-specification check (no malformed expressions).
 **Out of scope.** New analysis pages (P2), the Copilot's agents (P2c), the React canvas (P4): they inherit this
 structure. Restricted outputs (asset-level vulnerability) stay restricted on every page (ADR-0005).
 
-**Open questions for the maintainer.**
-- France map: territory outlines on the base map only, or also all département boundaries (one more small public
-  source, IGN ADMIN EXPRESS national)?
-- Interface language: English (as now), French, or both (labels in one file)?
-- Copilot when AI is on: side panel on every page, or its own page only?
+**Open questions, decided by the maintainer (D-UI, 2026-11-29).**
+- France map: territory outlines on the base map only (no layer of all département boundaries).
+- Interface language: English.
+- Copilot when AI is on: a side panel on every page (`apps/streamlit/lib/copilot.py`), not a page of its own. Each
+  question carries the page, clearance, release and run on screen. With AI off the switch is disabled and pages take
+  the full width (invariant I7).
 
 **Consequences.** The P2 pages are built once, into a settled structure. The context bar, the map component and the
 style file carry over to React (P4) as components and a theme. Existing pages are adapted, not rewritten.

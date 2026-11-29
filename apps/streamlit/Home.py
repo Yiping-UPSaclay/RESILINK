@@ -1,5 +1,6 @@
-"""RESILINK lab (ADR-0009): the router. One page config, the navigation by section, and the shared context bar
-(clearance, territory release, run) in the sidebar; the pages themselves are in ``views/``.
+"""RESILINK lab (ADR-0009): the router. One page config, the navigation by section, the shared context bar
+(clearance, territory release, run) in the sidebar, and the Copilot as a side panel beside every page when AI is on
+(decision D-UI); the pages themselves are in ``views/``.
 
 Run: ``uv run streamlit run apps/streamlit/Home.py``. Maps need the tiles for large releases (Martin, P1c)."""
 
@@ -7,6 +8,7 @@ from __future__ import annotations
 
 import streamlit as st
 
+from lib import copilot
 from lib.context import context_bar
 
 st.set_page_config(page_title="RESILINK lab", page_icon=":material/hub:", layout="wide")
@@ -14,7 +16,6 @@ st.set_page_config(page_title="RESILINK lab", page_icon=":material/hub:", layout
 PAGES = {
     "Lab": [
         st.Page("views/overview.py", title="Overview", icon=":material/public:", default=True),
-        st.Page("views/copilot.py", title="Copilot", icon=":material/forum:"),
     ],
     "Territory": [
         st.Page("views/territory.py", title="Territory overview", icon=":material/map:"),
@@ -33,4 +34,11 @@ PAGES = {
 
 nav = st.navigation(PAGES)
 context_bar()
-nav.run()
+if copilot.switch():
+    main, side = st.columns([7, 3], gap="large")
+    with side:  # drawn first: a page may stop its own script (st.stop) and must not take the panel with it
+        copilot.panel(nav.title)
+    with main:
+        nav.run()
+else:
+    nav.run()
