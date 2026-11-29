@@ -71,10 +71,43 @@ def test_router_opens_the_lab_overview():
     assert {s.label for s in at.sidebar.selectbox} >= {"Your clearance", "Territory release", "Run"}
 
 
-def test_copilot_without_ai(monkeypatch):
+def test_copilot_panel_is_off_without_ai(monkeypatch):
+    """Decision D-UI: the Copilot is a side panel on every page; with AI off its switch is disabled (I7)."""
     monkeypatch.setenv("RESILINK_AI", "off")
-    at = page("views/copilot.py", timeout=60)
-    assert any("AI is off" in w.value for w in at.warning)
+    at = AppTest.from_file(HOME, default_timeout=60).run()
+    assert not at.exception, at.exception
+    switch = at.sidebar.toggle(key="copilot_open")
+    assert switch.disabled and not switch.value
+    assert not at.chat_input
+    assert any("AI is off" in c.value for c in at.sidebar.caption)
+
+
+def test_copilot_panel_stands_beside_every_page(monkeypatch, testland):
+    """With AI on the panel is open beside the page and keeps one conversation from page to page. No question is
+    asked, so no model is called (the client is made on the first question)."""
+    monkeypatch.setenv("RESILINK_AI", "on")
+    monkeypatch.setenv("RESILINK_AI_FORCE", "1")
+    at = page("views/review.py", timeout=60)
+    assert at.sidebar.toggle(key="copilot_open").value
+    assert at.chat_input(key="copilot_input") is not None
+    assert any(h.value == "Copilot" for h in at.subheader)
+    assert any("Review" in t.value for t in at.title)  # the page itself is still drawn
+    session = at.session_state["session"]
+    at.switch_page("views/territory.py").run()
+    assert not at.exception, at.exception
+    assert at.session_state["session"] is session and at.title[0].value == "Testland"
+    at.sidebar.toggle(key="copilot_open").set_value(False).run()
+    assert not at.exception, at.exception
+    assert not at.chat_input and at.title[0].value == "Testland"
+
+
+def test_questions_carry_what_is_on_screen():
+    from lib import copilot
+    from lib.context import Context
+
+    ctx = Context(clearance="internal", release_id="testland-2026.11.0", run_id="run-0000000000000001")
+    assert copilot.with_context("Why?", "Risk", ctx) == (
+        "[Lab context: page Risk; clearance internal; release testland-2026.11.0; run run-0000000000000001]\nWhy?")
 
 
 def test_overview_maps_real_territories(testland):

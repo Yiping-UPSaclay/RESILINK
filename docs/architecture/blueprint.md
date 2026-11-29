@@ -1639,15 +1639,18 @@ Pipeline: DuckDB → FlatGeobuf (EPSG:4326) → `tippecanoe -o …pmtiles -l <la
 
 ## 8. Streamlit MVP page plan
 
-Structure since UI v1 (ADR-0009, 2026-11-28): the home page is a map of France; the Copilot is a page of its own.
+Structure since UI v1 (ADR-0009, 2026-11-28): the home page is a map of France. Since decision D-UI (2026-11-29) the
+Copilot is a side panel beside every page when AI is on, opened and closed by a sidebar switch; its conversation
+follows the user from page to page, and each question carries the page, clearance, release and run on screen.
 
 ```
-apps/streamlit/Home.py      # router: page config, st.navigation by section, context bar (clearance, release, run)
-apps/streamlit/views/       # Lab: overview (France), copilot · Territory: territory, data, network · Analysis: risk
+apps/streamlit/Home.py      # router: page config, st.navigation by section, context bar (clearance, release, run),
+                            # Copilot panel beside the page when AI is on
+apps/streamlit/views/       # Lab: overview (France) · Territory: territory, data, network · Analysis: risk
                             # Governance: review, knowledge, ops_console   (P2 adds hazards, cascade, sensitivity,
                             # interventions, runs into these sections)
 apps/streamlit/lib/         # context.py (one context), mapview.py (one map component), style.py (conventions),
-                            # render.py (ViewSpec renderer, loaders, tiles)
+                            # copilot.py (the side panel), render.py (ViewSpec renderer, loaders, tiles)
 ```
 
 As built (2026-11-28):
