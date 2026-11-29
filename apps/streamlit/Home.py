@@ -8,6 +8,7 @@ import os
 
 import streamlit as st
 
+from lib.session import clearance as clearance_choice
 from resilink.domain.vocab import Tier
 from resilink_ai.policy import ai_enabled
 
@@ -17,7 +18,7 @@ st.caption("Digital lab for risk & resilience of interdependent infrastructures.
            "deterministic core; answers are grounding-checked and fully traced.")
 
 with st.sidebar:
-    clearance = st.selectbox("Your clearance", ["public", "internal", "restricted"], index=1)
+    clearance = clearance_choice()
     has_key = bool(os.environ.get("ANTHROPIC_API_KEY")) or os.environ.get("RESILINK_AI_FORCE") == "1"
     st.markdown(f"**AI**: {'on' if ai_enabled() and has_key else 'off'}")
     if not has_key:
@@ -25,15 +26,21 @@ with st.sidebar:
                 "the lab is fully usable without AI).")
 
 if not (ai_enabled() and has_key):
-    st.warning("AI is off. Use **Ops console** for the same operations, **Risk** for results, **Review** for proposals.")
+    st.warning("AI is off: the Copilot chat needs an Anthropic key. Everything else works - the maps are on the "
+               "pages below (also in the sidebar).")
+    st.page_link("pages/1_Data.py", label="Data - what a release holds, its sources and QA, on the map", icon="🗺️")
+    st.page_link("pages/2_Network.py", label="Network - an asset and its dependencies, as arcs on the map", icon="🔗")
+    st.page_link("pages/5_Risk.py", label="Risk - losses of a run and the disruption map per scenario", icon="📈")
+    st.page_link("pages/9_Review.py", label="Review - proposals waiting for a human decision", icon="✅")
+    st.page_link("pages/11_Ops_console.py", label="Ops console - every lab operation as a form", icon="🛠️")
     st.stop()
 
 from lib.render import render_view  # noqa: E402  (import only when AI is on)
 from resilink_ai.gateway import AgentSession  # noqa: E402
 
-if "session" not in st.session_state or st.session_state.get("clearance") != clearance:
+if "session" not in st.session_state or st.session_state.get("session_clearance") != clearance:
     st.session_state.session = AgentSession("copilot", user_clearance=Tier.parse(clearance), principal="agent:copilot")
-    st.session_state.clearance = clearance
+    st.session_state.session_clearance = clearance
     st.session_state.turns = []
 
 session: AgentSession = st.session_state.session

@@ -161,9 +161,50 @@ tables:
       i: Inner (aleatory) sample index.
       loss_total: People-hours lost.
       loss_direct: People-hours lost attributable to directly damaged suppliers.
-map_layers:
-  infrastructure_nodes: {table: nodes, tier: internal, geometry: point}
-  infrastructure_edges: {table: edges, tier: internal, geometry: line}
+# Vector tilesets (PMTiles built by tippecanoe, served by Martin; blueprint §7), built per release with
+# `resilink tiles build <release>`. tier = the most sensitive table shown; select = classes taken from nodes/edges.
+tilesets:
+  admin:
+    table: admin_areas
+    tier: public
+    zooms: [4, 12]
+    columns: [admin_id, level, code, name]
+    attribution: IGN ADMIN EXPRESS (Licence Ouverte 2.0)
+  elec_hv:
+    select: {edges: [line_hv], nodes: [sub_tx, sub_primary, generator]}
+    tier: internal
+    zooms: [5, 14]
+    attribution: © OpenStreetMap contributors (ODbL); RTE, ODRÉ (Licence Ouverte 2.0)
+  elec_mv:
+    select: {edges: [line_mv_aerial, cable_mv]}
+    tier: internal
+    zooms: [10, 15]
+    attribution: Enedis (Licence Ouverte 2.0)
+  elec_mvlv:
+    select: {nodes: [sub_mv_lv]}
+    tier: internal
+    zooms: [12, 15]
+    attribution: Enedis (Licence Ouverte 2.0)
+  gas_tx:
+    select: {edges: [pipeline_tx], nodes: [lng_terminal, storage, compressor, delivery_station]}
+    tier: internal
+    zooms: [6, 14]
+    attribution: NaTran, ODRÉ (Licence Ouverte 2.0); © OpenStreetMap contributors (ODbL)
+  telecom:
+    select: {nodes: [exchange, mobile_site]}
+    tier: internal
+    zooms: [9, 15]
+    attribution: ARCEP (Licence Ouverte 2.0); © OpenStreetMap contributors (ODbL)
+  hazard_flood:
+    table: hazard_footprints
+    split_by: scenario_id   # one tileset per scenario: hazard_flood_<scenario>
+    tier: public
+    zooms: [8, 14]
+    columns: [scenario_id, band, im_max]
+    attribution: Géorisques, TRI 2020 (Licence Ouverte 2.0)
+map_layers:  # tilesets: drawn from vector tiles when built (large releases), else from the table itself
+  infrastructure_nodes: {table: nodes, tier: internal, geometry: point, tilesets: [elec_hv, elec_mvlv, gas_tx, telecom]}
+  infrastructure_edges: {table: edges, tier: internal, geometry: line, tilesets: [elec_hv, elec_mv, gas_tx]}
   population_grid: {table: grid_cells, tier: public, geometry: polygon}
-  flood_footprints: {table: hazard_footprints, tier: public, geometry: polygon}
-  communes: {table: admin_areas, tier: public, geometry: polygon}
+  flood_footprints: {table: hazard_footprints, tier: public, geometry: polygon, tilesets: [hazard_flood]}
+  communes: {table: admin_areas, tier: public, geometry: polygon, tilesets: [admin]}
