@@ -807,7 +807,8 @@ P0 = needed for the first release.
 | OSM gas (same Geofabrik extracts) | `man_made=pipeline` + `substance=gas`; `pipeline=substation` (stations; assumption A-GAS-03); LNG terminals as named industrial areas | — | Pipeline geometry, stations, LNG terminals | OSM id | ODbL · internal | P0 ✔ D4 |
 | `arcep.sites` | Quarterly sites CSV ✔, pinned to 2026 T2 (`;`; Lambert-93 x/y and WGS84; ANFR ID). The file departs from its documentation: UTF-8 and cp1252 mixed within lines, leading zeros stripped from codes, some decimal commas, spreadsheet-damaged site numbers; the adapter repairs each | data.arcep.fr | Mobile stations | ANFR + operator | LO · internal | P0 ✔ D3 |
 | `georisques.tri2020_{13,30,34,83,84}` | TRI mapping, 2020 reporting ✔: one shapefile archive per département (COVADIS DI v2; static since 2022-01-17) with flood extents and **water-depth classes** per flood type (river, runoff, sea) and scenario (10 / 100 / 1000 y, 100 y with climate change). A TRI spanning départements is copied whole into each archive. API v1 (`gaspar/tri`, `gaspar/azi`) ✔ gives TRI/AZI per commune, without geometry. The WFS (`www.georisques.gouv.fr/services`) has national extents without depths and **ignores `startIndex` (pages repeat; 500 features at most)** ✔ | HTTP (files.georisques.fr) | Flood scenarios and depth footprints (A-HAZ-01…04) | TRI zone id | etalab-2.0 · public | P0 ✔ D5 |
-| `arcep.sites_indisponibles` | Daily GeoJSON since 2020-10 ✔ (last update 2026-07-28) | data.gouv | Validation of electricity → telecom | ANFR ID | LO · internal | P1 |
+| `arcep.outages_<event>` (`arcep.outages_2026_10`) | ARCEP's daily unavailable mobile sites ✔: one GeoJSON per day since **2020-10-08** (so Storm Alex, 2–3 Oct 2020, is not covered), still updated daily (2026-11-28); ANFR id, operator, incident or maintenance, start and end. Defects: département code with a trailing space in recent files, "Free" for Free Mobile | data.gouv.fr API v2 (dataset 9 kB; per-day resource search; v1 lists all resources in 4.6 MB) | Observed truth of the proving ground (A-OBS-01) | ANFR id + operator | LO · internal | P1 ✔ P1e |
+| `georisques.catnat` | CatNat decrees per commune ✔ (Géorisques API v1 `gaspar/catnat`, several communes per request). The national GASPAR file lags: its edition of 2026-11-02 lacked a decree published on 2026-10-28 | Géorisques API | Which communes the State recognised as hit, and when (delimits observed events) | Decree id + commune | LO · public | P1 ✔ P1e |
 | `hubeau.hydro_tr` | Hub'Eau **v2** `observations_tr` ✔ | REST | Nowcast | Station | LO · public | P1 |
 | `meteofrance.arome` | Météo-France API portal (key) · Open-Meteo fallback | REST | FWI (in-house), wind | — | TBC | P1 |
 | `wildfire.history` | Prométhée / BDIFF / EFFIS (TBC) | Download | Burn probability | Event | TBC | P1 |
@@ -1469,8 +1470,25 @@ scores: [brier_site_down, rmse_sites_down_timeseries]
 `resilink benchmark run <id> --model fragility=<model>` writes a `benchmark_scores` table and a leaderboard view per slot. Scores are evidence for L3 promotion and for ensemble weights; the weights themselves remain human-approved.
 
 First candidates:
-- ARCEP's daily unavailable-site record. Its temporal coverage is not stated on data.gouv.fr, so whether it covers Storm Alex (2–3 October 2020) is TBC.
-- Storm Alex in Alpes-Maritimes, already the P4 back-test.
+- ARCEP's daily unavailable-site record. It starts on 2020-10-08 ✔, so it does not cover Storm Alex (2–3 October 2020).
+- Storm Alex in Alpes-Maritimes, already the P4 back-test (it needs another source of observed outages).
+
+**As built (v1, P1e, 2026-11-28).** `benchmarks/bdr_flood_2026_10/benchmark.yaml` scores a flood campaign against the
+floods of 18–20 October 2026 in Bouches-du-Rhône, the largest of the département's CatNat flood events since ARCEP's
+record began (85 communes; the next is 24 communes in October 2021, with no rise in mobile outages). Truth (A-OBS-01):
+a core site with an unplanned outage in 18–24 October and none on the eve; the week before gives the background (8 new
+outages a day). Scores per scenario, for all sites and inside or outside the mapped flood zones: AUC, Brier score and
+skill, predicted against observed sites down, and the rank correlation of the shares of sites down per commune (5 sites
+or more). `resilink benchmark score <id>` writes the aggregates to `data/benchmarks/<id>/<run_id>.json` (tier
+internal); per-site comparisons are never stored (asset-level vulnerability, ADR-0005). The `observed_extent` hazard,
+slot-by-slot model comparison and the time-series score of the design above remain for P2.
+
+First result, campaign `run-b1792a94924aee29`: 279 core sites went down (excess over the background 223, 265 of them
+in the decree communes). **No scenario ranks the sites that went down above the others** (AUC 0.46–0.50) or places them in the right communes (rank
+correlation −0.04 to 0.02), inside the mapped flood zones as outside. The event was not a TRI river or sea flood: much
+of it was runoff and storm damage outside the mapped zones (A-HAZ-03), and outages have causes the model does not see
+(power cuts by wind or lightning, transmission). The proving ground works; it says the current hazard input cannot
+reproduce this kind of event. Next: an observed-extent or runoff hazard and outage causes where open data has them.
 
 ### 6.17 Integration ladder and student on-ramp [E]
 

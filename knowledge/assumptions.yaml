@@ -191,3 +191,10 @@ assumptions:
     grade: C
     sensitivity: true
     evidence_ids: []
+  - id: A-OBS-01
+    title: Mobile outages observed during an event
+    statement: A mobile site of the core counts as down because of an event when ARCEP's daily record lists it as unavailable for an incident (raison INT, not maintenance) on a day of the event window and not on its eve. The causes are not published, so the event's own toll is known only in aggregate - the observed count minus the background expected from the week before.
+    rationale: For the floods of 18-20 October 2026, 279 core sites went down in 18-24 October against 8 new outages a day before (56 expected), and 265 of them were in the 85 communes of the event's CatNat decrees (2026-11-28). Per-site scores therefore include some sites that failed for other reasons.
+    grade: C
+    sensitivity: true
+    evidence_ids: []

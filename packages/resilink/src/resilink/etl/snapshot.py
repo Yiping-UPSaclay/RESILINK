@@ -56,6 +56,17 @@ def diff(source_id: str, prev: SourceMetadata, cur: SourceMetadata) -> DriftRepo
     )
 
 
+def territory_communes(territory: TerritoryConfig, root: Path | None = None) -> list[str]:
+    """INSEE codes of the communes of the territory's core, from its staged admin areas (sorted)."""
+    import pandas as pd
+
+    path = (root or data_root()) / "staging" / territory.id / "admin_areas.parquet"
+    if not path.exists():
+        raise FileNotFoundError(f"no staged admin areas for {territory.id}: run `resilink etl stage ign.admin_express`")
+    areas = pd.read_parquet(path, columns=["level", "code", "in_core"])
+    return sorted(areas.loc[(areas["level"] == "commune") & areas["in_core"], "code"].astype(str))
+
+
 def extent_window(territory: TerritoryConfig, root: Path | None = None) -> tuple[float, float, float, float]:
     """WGS84 bounds (lon_min, lat_min, lon_max, lat_max) of the territory's staged extent (core + buffer)."""
     import geopandas as gpd
@@ -117,6 +128,10 @@ def fetch_snapshot(spec: SourceSpec, territory: TerritoryConfig | None = None, *
             if territory is None:
                 raise ValueError(f"{spec.id}: extent_bbox needs a territory")
             extra["window"] = extent_window(territory, root)
+        elif spec.territory_mode == "communes":
+            if territory is None:
+                raise ValueError(f"{spec.id}: territory_mode 'communes' needs a territory")
+            extra["communes"] = territory_communes(territory, root)
         url, rows = conn.fetch(spec, territory, data_path, limit=limit, **extra)
         if inspect is not None:  # static files: the schema is read from the download, gated before publishing
             meta = inspect(spec, data_path, meta)

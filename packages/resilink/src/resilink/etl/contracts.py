@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
@@ -16,7 +16,8 @@ class SourceSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     provider: str
-    connector: Literal["opendatasoft", "datafair", "wfs", "http_file", "local_file"]
+    connector: Literal["opendatasoft", "datafair", "wfs", "http_file", "georisques_api", "datagouv_series",
+                       "local_file"]
     base_url: str
     dataset: str = Field(description="Dataset id (portals), feature type (WFS), file path under base_url (http_file) "
                          "or under data/imports/ (local_file)")
@@ -24,10 +25,11 @@ class SourceSpec(BaseModel):
     layer: str | None = Field(None, description="local_file: layer of a multi-layer file (GeoPackage)")
     territory_field: str | None = Field(None, description="Field used to filter by département")
     territory_value: Literal["code", "name"] = Field("code", description="Filter on département code or name")
-    territory_mode: Literal["field", "buffer_bbox", "extent_bbox", "none"] = Field(
+    territory_mode: Literal["field", "buffer_bbox", "extent_bbox", "communes", "none"] = Field(
         "field", description="field: filter on territory_field; buffer_bbox (WFS): features in the bounding box of the "
         "territory's départements (from territory_layer) grown by the territory buffer; extent_bbox: features in the "
-        "bounding box of the staged territory extent (stage ign.admin_express first); none: whole file")
+        "bounding box of the staged territory extent (stage ign.admin_express first); communes: the staged communes "
+        "of the territory's core (APIs queried per commune); none: whole file")
     territory_layer: str | None = Field(None, description="WFS feature type holding the territory's départements")
     members: list[str] = Field(default_factory=list, description="http_file archives: members to inspect and use")
     delimiter: str = Field(",", description="CSV field separator (static CSV files and CSV members of archives)")
@@ -35,6 +37,8 @@ class SourceSpec(BaseModel):
     checksum: Literal["none", "md5_sidecar"] = Field(
         "none", description="http_file: md5_sidecar checks the download against '<final url>.md5' (Geofabrik)")
     vintage: str | None = Field(None, description="Publisher edition pinned by this entry (e.g. COG 2026)")
+    period: tuple[date, date] | None = Field(
+        None, description="datagouv_series: first and last day of the dated resources to fetch (both included)")
     docs_url: str | None = Field(None, description="Publisher page documenting the dataset")
     role: str = ""
     licence: str = "Licence Ouverte 2.0"

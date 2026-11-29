@@ -8,6 +8,7 @@ from resilink.etl.adapters import (  # noqa: F401  (registration)
     gas,
     generic_mapping,
     georisques,
+    observations,
     osm_power,
     osm_telecom,
     rte,

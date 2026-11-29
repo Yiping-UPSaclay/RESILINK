@@ -28,7 +28,7 @@ import json
 import re
 import shutil
 import zipfile
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
@@ -354,6 +354,132 @@ class HttpFileConnector:
         })
 
 
+class GeorisquesApiConnector:
+    """Géorisques API v1 (``<base_url>/<dataset>``, e.g. ``gaspar/catnat``) asked for the territory's communes,
+    ``BATCH`` comma-separated INSEE codes per request, every page (verified 2026-11-28). Written as CSV with the API's
+    field names. The national GASPAR file lags the API by weeks (the decree published on 28 October 2026 was missing
+    from the file of 2 November), hence the API."""
+
+    BATCH = 20
+    PAGE = 500
+    PROBE = "75056"  # describe: one known commune (Paris) shows the record fields
+
+    def _get(self, c: httpx.Client, spec: SourceSpec, codes: list[str], page: int) -> httpx.Response:
+        r = c.get(f"{spec.base_url.rstrip('/')}/{spec.dataset.strip('/')}",
+                  params={"code_insee": ",".join(codes), "page": page, "page_size": self.PAGE})
+        r.raise_for_status()
+        return r
+
+    def describe(self, spec: SourceSpec) -> SourceMetadata:
+        with _client() as c:
+            rows = self._get(c, spec, [self.PROBE], 1).json().get("data") or []
+        fields = [FieldInfo(name=k, type=type(v).__name__) for k, v in rows[0].items()] if rows else []
+        return SourceMetadata(title=spec.dataset, modified=None, licence=spec.licence, count=None, fields=fields,
+                              has_geometry=False, raw={"probe": self.PROBE})
+
+    def fetch(self, spec: SourceSpec, territory: TerritoryConfig | None, dest: Path, limit: int | None = None,
+              window: tuple[float, float, float, float] | None = None,
+              communes: list[str] | None = None) -> tuple[str, int | None]:
+        if not communes:
+            raise ValueError(f"{spec.id}: territory_mode 'communes' needs the staged communes of the territory")
+        rows: list[dict[str, Any]] = []
+        first_url = ""
+        with _client() as c:
+            for i in range(0, len(communes), self.BATCH):
+                codes, page, announced, got = communes[i:i + self.BATCH], 1, 0, 0
+                while True:
+                    r = self._get(c, spec, codes, page)
+                    first_url = first_url or str(r.url)
+                    j = r.json()
+                    announced = j.get("results") or announced
+                    data = j.get("data") or []
+                    rows.extend(data)
+                    got += len(data)
+                    if page >= (j.get("total_pages") or 1):
+                        break
+                    page += 1
+                if got != announced:
+                    raise ValueError(f"{spec.id}: received {got} records for {codes[0]}..., the API announced {announced}")
+                if limit and len(rows) >= limit:
+                    rows = rows[:limit]
+                    break
+        keys = sorted({k for r in rows for k in r})
+        rows.sort(key=lambda r: tuple(str(r.get(k, "")) for k in keys))
+        out = io.StringIO()
+        w = csv.DictWriter(out, fieldnames=keys, lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+        dest.write_bytes(out.getvalue().encode("utf-8"))
+        return first_url, len(rows)
+
+
+class DataGouvSeriesConnector:
+    """A dated series of one data.gouv.fr dataset, one resource per day titled ``YYYY-MM-DD.geojson`` (ARCEP's
+    unavailable mobile sites, verified 2026-11-28: daily since 2020-10-08). API v2: the dataset (9 kB, where v1 lists
+    all 2,500 resources in 4.6 MB) and, per day, a resource search by title. The days of ``spec.period`` are merged
+    into one FeatureCollection, each feature tagged with its day (property ``jour``). A day the publisher did not post
+    is listed in the foreign member ``resilink.missing_days``, never filled in; a file whose SHA-1 differs from the
+    one data.gouv.fr computed when it was posted is listed in ``resilink.checksum_changed``."""
+
+    TITLE = re.compile(r"^(\d{4}-\d{2}-\d{2})\.geojson$")
+
+    def _api(self, spec: SourceSpec) -> str:
+        return f"{spec.base_url.rstrip('/')}/api/2/datasets/{spec.dataset}"
+
+    def describe(self, spec: SourceSpec) -> SourceMetadata:
+        with _client() as c:
+            r = c.get(f"{self._api(spec)}/")
+            r.raise_for_status()
+            j = r.json()
+        return SourceMetadata(title=j.get("title", spec.dataset), modified=j.get("last_update"), licence=j.get("license"),
+                              count=(j.get("resources") or {}).get("total"), fields=[], has_geometry=True,
+                              raw={"inspected": False})
+
+    def fetch(self, spec: SourceSpec, territory: TerritoryConfig | None, dest: Path, limit: int | None = None,
+              window: tuple[float, float, float, float] | None = None) -> tuple[str, int | None]:
+        if spec.period is None:
+            raise ValueError(f"{spec.id}: datagouv_series needs a period")
+        start, end = spec.period
+        features: list[dict[str, Any]] = []
+        missing: list[str] = []
+        changed: list[str] = []
+        with _client() as c:
+            day = start
+            while day <= end:
+                key = day.isoformat()
+                r = c.get(f"{self._api(spec)}/resources/", params={"q": key, "page_size": 20})
+                r.raise_for_status()
+                hits = [x for x in r.json().get("data", []) if x.get("title") == f"{key}.geojson"]
+                if not hits:
+                    missing.append(key)
+                else:
+                    res = hits[0]
+                    f = c.get(res["url"])
+                    f.raise_for_status()
+                    posted = (res.get("extras") or {}).get("analysis:checksum")
+                    if posted and hashlib.sha1(f.content, usedforsecurity=False).hexdigest() != posted:
+                        changed.append(key)
+                    for feat in f.json().get("features", []):
+                        feat["properties"] = {**(feat.get("properties") or {}), "jour": key}
+                        features.append(feat)
+                day += timedelta(days=1)
+                if limit and len(features) >= limit:
+                    break
+        dest.write_text(json.dumps({"type": "FeatureCollection", "features": features, "resilink": {
+            "period": [start.isoformat(), end.isoformat()], "missing_days": missing, "checksum_changed": changed}},
+            ensure_ascii=False), encoding="utf-8")
+        return f"{spec.base_url.rstrip('/')}/datasets/{spec.dataset}/", len(features)
+
+    def inspect(self, spec: SourceSpec, path: Path, meta: SourceMetadata) -> SourceMetadata:
+        """Fields are the properties seen in the downloaded days (a property that disappears is drift)."""
+        j = json.loads(path.read_text(encoding="utf-8"))
+        keys = sorted({k for f in j["features"] for k in (f.get("properties") or {})})
+        return meta.model_copy(update={
+            "fields": [FieldInfo(name=k, type="property") for k in keys], "count": len(j["features"]),
+            "raw": {**meta.raw, "inspected": True, **j.get("resilink", {}), "bytes": path.stat().st_size},
+        })
+
+
 class LocalFileConnector:
     """A file delivered by an operator under agreement (roadmap OPX). It is read from ``data/imports/`` (git-ignored,
     never committed) and stored byte for byte as a raw snapshot, so an import gets the same provenance and drift gate
@@ -393,4 +519,5 @@ class LocalFileConnector:
 
 CONNECTORS: dict[str, Any] = {"opendatasoft": OpendatasoftConnector(), "datafair": DataFairConnector(),
                               "wfs": WfsConnector(), "http_file": HttpFileConnector(),
+                              "georisques_api": GeorisquesApiConnector(), "datagouv_series": DataGouvSeriesConnector(),
                               "local_file": LocalFileConnector()}

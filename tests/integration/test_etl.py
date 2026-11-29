@@ -181,3 +181,37 @@ def test_enedis_network_totals_contract_and_csv_paging(tmp_path: Path):
     _, rows = DataFairConnector().fetch(spec, terr, tmp_path / "data.csv")
     head = (tmp_path / "data.csv").read_text(encoding="utf-8").splitlines()[0]
     assert rows and rows >= 15 and "HTA total (km)" in head and "Nb Postes HTA / BT" in head  # 2011-2025, 2026-11-28
+
+
+@pytest.mark.network
+@pytest.mark.vcr
+def test_georisques_catnat_api_contract():
+    """CatNat decrees per commune; several communes per request (comma-separated INSEE codes)."""
+    import httpx
+
+    from resilink.etl.connectors import GeorisquesApiConnector
+
+    spec = load_sources()["georisques.catnat"]
+    meta = GeorisquesApiConnector().describe(spec)
+    assert {"code_national_catnat", "code_insee", "date_debut_evt", "date_fin_evt", "libelle_risque_jo",
+            "date_publication_jo"} <= {f.name for f in meta.fields}
+    r = httpx.get(f"{spec.base_url}/{spec.dataset}", headers=UA, timeout=60,
+                  params={"code_insee": "13055,13001", "page_size": 500})
+    assert {row["code_insee"] for row in r.json()["data"]} == {"13055", "13001"}
+
+
+@pytest.mark.network
+@pytest.mark.vcr
+def test_datagouv_sites_indisponibles_series_contract():
+    """ARCEP's daily files: API v2 dataset and per-day resource search (the file itself is not downloaded)."""
+    import httpx
+
+    from resilink.etl.connectors import DataGouvSeriesConnector
+
+    spec = load_sources()["arcep.outages_2026_10"]
+    meta = DataGouvSeriesConnector().describe(spec)
+    assert meta.count and meta.count > 2000 and meta.has_geometry  # one resource per day since 2020-10-08
+    r = httpx.get(f"{spec.base_url}/api/2/datasets/{spec.dataset}/resources/", headers=UA, timeout=60,
+                  params={"q": "2026-10-21", "page_size": 20})
+    hit = [x for x in r.json()["data"] if x["title"] == "2026-10-21.geojson"]
+    assert hit and hit[0]["url"].endswith("2026-10-21.geojson") and hit[0]["extras"].get("analysis:checksum")

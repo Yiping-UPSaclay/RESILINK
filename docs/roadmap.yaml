@@ -49,7 +49,7 @@ phases:
       - { id: P1b, name: "Steward agent (drift, mappings, entity resolution) + Review page", status: not_started }
       - { id: P1c, name: "Map layers as vector tiles (PMTiles, tippecanoe + Martin in Docker), Data and Network pages, maps usable on the real release", status: done, done_on: 2026-11-28, refs: ["#50"] }
       - { id: P1d, name: "Knowledge plane v1: document corpus (pinned, page-level, BM25), docs.* ops quarantined (I5), evidence with verbatim quotes, Knowledge page", status: done, done_on: 2026-11-29, refs: ["#54"] }
-      - { id: P1e, name: "Proving ground v1: score models against an observed event", status: not_started, criteria: [POC/AC3] }
+      - { id: P1e, name: "Proving ground v1: flood campaign scored against the mobile outages of the floods of 18-20 October 2026 (ARCEP daily record, CatNat decrees); no skill found (AUC 0.46-0.50)", status: done, done_on: 2026-11-28, criteria: [POC/AC3], refs: ["#52"] }
       - { id: P1f, name: "UI v1 (ADR-0009): France home map, one context for all pages, sections, shared map component with legends and layer panel", status: done, done_on: 2026-11-28, refs: ["#53"] }
 
   - id: P2

@@ -156,6 +156,38 @@ def staged_tables(inp: StagedIn, ctx: OpContext) -> StagedOut:
         for r in visible])
 
 
+# ------------------------------------------------------------------------------------------- benchmarks
+class BenchmarkScoresIn(BaseModel):
+    benchmark: str | None = Field(None, description="Benchmark id, e.g. bdr_flood_2026_10; all when omitted")
+
+
+class BenchmarkScoreInfo(BaseModel):
+    benchmark: str
+    release_id: str
+    run_id: str
+    computed_at: str
+    truth: dict[str, Any]
+    scenarios: dict[str, dict[str, Any]]
+
+
+class BenchmarkScoresOut(BaseModel):
+    scores: list[BenchmarkScoreInfo]
+
+
+@op("benchmarks.scores", side_effect=SideEffect.READ, min_tier="internal", cost_hint="ms")
+def benchmark_scores(inp: BenchmarkScoresIn, ctx: OpContext) -> BenchmarkScoresOut:
+    """Scores of model runs against observed events (proving ground): per scenario, AUC, Brier skill and predicted
+    against observed numbers of assets down, overall and inside or outside mapped flood zones, plus the observed
+    truth (sites down, background, excess). Aggregates only. Call when the user asks how well the models reproduce a
+    real event, or which scenario an observed event resembles."""
+    from resilink.benchmarks import list_scores
+
+    rows = [s for s in list_scores(ctx.data) if inp.benchmark in (None, s.benchmark)]
+    return BenchmarkScoresOut(scores=[BenchmarkScoreInfo(benchmark=s.benchmark, release_id=s.release_id,
+                                                         run_id=s.run_id, computed_at=s.computed_at, truth=s.truth,
+                                                         scenarios=s.scenarios) for s in rows])
+
+
 # ------------------------------------------------------------------------------------------- data
 class AssetIn(BaseModel):
     release: str = "synthetic-2026.11.0"
