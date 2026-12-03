@@ -48,6 +48,9 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   `data/tiles/<release>__<name>.pmtiles`), then `docker compose -f docker/compose.yaml --profile tiles up -d`
   (Martin on 127.0.0.1:3000; `restart martin` after a new build). Large releases have no map without them.
 - `uv run python -m evals.runner --suite golden [--dry-run]` — agent evals (live run costs money)
+- Keys (`ANTHROPIC_API_KEY`, `METEOFRANCE_API_KEY`) live in `.env` (git-ignored; template `.env.example`), read by the CLI,
+  MCP server, Streamlit app and evals runner via `resilink.io.paths.load_env_file`; the shell environment wins; tests never
+  read it (`RESILINK_DOTENV=off`). Never print a key.
 
 ## Progress tracking (end of every work session)
 - `docs/roadmap.yaml` is the single source of truth: update item statuses (with `done_on`) and open decisions.

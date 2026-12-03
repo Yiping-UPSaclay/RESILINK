@@ -9,6 +9,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 os.environ.setdefault("RESILINK_ROOT", str(ROOT))
+os.environ["RESILINK_DOTENV"] = "off"  # tests never read .env: no real key, no live API call by accident
 REAL_DATA = Path(os.environ.get("RESILINK_DATA") or ROOT / "data")  # read-only, for proof-of-concept criteria
 _DATA = Path(tempfile.mkdtemp(prefix="resilink-test-data-"))
 os.environ["RESILINK_DATA"] = str(_DATA)  # tests never write to ./data

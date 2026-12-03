@@ -173,7 +173,7 @@ flowchart TB
 ```
 
 **How to read the map.**
-- **The shell is in place.** The AI-native shell from v2.0 (experience, agents, capabilities, knowledge) is built. The Copilot is tested with scripted responses only, until an API key is available (decision D-APIKEY).
+- **The shell is in place.** The AI-native shell from v2.0 (experience, agents, capabilities, knowledge) is built. The Copilot is tested with scripted responses; since 2026-12-03 an API key is configured (decision D-APIKEY) and the golden evals can run live.
 - **The core is now plugin-based.** The engine composes registered system packs, slot definitions and models chosen by the experiment configuration. Each run pins the exact code, so results stay comparable and traceable. The built-in models import only the plugin API, which an architecture rule enforces.
 - **The next work is real data** (amber, bottom row). The connectors exist, but the adapters, entity matching, topology build and QA that produce the Bouches-du-Rhône release `bdr-2027.01.0` do not yet. A first flood risk run on it is targeted for mid-January (roadmap D7, proof-of-concept criterion POC/AC2).
 - **Theses plug in at the extensions row** without touching the planes above. The tooling that makes that easy (conformance kit, examples, discovery ops) waits until the first thesis needs it.

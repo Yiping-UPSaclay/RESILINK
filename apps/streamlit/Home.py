@@ -10,7 +10,9 @@ import streamlit as st
 
 from lib import copilot
 from lib.context import context_bar
+from resilink.io.paths import load_env_file
 
+load_env_file()  # keys in .env (git-ignored): the Copilot panel needs ANTHROPIC_API_KEY
 st.set_page_config(page_title="RESILINK lab", page_icon=":material/hub:", layout="wide")
 
 PAGES = {
