@@ -21,6 +21,7 @@ from mcp.types import ToolAnnotations
 from pydantic_core import PydanticUndefined
 
 from resilink.domain.vocab import Tier
+from resilink.io.paths import load_env_file
 from resilink.ops import REGISTRY, OpContext, OpSpec, SideEffect, call, load_builtin_ops
 from resilink.ops.recording import make_context
 
@@ -88,6 +89,7 @@ def build_server() -> MCPServer:
 
 
 def main() -> None:
+    load_env_file()
     build_server().run(transport="stdio")
 
 

@@ -26,6 +26,33 @@ def repo_root() -> Path:
     return here
 
 
+def load_env_file(path: str | Path | None = None) -> list[str]:
+    """Read ``KEY=value`` lines from the repository's ``.env`` (git-ignored) into the environment.
+
+    A variable already set in the environment wins; empty values are skipped. Returns the names loaded, never the
+    values (keys such as ANTHROPIC_API_KEY and METEOFRANCE_API_KEY live there and must not reach logs). Called by the
+    entry points (CLI, MCP server, Streamlit, evals runner), never on import; ``RESILINK_DOTENV=off`` disables it,
+    which the test suite sets so tests never pick up real credentials."""
+    if os.environ.get("RESILINK_DOTENV", "on").lower() in ("off", "0", "false"):
+        return []
+    file = Path(path) if path is not None else repo_root() / ".env"
+    if not file.is_file():
+        return []
+    loaded = []
+    for raw in file.read_text(encoding="utf-8-sig").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, value = line.removeprefix("export ").split("=", 1)
+        name, value = name.strip(), value.strip()
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+            value = value[1:-1]
+        if name.isidentifier() and value and name not in os.environ:
+            os.environ[name] = value
+            loaded.append(name)
+    return loaded
+
+
 def data_root() -> Path:
     env = os.environ.get("RESILINK_DATA")
     root = Path(env).resolve() if env else repo_root() / "data"

@@ -15,7 +15,7 @@ import typer
 
 from resilink.domain.vocab import Tier
 from resilink.experiments.runner import results_hash, run_experiment
-from resilink.io.paths import load_experiment
+from resilink.io.paths import load_env_file, load_experiment
 from resilink.io.results import ResultsStore
 from resilink.knowledge.store import KnowledgeStore
 from resilink.ops import REGISTRY, SideEffect, call, load_builtin_ops
@@ -27,8 +27,10 @@ kn_app = typer.Typer(no_args_is_help=True, help="Knowledge plane")
 etl_app = typer.Typer(no_args_is_help=True, help="Open-data connectors, raw snapshots, drift detection")
 plugins_app = typer.Typer(no_args_is_help=True, help="Registered system packs, slots and models (ADR-0008)")
 @app.callback()
-def _utf8_output() -> None:
-    """Write UTF-8 even when piped on Windows (the console code page would garble names like "Bouches-du-Rhône")."""
+def _setup() -> None:
+    """Read the keys in .env (git-ignored), and write UTF-8 even when piped on Windows (the console code page would
+    garble names like "Bouches-du-Rhône")."""
+    load_env_file()
     for stream in (sys.stdout, sys.stderr):
         reconfigure = getattr(stream, "reconfigure", None)
         if reconfigure is not None and (getattr(stream, "encoding", "") or "").lower().replace("-", "") != "utf8":

@@ -18,7 +18,7 @@ from typing import Any
 
 from resilink.domain.vocab import Tier
 from resilink.experiments import run_experiment
-from resilink.io.paths import load_experiment, load_yaml, repo_root
+from resilink.io.paths import load_env_file, load_experiment, load_yaml, repo_root
 from resilink.ops import SideEffect, call, load_builtin_ops
 from resilink.ops.recording import make_context
 
@@ -67,6 +67,7 @@ def main() -> None:
     ap.add_argument("--suite", default="golden")
     ap.add_argument("--dry-run", action="store_true")
     args = ap.parse_args()
+    load_env_file()
     load_builtin_ops()
     spec = load_yaml(f"evals/{args.suite}/tasks.yaml")
     run = run_experiment(load_experiment(spec["experiment"]))
