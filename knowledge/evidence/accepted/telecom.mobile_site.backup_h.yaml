@@ -1,0 +1,36 @@
+# Accepted evidence for telecom.mobile_site.backup_h (Battery autonomy of mobile sites, in h).
+# Exported from the Review queue by `resilink knowledge export-evidence`; each item was accepted by the
+# reviewer named. Quotes are verbatim from the pinned document page (knowledge/corpus.yaml).
+quantity: telecom.mobile_site.backup_h
+unit: h
+evidence:
+- evidence_id: ev-8da41a70d5
+  value: null
+  low: null
+  high: 20.0
+  unit: min
+  conditions: Orange mobile antennas, France, winter 2022-23 (load-shedding preparation). Orange's statement as
+    cited in a deputy's written question, not a figure of the ministry's answer.
+  doc_id: an.qe16-4356
+  page: 1
+  quote: Orange a ainsi affirmé pouvoir faire fonctionner ses antennes-relais jusqu'à 20 min après une coupure électrique,
+    du fait de batteries de secours disposées ci-près.
+  proposed_by: agent:claude-code
+  reviewer: human:Yiping
+  reviewed_on: '2026-12-03'
+  note: ''
+- evidence_id: ev-b01540918b
+  value: 3.0
+  low: null
+  high: null
+  unit: h
+  conditions: All mobile relay antennas in France, stated about the European blackout of 4 November 2006 in a 2013
+    CGEDD report; generic statement, no operator or measurement given.
+  doc_id: igedd.network-vulnerability-2013
+  page: 69
+  quote: Il est à noter que les antennes relais de téléphonie mobile disposent d'une autonomie (batterie locale)
+    de 3 heures
+  proposed_by: agent:claude-code
+  reviewer: human:Yiping
+  reviewed_on: '2026-12-03'
+  note: ''

@@ -214,11 +214,42 @@ def fit_of(spec: dict[str, Any], ledger: dict[str, LedgerFile] | None = None) ->
     return fit_prior(spec["quantity"], {str(k): float(v) for k, v in spec["weights"].items()}, ledger)
 
 
+def share_at_least(spec: dict[str, Any], threshold: float) -> float:
+    """Share of the population at or above ``threshold`` under a backup distribution as a rule writes it."""
+    if spec.get("family") == "gamma":
+        from scipy import stats
+
+        shape = 1.0 / float(spec["cv"]) ** 2
+        return float(stats.gamma.sf(threshold, shape, scale=float(spec["mean"]) / shape))
+    return 1.0 if float(spec.get("value") or 0.0) >= threshold else 0.0
+
+
+def cross_checks(quantity: str, spec: dict[str, Any], ledger: dict[str, LedgerFile]) -> list[dict[str, Any]]:
+    """The prior ``spec`` of ``quantity`` against accepted evidence on shares of the population above a threshold
+    (ontology quantities with ``share_of``), e.g. the share of sites whose backup lasts at least 1 h. Information for
+    the reviewer, never a failure: such evidence may come from another territory."""
+    out = []
+    for q, meta in quantities().items():
+        of = meta.get("share_of") or {}
+        if of.get("quantity") != quantity:
+            continue
+        stated = []
+        for e in ledger.get(q, LedgerFile(quantity=q, unit=meta["unit"])).evidence:
+            vals = {k: None if getattr(e, k) is None else round(convert(getattr(e, k), e.unit, meta["unit"]), 4)
+                    for k in ("value", "low", "high")}
+            stated.append({"evidence_id": e.evidence_id, **vals, "doc_id": e.doc_id, "page": e.page,
+                           "conditions": e.conditions})
+        out.append({"quantity": q, "at_least": float(of["at_least"]), "unit": quantities()[quantity]["unit"],
+                    "prior": round(share_at_least(spec, float(of["at_least"])), 4), "evidence": stated})
+    return out
+
+
 # ---------------------------------------------------------------------------------------------------- checks
 @dataclass
 class CheckReport:
     problems: list[str] = field(default_factory=list)
     fits: dict[str, dict[str, Any]] = field(default_factory=dict)  # rule id -> fitted spec
+    cross: dict[str, list[dict[str, Any]]] = field(default_factory=dict)  # rule id -> cross_checks of its backup
     quotes_checked: int = 0
     quotes_skipped: list[str] = field(default_factory=list)  # documents not ingested on this machine
 
@@ -231,11 +262,12 @@ _EVIDENCE_ID = re.compile(r"\bev-[0-9a-f]{10}\b")
 
 
 def check(rules: dict[str, Any] | None = None, ledger: dict[str, LedgerFile] | None = None,
-          store: Any = None) -> CheckReport:
+          store: Any = None, assumptions: list[dict[str, Any]] | None = None) -> CheckReport:
     """Rules, assumptions and the evidence ledger agree: cited evidence exists, evidence-backed rules cite some, each
     rule's fitted backup equals what its evidence and weights give, and (with a knowledge ``store`` holding the
     corpus) every quote is on its page. ``rules`` is the parsed rules file (knowledge/dependency_rules.yaml); its
-    schema is the dependency model's, checked when the model loads it."""
+    schema is the dependency model's, checked when the model loads it; ``assumptions`` the parsed register's list
+    (knowledge/assumptions.yaml when omitted)."""
     rep = CheckReport()
     ledger = load_ledger() if ledger is None else ledger
     rules = load_yaml(RULES_FILE) if rules is None else rules
@@ -263,9 +295,12 @@ def check(rules: dict[str, Any] | None = None, ledger: dict[str, LedgerFile] | N
             rep.problems.append(f"{r['id']}: {exc}")
             continue
         rep.fits[r["id"]] = spec
+        rep.cross[r["id"]] = cross_checks(fit["quantity"], spec, ledger)
         if backup != spec:
             rep.problems.append(f"{r['id']}: backup_h says {backup}, its evidence and weights give {spec}")
-    for a in load_yaml("knowledge/assumptions.yaml")["assumptions"]:
+    if assumptions is None:
+        assumptions = load_yaml("knowledge/assumptions.yaml")["assumptions"]
+    for a in assumptions:
         for eid in a.get("evidence_ids", []):
             if eid not in where:
                 rep.problems.append(f"assumption {a['id']} cites {eid}, which is not in {LEDGER_DIR}/")

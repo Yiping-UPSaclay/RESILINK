@@ -107,6 +107,11 @@ with tab_r:
         else " · engineering placeholder"))
     if fit and pick_r in report.fits:
         st.caption(f"Recomputed from the evidence: {report.fits[pick_r]}")
+    for c in report.cross.get(pick_r, []):
+        stated = "; ".join(f"{e['value']:.0%} ({e['doc_id']} p. {e['page']})" if e["value"] is not None
+                           else f"{e['doc_id']} p. {e['page']}" for e in c["evidence"]) or "no accepted evidence yet"
+        st.markdown(f"Cross-check, share with at least {c['at_least']:g} {c['unit']}: **{c['prior']:.0%}** under this prior · "
+                    f"evidence: {stated}")
     for eid in rule.get("evidence_ids", []):
         ev = ledger_rows.get(eid)
         if ev is None:

@@ -25,7 +25,7 @@ from resilink.io.paths import load_yaml, resolve
 from resilink.io.release import list_releases
 from resilink.io.results import ResultsStore
 from resilink.knowledge.corpus import quote_found
-from resilink.knowledge.evidence import RULES_FILE, convert, fit_prior
+from resilink.knowledge.evidence import RULES_FILE, convert, cross_checks, fit_prior, load_ledger
 from resilink.knowledge.evidence import check as check_knowledge
 from resilink.knowledge.store import KnowledgeStore, ValueRef
 from resilink.network.compiled import CompiledNetwork, compile_network
@@ -927,6 +927,9 @@ class FitPriorOut(BaseModel):
     components: list[dict[str, Any]] = Field(description="Each item: evidence_id, weight, interval in the unit")
     rules: list[dict[str, Any]] = Field(description="Rules whose backup is fitted on this quantity, and whether their "
                                                     "numbers match their own evidence and weights")
+    cross_checks: list[dict[str, Any]] = Field(
+        description="This fit's share of the population above a threshold against accepted evidence on such shares "
+                    "(may come from another territory: information, not a failure)")
     assumptions: list[str]
 
 
@@ -948,7 +951,8 @@ def evidence_fit_prior(inp: FitPriorIn, ctx: OpContext) -> FitPriorOut:
                        sd=round(fit.sd, 4), cv=round(fit.cv, 4), spec=fit.spec(),
                        components=[{"evidence_id": c.evidence_id, "weight": c.weight, "low": round(c.low, 4),
                                     "high": round(c.high, 4)} for c in fit.components],
-                       rules=rules, assumptions=list(_quantities()[inp.quantity].get("assumptions", [])))
+                       rules=rules, cross_checks=cross_checks(fit.quantity, fit.spec(), load_ledger()),
+                       assumptions=list(_quantities()[inp.quantity].get("assumptions", [])))
 
 
 class FindingIn(BaseModel):

@@ -338,6 +338,10 @@ def knowledge_check() -> None:
     r = check(store=KnowledgeStore())
     for rule_id, spec in r.fits.items():
         typer.echo(f"  {rule_id}: backup {spec}")
+        for c in r.cross.get(rule_id, []):
+            stated = ", ".join(f"{e['value'] if e['value'] is not None else (e['low'], e['high'])} ({e['doc_id']} "
+                               f"p. {e['page']})" for e in c["evidence"]) or "no accepted evidence"
+            typer.echo(f"    cross-check {c['quantity']}: prior {c['prior']:.2f}, evidence {stated}")
     typer.echo(f"quotes checked {r.quotes_checked}" + (f", documents not ingested here: {r.quotes_skipped}"
                                                        if r.quotes_skipped else ""))
     for p in r.problems:

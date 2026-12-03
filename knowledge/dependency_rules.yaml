@@ -1,8 +1,11 @@
 # Cross-infrastructure dependency rules (curated knowledge, human-approved; blueprint §1.7, §5.2).
 # Each rule says WHICH class depends on WHICH supporting class and through WHICH mechanism; the
 # quantitative model (proximity_softmax@1.0.0) turns rules into probabilistic edges.
-# status: placeholder = engineering prior awaiting evidence; evidence_backed = linked to accepted evidence.
-version: "1.0.0"
+# status: placeholder = engineering prior awaiting evidence; evidence_backed = linked to accepted evidence in
+# knowledge/evidence/accepted/ (evidence_ids). A fitted backup names its evidence and weights (backup_h.fit, method
+# A-EVD-01); `resilink knowledge check` recomputes the numbers beside it. The synthetic territory keeps the 1.0.0
+# placeholders (configs/dependencies/synthetic_v1.yaml).
+version: "1.1.0"
 rules:
   - id: R-TEL-01
     dependent: telecom.mobile_site
@@ -13,10 +16,18 @@ rules:
     k: 3
     lambda_m: 300
     max_distance_m: 2000
-    backup_h: {family: gamma, mean: 2.0, cv: 0.5}
-    assumption_ids: [A-TEL-01, A-DEP-03]
-    status: placeholder
-    rationale: Mobile sites are fed by the low-voltage network of a nearby MV/LV substation; battery backup of a few hours.
+    backup_h:
+      family: gamma
+      mean: 0.875
+      cv: 1.405
+      fit:  # Orange 2022 "up to 20 min" weighs 3, CGEDD 2006 "3 hours" weighs 1 (reviewer's choice, 2026-12-03)
+        quantity: telecom.mobile_site.backup_h
+        method: interval_mixture@1
+        weights: {ev-8da41a70d5: 3.0, ev-b01540918b: 1.0}
+    assumption_ids: [A-TEL-01, A-DEP-03, A-EVD-01]
+    evidence_ids: [ev-8da41a70d5, ev-b01540918b, ev-61181a32b3, ev-575defc441]
+    status: evidence_backed
+    rationale: Mobile sites are fed by the low-voltage network of a nearby MV/LV substation; loss of power caused 90 % of one operator's unavailable sites in storm Ciaran (Arcep). Battery autonomy is short, from French statements (A-TEL-01).
   - id: R-TEL-02
     dependent: telecom.exchange
     supporter: elec.sub_mv_lv

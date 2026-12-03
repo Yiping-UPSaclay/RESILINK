@@ -239,6 +239,8 @@ def test_knowledge_page_shows_assumptions_and_reads_a_document(monkeypatch, tmp_
     assert any("invariant I5" in c.value for c in at.caption)
     assert at.selectbox(key="knowledge-rule").value == "R-TEL-01"  # dependency rules and their evidence (DEP1)
     assert not at.error, [e.value for e in at.error]  # rules, assumptions and accepted evidence agree
+    text = " ".join(m.value for m in at.markdown)
+    assert "fitted from `telecom.mobile_site.backup_h`" in text and "Cross-check, share with at least 1 h" in text
 
 
 def test_fire_weather_page_shows_the_day_the_stations_and_past_fires(testland, portal, tmp_path):

@@ -98,18 +98,18 @@ def test_check_recomputes_each_fitted_backup_from_its_evidence():
     ledger = _ledger(POINT, RANGE)
     fit = {"quantity": Q, "method": "interval_mixture@1", "weights": {POINT.evidence_id: 1, RANGE.evidence_id: 1}}
     spec = fit_prior(Q, None, ledger).spec()
-    good = check({"rules": [_rule(backup_h={**spec, "fit": fit})]}, ledger)
+    good = check({"rules": [_rule(backup_h={**spec, "fit": fit})]}, ledger, assumptions=[])
     assert good.ok and good.fits == {"R-T": spec}
-    stale = check({"rules": [_rule(backup_h={"family": "gamma", "mean": 2.0, "cv": 0.5, "fit": fit})]}, ledger)
+    stale = check({"rules": [_rule(backup_h={"family": "gamma", "mean": 2.0, "cv": 0.5, "fit": fit})]}, ledger, assumptions=[])
     assert not stale.ok and "its evidence and weights give" in stale.problems[0]
     missing = check({"rules": [_rule(evidence_ids=["ev-ffffffffff"], backup_h={"family": "fixed", "value": 1.0})]},
-                    ledger)
+                    ledger, assumptions=[])
     assert any("not in knowledge/evidence/accepted" in p for p in missing.problems)
-    bare = check({"rules": [_rule(evidence_ids=[], backup_h={"family": "fixed", "value": 1.0})]}, ledger)
+    bare = check({"rules": [_rule(evidence_ids=[], backup_h={"family": "fixed", "value": 1.0})]}, ledger, assumptions=[])
     assert bare.problems == ["R-T is evidence_backed but cites no evidence"]
-    placeholder = check({"rules": [_rule(status="placeholder", backup_h={**spec, "fit": fit})]}, ledger)
+    placeholder = check({"rules": [_rule(status="placeholder", backup_h={**spec, "fit": fit})]}, ledger, assumptions=[])
     assert placeholder.problems == ["R-T has a fitted backup but is still placeholder"]
-    uncited = check({"rules": [_rule(evidence_ids=[POINT.evidence_id], backup_h={**spec, "fit": fit})]}, ledger)
+    uncited = check({"rules": [_rule(evidence_ids=[POINT.evidence_id], backup_h={**spec, "fit": fit})]}, ledger, assumptions=[])
     assert any("does not cite" in p for p in uncited.problems)
 
 
@@ -118,9 +118,11 @@ def test_the_repository_knowledge_is_consistent():
     from resilink.dependencies.model import load_rules
     from resilink.io.paths import resolve
 
-    load_rules(resolve("knowledge/dependency_rules.yaml"))  # the schema the model loads
+    rules = load_rules(resolve("knowledge/dependency_rules.yaml"))  # the schema the model loads
     rep = check()
     assert rep.ok, rep.problems
+    backed = [r.id for r in rules.rules if r.status == "evidence_backed"]
+    assert backed and set(backed) <= {r.id for r in rules.rules if r.evidence_ids}
 
 
 def test_accepted_evidence_is_exported_to_git_once(tmp_path):
@@ -156,5 +158,26 @@ def test_accepted_evidence_is_exported_to_git_once(tmp_path):
     again = export_accepted(store, root)
     assert not again.added and sorted(again.already) == sorted(rep.added)
     assert fit_prior(Q, None, load_ledger(root)).spec()["family"] == "gamma"
-    rep = check({"rules": []}, load_ledger(root), store=store)
+    rep = check({"rules": []}, load_ledger(root), store=store, assumptions=[])
     assert rep.ok and rep.quotes_checked == 2
+
+
+def test_shares_above_a_threshold_cross_check_a_prior_without_failing_it():
+    from scipy import stats
+
+    from resilink.knowledge.evidence import cross_checks, share_at_least
+
+    spec = {"family": "gamma", "mean": 0.875, "cv": 1.405}
+    shape = 1 / 1.405**2
+    assert share_at_least(spec, 1.0) == pytest.approx(stats.gamma.sf(1.0, shape, scale=0.875 / shape))
+    assert share_at_least({"family": "fixed", "value": 3.0}, 1.0) == 1.0
+    assert share_at_least({"family": "fixed", "value": 0.5}, 1.0) == 0.0
+    uk = LedgerEvidence(evidence_id="ev-00000000f1", value=20.0, unit="%", doc_id="ofcom", page=4,
+                        quote="a verbatim quote", reviewer="human:test", reviewed_on="2026-12-03")
+    ledger = {**_ledger(POINT), "telecom.mobile_site.share_backup_1h": LedgerFile(
+        quantity="telecom.mobile_site.share_backup_1h", unit="share", evidence=[uk])}
+    out = {c["quantity"]: c for c in cross_checks(Q, spec, ledger)}
+    assert out["telecom.mobile_site.share_backup_1h"]["at_least"] == 1.0
+    assert out["telecom.mobile_site.share_backup_1h"]["evidence"][0]["value"] == 0.2  # 20 % as a share
+    assert out["telecom.mobile_site.share_backup_6h"]["evidence"] == []
+    assert out["telecom.mobile_site.share_backup_6h"]["prior"] < out["telecom.mobile_site.share_backup_1h"]["prior"]
