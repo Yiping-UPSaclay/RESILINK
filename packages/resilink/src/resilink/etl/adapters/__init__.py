@@ -5,6 +5,7 @@ from resilink.etl.adapters import (  # noqa: F401  (registration)
     arcep,
     enedis,
     filosofi,
+    fire_forecast,
     fire_weather,
     gas,
     generic_mapping,

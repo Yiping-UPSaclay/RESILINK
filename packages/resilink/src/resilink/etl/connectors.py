@@ -24,6 +24,13 @@ Verified 2026-11-29 (wildfire, roadmap W1):
   The bulk burnt-area download on data.effis.emergency.copernicus.eu answers HEAD but refuses every GET (an
   S3 object encrypted with KMS behind CloudFront), so the WFS is the way in.
 * BDIFF (``https://bdiff.agriculture.gouv.fr``): a session-bound search form and its CSV export (``BdiffConnector``).
+
+Verified 2026-12-03 (fire-weather forecast, roadmap W3b):
+
+* Météo-France API portal, AROME WCS 2.0.1 (``MeteoFranceWcsConnector``): one coverage per field and run
+  (``T__HEIGHT___2026-12-03T00.00.00Z``, accumulations suffixed ``_PT1H``), runs every 3 hours kept about four days,
+  each reaching 51 hours; GetCoverage of a subset as a GeoTIFF (``resilink.etl.geotiff``); key in the ``apikey``
+  header; 50 requests a minute.
 """
 
 from __future__ import annotations
@@ -34,12 +41,14 @@ import gzip
 import hashlib
 import io
 import json
+import os
 import re
 import shutil
 import ssl
+import time
 import zipfile
 from collections.abc import Sequence
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
@@ -48,7 +57,7 @@ import certifi
 import httpx
 
 from resilink.domain.config import TerritoryConfig
-from resilink.etl.contracts import FieldInfo, SourceMetadata, SourceSpec
+from resilink.etl.contracts import FieldInfo, SourceMetadata, SourceSpec, WcsCoverage
 from resilink.io.http import USER_AGENT
 from resilink.io.paths import data_root, resolve
 
@@ -623,7 +632,194 @@ class BdiffConnector:
         })
 
 
+def _utcnow() -> datetime:
+    return datetime.now(UTC)
+
+
+GML = "{http://www.opengis.net/gml/3.2}"
+RGRID = "{http://www.opengis.net/gml/3.3/rgrid}"
+
+
+class MeteoFranceWcsConnector:
+    """A model run from Météo-France's API portal WCS (AROME, verified 2026-12-03), as GeoTIFF grids of the territory.
+
+    The run is the latest one starting at ``wcs_run_hour`` (or ``wcs_run``) that describes every field of
+    ``wcs_coverages``. For each field, DescribeCoverage gives the valid times (seconds after the run); those at the
+    field's ``utc_hours``, up to the run's last valid time at ``wcs_last_hour``, are fetched with GetCoverage over the
+    territory extent and kept byte for byte in a zip with a manifest (run, coverage ids, units, times). Each grid's GRIB
+    keys must name the run and the valid time requested. The key comes from the environment (``api_key_env``) and is
+    sent in the ``apikey`` header only; requests are paced under the portal's 50 a minute, and refused ones (429) are
+    retried after a pause."""
+
+    LOOKBACK_DAYS = 4
+    MIN_INTERVAL_S = 60 / 48
+    RETRIES = 5
+
+    def __init__(self) -> None:
+        self._last = 0.0
+
+    @staticmethod
+    def coverage_id(cov: WcsCoverage, run: datetime) -> str:
+        return f"{cov.coverage}___{run:%Y-%m-%dT%H.%M.%SZ}" + (f"_{cov.accumulation}" if cov.accumulation else "")
+
+    @staticmethod
+    def _headers(spec: SourceSpec) -> dict[str, str]:
+        key = os.environ.get(spec.api_key_env or "", "")
+        if not key:
+            raise ValueError(f"{spec.id}: set {spec.api_key_env} (the Météo-France API portal key) in .env")
+        return {"apikey": key}
+
+    def _get(self, c: httpx.Client, url: str, params: Any, headers: dict[str, str]) -> httpx.Response:
+        for attempt in range(self.RETRIES):
+            wait = self._last + self.MIN_INTERVAL_S - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            r = c.get(url, params=params, headers=headers)
+            self._last = time.monotonic()
+            if r.status_code != 429 and r.status_code < 500:
+                return r
+            if self.MIN_INTERVAL_S:
+                time.sleep(float(r.headers.get("Retry-After", 5 * 2**attempt)))
+        return r
+
+    def _runs(self, spec: SourceSpec) -> list[datetime]:
+        if spec.wcs_run is not None:
+            run = spec.wcs_run if spec.wcs_run.tzinfo else spec.wcs_run.replace(tzinfo=UTC)
+            return [run.astimezone(UTC)]
+        now = _utcnow()
+        if spec.wcs_run_hour is None:  # every run (one each 3 hours), latest first
+            last = now.replace(minute=0, second=0, microsecond=0, hour=now.hour - now.hour % 3)
+            return [last - timedelta(hours=3 * k) for k in range(8 * self.LOOKBACK_DAYS)]
+        last = now.replace(hour=spec.wcs_run_hour, minute=0, second=0, microsecond=0)
+        if last > now:
+            last -= timedelta(days=1)
+        return [last - timedelta(days=k) for k in range(self.LOOKBACK_DAYS)]
+
+    @staticmethod
+    def valid_times(xml: bytes, run: datetime) -> list[datetime]:
+        """Valid times of a described coverage: the time axis's coefficients are seconds after the run."""
+        root = ElementTree.fromstring(xml)
+        for axis in root.iter(f"{RGRID}GeneralGridAxis"):
+            if (axis.findtext(f"{RGRID}gridAxesSpanned") or "").strip() == "time":
+                secs = [int(float(v)) for v in (axis.findtext(f"{RGRID}coefficients") or "").split()]
+                times = [run + timedelta(seconds=v) for v in secs]
+                begin = root.findtext(f".//{GML}beginPosition")
+                if times and begin and datetime.fromisoformat(begin.replace("Z", "+00:00")) != times[0]:
+                    raise ValueError(f"time axis starts at {times[0]:%Y-%m-%dT%H:%MZ}, the coverage at {begin}")
+                return times
+        raise ValueError("no time axis in the coverage description")
+
+    def describe(self, spec: SourceSpec) -> SourceMetadata:
+        # which run exists is only known when fetching: the fields and their units are read from the snapshot
+        return SourceMetadata(title=f"{spec.provider} {spec.dataset}", modified=None, licence=spec.licence, fields=[],
+                              has_geometry=False, raw={"service": spec.base_url, "inspected": False})
+
+    def fetch(self, spec: SourceSpec, territory: TerritoryConfig | None, dest: Path,
+              limit: int | None = None, window: tuple[float, float, float, float] | None = None) -> tuple[str, int | None]:
+        if window is None:
+            raise ValueError(f"{spec.id}: meteofrance_wcs needs the staged territory extent (territory_mode extent_bbox)")
+        if not spec.wcs_coverages:
+            raise ValueError(f"{spec.id}: no wcs_coverages")
+        headers = self._headers(spec)
+        pad = spec.wcs_pad_deg
+        lon0, lat0, lon1, lat1 = window[0] - pad, window[1] - pad, window[2] + pad, window[3] + pad
+        base = spec.base_url.rstrip("/")
+        with _client(spec.tls_intermediates) as c:
+            described: dict[str, list[datetime]] = {}
+            for run in self._runs(spec):
+                described = {}
+                for cov in spec.wcs_coverages:
+                    r = self._get(c, f"{base}/DescribeCoverage", {"service": "WCS", "version": "2.0.1",
+                                                                   "coverageID": self.coverage_id(cov, run)}, headers)
+                    if r.status_code in (401, 403):
+                        raise ValueError(f"{spec.id}: the portal refused the key ({r.status_code}); is the API in it?")
+                    if r.status_code != 200 or b"CoverageDescription" not in r.content:
+                        break
+                    described[cov.name] = self.valid_times(r.content, run)
+                if len(described) == len(spec.wcs_coverages):
+                    break
+            else:
+                raise ValueError(f"{spec.id}: no run described by the service in the last {self.LOOKBACK_DAYS} days")
+            horizon = min(max(ts) for ts in described.values())
+            end = horizon
+            if spec.wcs_last_hour is not None:
+                hours = [run + timedelta(hours=h) for h in range(int((horizon - run).total_seconds() // 3600) + 1)]
+                at = [t for t in hours if t.hour == spec.wcs_last_hour and t > run]
+                if not at:
+                    raise ValueError(f"{spec.id}: run {run:%Y-%m-%dT%H:%MZ} reaches no {spec.wcs_last_hour}:00 UTC")
+                end = at[-1]
+            manifest: dict[str, Any] = {"service": base, "run": f"{run:%Y-%m-%dT%H:%M:%SZ}",
+                                        "bbox": [round(v, 5) for v in (lon0, lat0, lon1, lat1)], "coverages": {}}
+            grids = 0
+            first_url = ""
+            with zipfile.ZipFile(dest, "w", compression=zipfile.ZIP_DEFLATED) as z:
+                for cov in spec.wcs_coverages:
+                    cid = self.coverage_id(cov, run)
+                    times = [t for t in described[cov.name] if run < t <= end
+                             and (cov.utc_hours is None or t.hour in cov.utc_hours)]
+                    if limit:
+                        times = times[:limit]
+                    unit = None
+                    for t in times:
+                        params = [("service", "WCS"), ("version", "2.0.1"), ("coverageid", cid), ("format", "image/tiff"),
+                                  ("subset", f"lat({lat0:.4f},{lat1:.4f})"), ("subset", f"long({lon0:.4f},{lon1:.4f})"),
+                                  ("subset", f"time({t:%Y-%m-%dT%H:%M:%SZ})")]
+                        if cov.height is not None:
+                            params.append(("subset", f"height({cov.height})"))
+                        r = self._get(c, f"{base}/GetCoverage", params, headers)
+                        r.raise_for_status()
+                        first_url = first_url or str(r.url.copy_remove_param("subset"))
+                        meta = self._check_grid(spec, r.content, run, t, cid)
+                        unit = unit or meta.get("GRIB_UNIT")
+                        z.writestr(f"{cov.name}/{t:%Y%m%dT%H%MZ}.tif", r.content)
+                        grids += 1
+                    manifest["coverages"][cov.name] = {
+                        "coverage_id": cid, "height": cov.height, "accumulation": cov.accumulation, "unit": unit,
+                        "times": [f"{t:%Y-%m-%dT%H:%M:%SZ}" for t in times]}
+                z.writestr("manifest.json", json.dumps(manifest, indent=1, ensure_ascii=False))
+        return first_url, grids
+
+    @staticmethod
+    def _check_grid(spec: SourceSpec, content: bytes, run: datetime, t: datetime, cid: str) -> dict[str, str]:
+        from resilink.etl.geotiff import read_geotiff
+
+        try:
+            grid = read_geotiff(content)
+        except ValueError as e:
+            raise ValueError(f"{spec.id}: {cid} at {t:%Y-%m-%dT%H:%MZ} is not a grid ({e}): "
+                             f"{content[:200]!r}") from e
+        m = grid.metadata
+        for key, want in (("GRIB_REF_TIME", run), ("GRIB_VALID_TIME", t)):
+            if key in m and int(m[key].split()[0]) != int(want.timestamp()):
+                raise ValueError(f"{spec.id}: {cid} returned {key} {m[key]}, not {want:%Y-%m-%dT%H:%MZ}")
+        return m
+
+    def inspect(self, spec: SourceSpec, path: Path, meta: SourceMetadata) -> SourceMetadata:
+        """Fields are the coverages with their units as served (a unit that changes is drift); every grid listed in
+        the manifest must be in the archive and readable."""
+        from resilink.etl.geotiff import read_geotiff
+
+        with zipfile.ZipFile(path) as z:
+            manifest = json.loads(z.read("manifest.json"))
+            names = set(z.namelist())
+            for name, cov in manifest["coverages"].items():
+                for ts in cov["times"]:
+                    member = f"{name}/{datetime.fromisoformat(ts.replace('Z', '+00:00')):%Y%m%dT%H%MZ}.tif"
+                    if member not in names:
+                        raise ValueError(f"{spec.id}: {member} is listed but missing")
+                    read_geotiff(z.read(member))
+        covs = manifest["coverages"]
+        return meta.model_copy(update={
+            "fields": [FieldInfo(name=n, type=str(covs[n]["unit"])) for n in sorted(covs)],
+            "count": sum(len(c["times"]) for c in covs.values()), "modified": manifest["run"],
+            "raw": {**meta.raw, "inspected": True, "run": manifest["run"], "bbox": manifest["bbox"],
+                    "times": {n: [covs[n]["times"][0], covs[n]["times"][-1]] if covs[n]["times"] else [] for n in covs},
+                    "bytes": path.stat().st_size},
+        })
+
+
 CONNECTORS: dict[str, Any] = {"opendatasoft": OpendatasoftConnector(), "datafair": DataFairConnector(),
                               "wfs": WfsConnector(), "http_file": HttpFileConnector(),
                               "georisques_api": GeorisquesApiConnector(), "datagouv_series": DataGouvSeriesConnector(),
-                              "local_file": LocalFileConnector(), "bdiff": BdiffConnector()}
+                              "local_file": LocalFileConnector(), "bdiff": BdiffConnector(),
+                              "meteofrance_wcs": MeteoFranceWcsConnector()}

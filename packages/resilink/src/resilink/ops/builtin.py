@@ -294,6 +294,93 @@ def fire_weather(inp: FireWeatherIn, ctx: OpContext) -> FireWeatherOut:
                "run from 2015-01-01 with the standard start-up codes (A-FW-02); EFFIS classes (A-FW-03)")
 
 
+class FireForecastIn(BaseModel):
+    territory: str = Field("bdr", description="Territory id (real territories whose forecast is staged)")
+
+
+class StationFireForecast(StationFireWeather):
+    date: str
+    lead_day: int = Field(description="Days after the model run's day (0: the run's day)")
+    rain_hours_observed: int = Field(description="Hours of the 24 h rain to noon that were observed")
+    rain_hours_forecast: int = Field(description="Hours of the 24 h rain to noon taken from the model")
+
+
+class FireForecastDay(FireWeatherDay):
+    lead_day: int
+    stations: int = Field(description="Core stations with a complete forecast that day")
+
+
+class FireForecastOut(BaseModel):
+    territory: str
+    run: str = Field(description="AROME run used (UTC)")
+    observed_until: str = Field(description="Last observed hour the forecast continues from (UTC)")
+    last_observed: FireWeatherDay | None = Field(None, description="The last day with complete observations")
+    days: list[FireForecastDay]
+    stations: list[StationFireForecast]
+    skipped: dict[str, str] = Field(default_factory=dict, description="Stations left out, with why")
+    method: str
+
+
+@op("hazards.fire_forecast", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
+def fire_forecast(inp: FireForecastIn, ctx: OpContext) -> FireForecastOut:
+    """Fire weather of the coming days on a real territory: the FWI System continued from each Météo-France station's
+    observed codes with the noon weather and rain of Météo-France's AROME model (latest staged 00 UTC run: today and
+    tomorrow), per station and as the core's median and highest FWI with its EFFIS danger class, next to the last
+    observed day and, when in season, the official Météo des forêts level. Call when the user asks about fire danger
+    today, tomorrow or in the next days; use hazards.fire_weather for past days."""
+    from resilink.etl.fwi import danger_class
+    from resilink.etl.staging import list_staged, read_staged
+
+    fc = read_staged(inp.territory, "stg_fire_forecast", ctx.data)
+    stations = read_staged(inp.territory, "stg_weather_stations", ctx.data).set_index("station_id")
+    recs = {r.table: r for r in list_staged(inp.territory, ctx.data)}
+    qa = recs["stg_fire_forecast"].qa
+    check = recs["stg_fire_danger_levels"].qa.get("check", []) if "stg_fire_danger_levels" in recs else []
+    levels = read_staged(inp.territory, "stg_fire_danger_levels", ctx.data) if check else None
+    dep = str(check[0]["departement"]) if check else ""
+    in_core = set(stations.index[stations["in_core"]])
+    core = fc[fc["station_id"].isin(in_core) & fc["complete"]]
+    by = core.groupby(["date", "lead_day"])["fwi"].agg(["median", "max", "count"]).reset_index()
+
+    def official(date: str) -> int | None:  # issued the evening before (j1), else two evenings before (j2)
+        if levels is None:
+            return None
+        d = pd.Timestamp(date)
+        for issue, col in ((d - pd.Timedelta(days=1), "level_j1"), (d - pd.Timedelta(days=2), "level_j2")):
+            hit = levels[(levels["issue_date"] == f"{issue:%Y-%m-%d}") & (levels["departement"] == dep)]
+            if len(hit):
+                return int(hit.iloc[0][col])
+        return None
+
+    days = [FireForecastDay(date=r["date"], lead_day=int(r["lead_day"]), stations=int(r["count"]),
+                            core_median_fwi=round(float(r["median"]), 1), core_max_fwi=round(float(r["max"]), 1),
+                            danger_class=str(danger_class(pd.Series([r["median"]]))[0]),
+                            official_level=official(r["date"]))
+            for _, r in by.iterrows()]
+    try:
+        observed = fire_weather(FireWeatherIn(territory=inp.territory, days=1), ctx).core
+    except ValueError:
+        observed = None
+
+    def num(v: Any) -> float | None:
+        return None if v is None or pd.isna(v) else round(float(v), 2)
+
+    rows = []
+    for r in fc.sort_values(["date", "station_id"]).itertuples():
+        s = stations.loc[r.station_id]
+        rows.append(StationFireForecast(
+            station_id=r.station_id, name=s["name"], lon=float(s["lon"]), lat=float(s["lat"]), date=r.date,
+            lead_day=int(r.lead_day), complete=bool(r.complete), danger_class=str(r.danger_class),
+            rain_hours_observed=int(r.rain_hours_observed), rain_hours_forecast=int(r.rain_hours_forecast),
+            **{k: num(getattr(r, k)) for k in ("temp", "rh", "ws", "rain", "ffmc", "dmc", "dc", "isi", "bui", "fwi")}))
+    return FireForecastOut(
+        territory=inp.territory, run=qa["run"], observed_until=qa["observed_until"], last_observed=observed,
+        days=days, stations=rows, skipped=qa.get("skipped", {}),
+        method="FWI System continued from each station's observed codes (A-FW-04) with the AROME 0.01° run at the "
+               "station's nearest grid point: noon (11:00 UTC) temperature, humidity and wind, and the 24 h rain to "
+               "noon from observed hours, then forecast ones (A-FW-01); EFFIS classes (A-FW-03)")
+
+
 class FireEventWeatherIn(BaseModel):
     territory: str = Field("bdr", description="Territory id")
     min_fwi: float = Field(0.0, ge=0, description="Keep events whose start day had at least this FWI (0: all events)")
