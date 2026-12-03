@@ -12,12 +12,24 @@ from resilink.domain.config import TerritoryConfig
 from resilink.io.paths import load_yaml
 
 
+class WcsCoverage(BaseModel):
+    """One field of a model run served by a WCS (Météo-France's API portal): the coverage family, its level and the
+    valid hours to fetch. The run (and the accumulation) complete the coverage id, e.g. ``T__HEIGHT___<run>``."""
+
+    model_config = ConfigDict(extra="forbid")
+    name: str = Field(description="Field name in the snapshot (e.g. temp, rh, ws, rain)")
+    coverage: str = Field(description="Coverage family, e.g. T__HEIGHT, PRECIP__GROUND")
+    height: int | None = Field(None, description="Height above ground in metres (subset height(...))")
+    accumulation: str | None = Field(None, description="Accumulation period appended to the id, e.g. PT1H")
+    utc_hours: list[int] | None = Field(None, description="Valid hours (UTC) to fetch; every step if omitted")
+
+
 class SourceSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str
     provider: str
     connector: Literal["opendatasoft", "datafair", "wfs", "http_file", "georisques_api", "datagouv_series",
-                       "local_file", "bdiff"]
+                       "local_file", "bdiff", "meteofrance_wcs"]
     base_url: str
     dataset: str = Field(description="Dataset id (portals), feature type (WFS), file path under base_url (http_file) "
                          "or under data/imports/ (local_file)")
@@ -42,6 +54,16 @@ class SourceSpec(BaseModel):
     tls_intermediates: list[str] = Field(
         default_factory=list, description="PEM files (under configs/certs/) of intermediate certificates the server "
         "fails to send; verification still chains to a trusted root")
+    api_key_env: str | None = Field(
+        None, description="Environment variable (from .env) holding the portal key, sent as the apikey header "
+        "(Météo-France API portal); never stored in a snapshot")
+    wcs_coverages: list[WcsCoverage] = Field(default_factory=list, description="meteofrance_wcs: fields of a run")
+    wcs_run_hour: int | None = Field(
+        None, description="meteofrance_wcs: use the latest run starting at this UTC hour (any run if omitted)")
+    wcs_run: datetime | None = Field(None, description="meteofrance_wcs: a fixed run (backtests); latest if omitted")
+    wcs_last_hour: int | None = Field(
+        None, description="meteofrance_wcs: stop at the run's last valid time at this UTC hour (11: its last noon)")
+    wcs_pad_deg: float = Field(0.02, description="meteofrance_wcs: margin around the territory extent, degrees")
     checksum: Literal["none", "md5_sidecar"] = Field(
         "none", description="http_file: md5_sidecar checks the download against '<final url>.md5' (Geofabrik)")
     vintage: str | None = Field(None, description="Publisher edition pinned by this entry (e.g. COG 2026)")

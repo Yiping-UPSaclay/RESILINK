@@ -75,7 +75,7 @@ def vcr_config():
         response["headers"] = {k: v for k, v in response["headers"].items() if k.lower() != "set-cookie"}
         return response
 
-    return {"filter_headers": ["authorization", "cookie"], "before_record_response": scrub}
+    return {"filter_headers": ["authorization", "cookie", "apikey"], "before_record_response": scrub}
 
 
 @pytest.fixture

@@ -118,11 +118,13 @@ def danger_class(fwi_: np.ndarray | pd.Series) -> np.ndarray:
     return np.where(np.isnan(v), "", out)
 
 
-def daily(weather: pd.DataFrame, start: tuple[float, float, float] = (FFMC0, DMC0, DC0)) -> pd.DataFrame:
+def daily(weather: pd.DataFrame, start: tuple[float, float, float] | pd.DataFrame = (FFMC0, DMC0, DC0)) -> pd.DataFrame:
     """Run the system day by day for each station.
 
     ``weather``: one row per station and day (columns ``station``, ``date``, ``temp``, ``rh``, ``ws``, ``rain``).
-    Days are taken in date order from each station's first day, with the start-up codes. A day missing from the
+    Days are taken in date order from each station's first day. ``start`` gives yesterday's codes on that first day:
+    the start-up codes for every station, or a frame indexed by station with columns ``ffmc``, ``dmc``, ``dc`` to
+    continue each station from its own codes (a forecast continuing the observed days). A day missing from the
     table or with a missing input keeps yesterday's codes and has no indices (A-FW-02); ``complete`` flags it.
     """
     w = weather.copy()
@@ -134,7 +136,13 @@ def daily(weather: pd.DataFrame, start: tuple[float, float, float] = (FFMC0, DMC
     first = w.groupby("station")["date"].min().reindex(stations).to_numpy()
     n_days, n_st = len(days), len(stations)
     out = {k: np.full((n_days, n_st), np.nan) for k in COMPONENTS}
-    f_prev, p_prev, d_prev = (np.full(n_st, v) for v in start)
+    if isinstance(start, pd.DataFrame):
+        missing = sorted(set(stations) - set(start.index))
+        if missing:
+            raise ValueError(f"no starting codes for stations {missing}")
+        f_prev, p_prev, d_prev = (start.loc[stations, k].to_numpy(dtype=float) for k in ("ffmc", "dmc", "dc"))
+    else:
+        f_prev, p_prev, d_prev = (np.full(n_st, v) for v in start)
     for i, day in enumerate(days):
         started = day >= first
         t, h, s, r = (grid[k][i] for k in ("temp", "rh", "ws", "rain"))

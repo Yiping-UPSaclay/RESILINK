@@ -305,3 +305,47 @@ def test_meteofrance_fire_weather_files_are_still_listed():
         spec = sources[f"meteofrance.mdf_{year}"]
         assert f"{spec.base_url}/{spec.dataset}" in urls
     assert mdf["license"] == "lov2"
+
+
+AROME_RUN = "2026-12-03T00:00:00+00:00"  # to re-record, set a 00 UTC run the service still keeps (about four days)
+
+
+@pytest.mark.network
+@pytest.mark.vcr
+def test_arome_wcs_still_serves_the_registered_fields():
+    """Météo-France's AROME WCS still describes each field of meteofrance.arome_fire for a 00 UTC run reaching 51 h,
+    and serves a GeoTIFF the reader takes, in the units the forecast adapter expects (W3b). Recording needs
+    METEOFRANCE_API_KEY in the environment; cassettes never keep the key (the apikey header is filtered)."""
+    import os
+    from datetime import datetime, timedelta
+
+    import httpx
+    import numpy as np
+
+    from resilink.etl.adapters.fire_forecast import UNITS
+    from resilink.etl.connectors import MeteoFranceWcsConnector as Wcs
+    from resilink.etl.geotiff import read_geotiff
+
+    spec = load_sources()["meteofrance.arome_fire"]
+    run = datetime.fromisoformat(AROME_RUN)
+    headers = {**UA, "apikey": os.environ.get("METEOFRANCE_API_KEY", "replay")}
+    bounds = {"temp": (-30, 50), "rh": (0, 101), "ws": (0, 60), "rain": (0, 200)}
+    for cov in spec.wcs_coverages:
+        cid = Wcs.coverage_id(cov, run)
+        d = httpx.get(f"{spec.base_url}/DescribeCoverage", params={"service": "WCS", "version": "2.0.1",
+                                                                     "coverageID": cid}, headers=headers, timeout=60)
+        assert d.status_code == 200, cid
+        times = Wcs.valid_times(d.content, run)
+        assert times[-1] - run == timedelta(hours=51), cid
+        noon = run + timedelta(hours=11)
+        params = [("service", "WCS"), ("version", "2.0.1"), ("coverageid", cid), ("format", "image/tiff"),
+                  ("subset", "lat(43.29,43.31)"), ("subset", "long(5.39,5.41)"), ("subset", f"time({noon:%Y-%m-%dT%H:%M:%SZ})")]
+        if cov.height is not None:
+            params.append(("subset", f"height({cov.height})"))
+        g = httpx.get(f"{spec.base_url}/GetCoverage", params=params, headers=headers, timeout=60)
+        assert g.status_code == 200, cid
+        grid = read_geotiff(g.content)
+        assert grid.values.shape == (3, 3) and grid.metadata["GRIB_UNIT"] == UNITS[cov.name], cid
+        assert int(grid.metadata["GRIB_VALID_TIME"]) == int(noon.timestamp())
+        lo, hi = bounds[cov.name]
+        assert np.all((grid.values >= lo) & (grid.values <= hi)), (cid, grid.values)

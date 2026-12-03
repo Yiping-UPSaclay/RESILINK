@@ -1,7 +1,8 @@
 """Fire weather (roadmap W3, ADR-0009 Territory): the Canadian FWI System (Météo-France's Indice Forêt Météo) on the
-territory's Météo-France stations, its EFFIS danger class, the official Météo des forêts level when in season, how the
-index follows those levels, and the fire weather of past fires. Every value comes from the ops hazards.fire_weather
-and hazards.fire_event_weather (invariant I1)."""
+territory's Météo-France stations: the next days from the AROME forecast (W3b), then the observed days with their EFFIS
+danger class, the official Météo des forêts level when in season, how the index follows those levels, and the fire
+weather of past fires. Every value comes from the ops hazards.fire_forecast, hazards.fire_weather and
+hazards.fire_event_weather (invariant I1)."""
 
 from __future__ import annotations
 
@@ -41,6 +42,52 @@ except FileNotFoundError:
             "`resilink etl stage meteofrance.fire_weather`, `meteofrance.fire_danger` and `fire_weather.events`.")
     st.stop()
 
+REFRESH = ("`resilink etl fetch meteofrance.hourly_13_latest` and `meteofrance.arome_fire` (after about 07:00 UTC), "
+           "then `resilink etl stage meteofrance.fire_weather` and `meteofrance.fire_forecast`")
+
+
+def station_layer(layer_id: str, rows: pd.DataFrame) -> pdk.Layer:
+    rows = rows.assign(color=rows["danger_class"].map(lambda c: [*style.FIRE_CLASS_COLORS.get(c, (150, 150, 150)), 230]))
+    return pdk.Layer("ScatterplotLayer", id=layer_id, data=rows[["name", "lon", "lat", "fwi", "color"]],
+                     get_position=["lon", "lat"], get_fill_color="color", get_radius=900, radius_min_pixels=6,
+                     pickable=True)
+
+
+st.subheader("Next days")
+try:
+    fc = call("hazards.fire_forecast", {"territory": territory}, opctx).output
+except FileNotFoundError:
+    fc = None
+    st.caption(f"No forecast staged for {territory}: {REFRESH}.")
+if fc is not None:
+    st.caption(f"AROME run of {fc.run.replace('T', ' ').replace(':00Z', ' UTC')}, continuing the observations to "
+               f"{fc.observed_until.replace('T', ' ').replace('Z', ' UTC')} · {fc.method}")
+    if fc.days and dt.date.fromisoformat(fc.days[-1].date) < dt.date.today():
+        st.warning(f"This forecast is out of date (its last day is {fc.days[-1].date}). Refresh it: {REFRESH}.")
+    cols = st.columns(1 + len(fc.days))
+    if fc.last_observed is not None:
+        cols[0].metric(f"Observed {fc.last_observed.date}", style.fmt_number(fc.last_observed.core_median_fwi),
+                       help="Median FWI of the stations on the last day with complete observations")
+    for col, d in zip(cols[1:], fc.days, strict=True):
+        name = {0: "Today", 1: "Tomorrow"}.get(d.lead_day, d.date) if d.date >= dt.date.today().isoformat() else d.date
+        level = style.MDF_LABELS.get(d.official_level, "") if d.official_level else ""
+        col.metric(name if name == d.date else f"{name} ({d.date})", style.fmt_number(d.core_median_fwi),
+                   help=f"Median FWI of {d.stations} stations; highest {style.fmt_number(d.core_max_fwi)}. EFFIS class: "
+                        f"{style.FIRE_CLASS_LABELS.get(d.danger_class, '-')}"
+                        + (f". Météo des forêts: {level}" if level else ""))
+    if fc.days:
+        st.html(style.fire_class_legend(fc.days[0].danger_class))
+    if fc.stations:
+        pick = st.radio("Forecast day", [d.date for d in fc.days], horizontal=True, key="fw-forecast-day")
+        rows = pd.DataFrame([s.model_dump() for s in fc.stations])
+        rows = rows[rows["date"] == pick]
+        map_view(ctx, "fireforecast", default=("communes",), extra_layers=[station_layer("fw-forecast", rows)],
+                 extra_legend=style.fire_class_legend(None))
+        st.dataframe(rows.drop(columns=["lon", "lat", "station_id", "date", "lead_day"]), hide_index=True)
+    if fc.skipped:
+        st.caption("Stations left out: " + "; ".join(f"{k}: {v}" for k, v in fc.skipped.items()))
+
+st.subheader("Observed")
 last = dt.date.fromisoformat(latest.date)
 day = st.date_input("Day", value=last, max_value=last, key="fw-day")
 fwo = latest if day == last else fire_weather(day.isoformat())
@@ -75,13 +122,9 @@ if len(series):
 
 st.subheader("Stations")
 stations = pd.DataFrame([s.model_dump() for s in fwo.stations])
-stations["color"] = stations["danger_class"].map(lambda c: [*style.FIRE_CLASS_COLORS.get(c, (150, 150, 150)), 230])
-layer = pdk.Layer("ScatterplotLayer", id="fw-stations", data=stations[["name", "lon", "lat", "fwi", "color"]],
-                  get_position=["lon", "lat"], get_fill_color="color", get_radius=900, radius_min_pixels=6,
-                  pickable=True)
-map_view(ctx, "fireweather", default=("communes",), extra_layers=[layer],
+map_view(ctx, "fireweather", default=("communes",), extra_layers=[station_layer("fw-stations", stations)],
          extra_legend=style.fire_class_legend(None))
-st.dataframe(stations.drop(columns=["color", "lon", "lat", "station_id"]), hide_index=True)
+st.dataframe(stations.drop(columns=["lon", "lat", "station_id"]), hide_index=True)
 
 if fwo.official_check:
     chk = fwo.official_check[0]

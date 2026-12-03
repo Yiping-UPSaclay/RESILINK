@@ -442,13 +442,15 @@ MDF_FORMATS = {2024: (",", "nom_dep", False), 2025: (",", "dep_nom", False), 202
 
 
 def mf_hourly(name: str) -> bytes:
-    """Hourly observations of the two stations from 2020-07-07 12:00 to 2020-07-12 11:00 UTC in the 2020-2024 file;
-    the other files hold only their header."""
+    """Hourly observations of the two stations from 2020-07-07 12:00 to 2020-07-12 11:00 UTC: the 2020-2024 file up
+    to 2020-07-11 23:00, the latest file (refreshed daily) after that, the 2010-2019 file only its header."""
     lines = [HOURLY_HEADER]
-    if "2020-2024" in name:
+    span = {"2020-2024": ("2020-07-07 12:00", "2020-07-11 23:00"), "latest": ("2020-07-12 00:00", "2020-07-12 11:00")}
+    part = next((v for k, v in span.items() if k in name), None)
+    if part:
         for sid, (sname, x, y) in STATIONS.items():
             lon, lat = lonlat(x, y)
-            for t in pd.date_range("2020-07-07 12:00", "2020-07-12 11:00", freq="h"):
+            for t in pd.date_range(*part, freq="h"):
                 stamp = t.strftime("%Y%m%d%H")
                 rain = "5.0" if sid == "13000001" and stamp == RAIN_HOUR else "0.0"
                 temp = 30.0 if t.hour == 11 else 22.0
@@ -467,6 +469,52 @@ def mdf_csv_gz(year: int) -> bytes:
     return gzip.compress(("\n".join(lines) + "\n").encode("utf-8"))
 
 
+# AROME through the Météo-France WCS (W3b): runs at 00 UTC reaching 51 h; noon weather as observed at the stations
+# (30 °C, 30 %, 6 m/s) and 3 mm of rain in the hour to 20:00 UTC on 2020-07-12, in the window of 2020-07-13
+AROME_RUNS = ("2020-07-11T00.00.00Z", "2020-07-12T00.00.00Z")
+AROME_NOW = "2020-07-12T05:00:00+00:00"
+AROME_RAIN_HOUR = "2020-07-12T20:00:00Z"
+AROME_VALUES = {"T__HEIGHT": ("[C]", 30.0), "HU__HEIGHT": ("[%]", 30.0), "FF__HEIGHT": ("[m/s]", 6.0),
+                "PRECIP__GROUND": ("[kg/(m^2*s)]", 0.0)}
+WCS_NS = ('xmlns:wcs="http://www.opengis.net/wcs/2.0" xmlns:gml="http://www.opengis.net/gml/3.2" '
+          'xmlns:gmlrgrid="http://www.opengis.net/gml/3.3/rgrid"')
+
+
+def arome_description(cid: str) -> str:
+    rest = cid.split("___")[1]
+    run = pd.Timestamp(rest[:20].replace(".", ":"))
+    first = 3600 if rest.endswith("_PT1H") else 0
+    secs = list(range(first, 51 * 3600 + 1, 3600))
+    begin = run + pd.Timedelta(seconds=first)
+    axis = ('<gmlrgrid:GeneralGridAxis><gmlrgrid:coefficients>{}</gmlrgrid:coefficients>'
+            '<gmlrgrid:gridAxesSpanned>{}</gmlrgrid:gridAxesSpanned></gmlrgrid:GeneralGridAxis>')
+    return (f'<wcs:CoverageDescriptions {WCS_NS}><wcs:CoverageDescription gml:id="{cid}"><gml:boundedBy>'
+            f'<gml:EnvelopeWithTimePeriod><gml:beginPosition>{begin:%Y-%m-%dT%H:%M:%SZ}</gml:beginPosition>'
+            f'</gml:EnvelopeWithTimePeriod></gml:boundedBy><gml:domainSet><gmlrgrid:ReferenceableGridByVectors>'
+            f'<gmlrgrid:generalGridAxis>{axis.format("", "long")}</gmlrgrid:generalGridAxis>'
+            f'<gmlrgrid:generalGridAxis>{axis.format(" ".join(map(str, secs)), "time")}</gmlrgrid:generalGridAxis>'
+            f'</gmlrgrid:ReferenceableGridByVectors></gml:domainSet></wcs:CoverageDescription>'
+            f'</wcs:CoverageDescriptions>')
+
+
+def arome_grid(cid: str, subsets: dict[str, str], unit: str | None = None) -> bytes:
+    from resilink.etl.geotiff import write_geotiff
+
+    family, rest = cid.split("___")
+    run = pd.Timestamp(rest[:20].replace(".", ":"))
+    valid = pd.Timestamp(subsets["time"])
+    lat0, lat1 = (float(v) for v in subsets["lat"].split(","))
+    lon0, lon1 = (float(v) for v in subsets["long"].split(","))
+    lons = np.arange(np.ceil(lon0 * 100), np.floor(lon1 * 100) + 1) / 100
+    lats = np.arange(np.floor(lat1 * 100), np.ceil(lat0 * 100) - 1, -1) / 100
+    default_unit, value = AROME_VALUES[family]
+    if family == "PRECIP__GROUND" and valid == pd.Timestamp(AROME_RAIN_HOUR):
+        value = 3.0
+    meta = {"GRIB_UNIT": unit or default_unit, "GRIB_REF_TIME": str(int(run.timestamp())),
+            "GRIB_VALID_TIME": str(int(valid.timestamp()))}
+    return write_geotiff(np.full((len(lats), len(lons)), value), float(lons[0]), float(lats[0]), 0.01, meta)
+
+
 class Portal:
     """Answers the connectors' requests; ``seen`` records query parameters, ``files`` the static downloads."""
 
@@ -480,12 +528,16 @@ class Portal:
         self.bdiff_session: tuple[str, str, str] | None = None
         self.bdiff_lose_session = False
         self.alea_wrong_label = False
+        self.arome_runs = set(AROME_RUNS)
+        self.arome_units: dict[str, str] = {}
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         path, q = request.url.path, dict(request.url.params)
         self.seen.append({"path": path, **q})
         if path.endswith("/effis"):
             return self._effis(q)
+        if "/public/arome/" in path:
+            return self._arome(request, path)
         if path == "/incendies":  # BDIFF search form: the selection lives in the session
             self.bdiff_session = (q.get("if[deprts][value]", ""), q["if[periodeAnnees][anneeDeb]"],
                                   q["if[periodeAnnees][anneeFin]"])
@@ -577,6 +629,21 @@ class Portal:
         body = "﻿" + "\n".join([TOTALS_HEADER, *rows[after:after + size]]) + "\n"
         return httpx.Response(200, headers=headers, content=body.encode("utf-8"))
 
+    def _arome(self, request: httpx.Request, path: str) -> httpx.Response:
+        """Météo-France's WCS: the key in the apikey header, one coverage per field and run, GeoTIFF subsets."""
+        if request.headers.get("apikey") != "test-key":
+            return httpx.Response(401, json={"code": 900902, "message": "Missing Credentials"})
+        params = request.url.params
+        if path.endswith("/DescribeCoverage"):
+            cid = params["coverageID"]
+            if cid.split("___")[1][:20] not in self.arome_runs:
+                return httpx.Response(404, text="<ows:ExceptionReport>NoSuchCoverage</ows:ExceptionReport>")
+            return httpx.Response(200, text=arome_description(cid))
+        subsets = dict(v[:-1].split("(", 1) for v in params.get_list("subset"))
+        cid = params["coverageid"]
+        assert params["format"] == "image/tiff" and "apikey" not in params
+        return httpx.Response(200, content=arome_grid(cid, subsets, self.arome_units.get(cid.split("___")[0])))
+
     def _effis(self, q: dict[str, str]) -> httpx.Response:
         """MapServer as EFFIS runs it: GeoJSON named 'geojson', EPSG:4326 only (lat, lon BBOX), no CRS member."""
         if q["REQUEST"] == "DescribeFeatureType":
@@ -618,6 +685,9 @@ def make_portal(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Portal:
     monkeypatch.setattr(conn_mod, "_client", lambda *a: httpx.Client(transport=httpx.MockTransport(p.handler)))
     monkeypatch.setattr(conn_mod.WfsConnector, "PAGE", 2)  # exercise paging
     monkeypatch.setattr(conn_mod.DataFairConnector, "PAGE", 1)
+    monkeypatch.setattr(conn_mod.MeteoFranceWcsConnector, "MIN_INTERVAL_S", 0.0)  # no pacing against the mock
+    monkeypatch.setattr(conn_mod, "_utcnow", lambda: pd.Timestamp(AROME_NOW).to_pydatetime())
+    monkeypatch.setenv("METEOFRANCE_API_KEY", "test-key")
     return p
 
 
@@ -637,5 +707,6 @@ GAS_SOURCES = ("natran.trace250", "grdf.network", "odre.gas_power_plants", "osm.
 OBSERVATION_SOURCES = ("georisques.catnat", "arcep.outages_2026_10")
 FLOOD_SOURCES = tuple(f"georisques.tri2020_{d}" for d in ("13", "30", "34", "83", "84"))
 WILDFIRE_SOURCES = ("effis.burnt_areas", "bdiff.incendies_13", "ddtm13.alea_subi")
+FORECAST_SOURCES = ("meteofrance.arome_fire",)
 FIRE_WEATHER_SOURCES = ("meteofrance.hourly_13_2010_2019", "meteofrance.hourly_13_2020_2024", "meteofrance.hourly_13_latest",
                         "meteofrance.mdf_2024", "meteofrance.mdf_2025", "meteofrance.mdf_2026")

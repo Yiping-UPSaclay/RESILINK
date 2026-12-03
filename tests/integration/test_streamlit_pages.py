@@ -246,6 +246,35 @@ def test_fire_weather_page_shows_the_day_the_stations_and_past_fires(testland, p
     st.cache_data.clear()
 
 
+def test_fire_weather_page_shows_the_forecast_first(testland, portal, tmp_path):
+    """With an AROME forecast staged (W3b), the page opens on the next days, then the observed day."""
+    import streamlit as st
+
+    import resilink.etl.adapters  # noqa: F401  (registers the adapters)
+    from resilink.etl.contracts import load_sources
+    from resilink.etl.snapshot import fetch_snapshot
+    from resilink.etl.staging import stage
+    from tests.etl_fixtures import FIRE_WEATHER_SOURCES, FORECAST_SOURCES, TERR, TERRITORY_SOURCES
+
+    land = TERR.model_copy(update={"id": "testland"})
+    specs = load_sources()
+    for sid in TERRITORY_SOURCES:
+        fetch_snapshot(specs[sid], land, root=tmp_path)
+    stage("ign.admin_express", land, root=tmp_path)
+    for sid in (*FIRE_WEATHER_SOURCES, *FORECAST_SOURCES):
+        fetch_snapshot(specs[sid], land, root=tmp_path)
+    for a in ("meteofrance.fire_weather", "meteofrance.fire_forecast"):
+        stage(a, land, root=tmp_path)
+    st.cache_data.clear()
+    at = page("views/fire_weather.py", release_request=testland, clearance="internal")
+    assert [m.label for m in at.metric[:2]] == ["Observed 2020-07-12", "2020-07-13"]
+    assert any("out of date" in w.value for w in at.warning)  # 2020: the page asks for a refresh
+    assert at.radio(key="fw-forecast-day").value == "2020-07-13" and at.metric[2].value == "2020-07-12"
+    assert_deck_specs_are_valid(at)
+    assert len(at.dataframe[0].value) == 2  # the two stations' forecast
+    st.cache_data.clear()
+
+
 def test_fire_weather_page_explains_when_nothing_is_staged(testland):
     at = page("views/fire_weather.py", release_request=testland)
     assert any("No fire weather staged for testland" in i.value for i in at.info)
