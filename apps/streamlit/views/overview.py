@@ -13,6 +13,7 @@ import streamlit as st
 
 from lib import style
 from lib.context import releases, request, runs_of
+from lib.mapview import hazards_of
 from resilink.io.paths import data_root
 from resilink.io.release import load_release
 
@@ -82,7 +83,9 @@ with right:
         st.caption("No real territory yet - only the synthetic test territory.")
     for rid, g in t.groupby("release_id", sort=False):
         row = g.iloc[0]
-        st.markdown(f"**{row['name']}**  \n`{rid}` · {style.STATUS_LABELS[row['status']]}")
+        hz = [h for h in ("flood", "wildfire") if hazards_of(rid).get(h)]
+        st.markdown(f"**{row['name']}**  \n`{rid}` · {style.STATUS_LABELS[row['status']]}"
+                    + (f"  \nhazards: {', '.join(hz)}" if hz else ""))
         if st.button("Open", key=f"open-{rid}"):
             request(release_id=rid)
             st.switch_page("views/territory.py")

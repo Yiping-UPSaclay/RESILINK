@@ -444,3 +444,29 @@ sources:
     docs_url: https://www.data.gouv.fr/datasets/archives-de-la-meteo-des-forets
   - {<<: *mf_mdf, id: meteofrance.mdf_2025, dataset: data/BULLETIN/MDF/mdf_2025.csv.gz, delimiter: ",", vintage: "Season 2025"}
   - {<<: *mf_mdf, id: meteofrance.mdf_2024, dataset: data/BULLETIN/MDF/mdf_2024.csv.gz, delimiter: ",", vintage: "Season 2024"}
+
+  # Fire-weather forecast (roadmap W3b): AROME through the Météo-France API portal (key in .env, METEOFRANCE_API_KEY).
+  # The 00 UTC run continues the observed days: the daily station file ends a few hours after it (A-FW-04).
+  - id: meteofrance.arome_fire
+    provider: Météo-France (AROME 0.01°, API portal)
+    connector: meteofrance_wcs
+    base_url: https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS
+    dataset: AROME 0.01° France
+    format: zip
+    territory_mode: extent_bbox
+    api_key_env: METEOFRANCE_API_KEY
+    wcs_run_hour: 0
+    wcs_last_hour: 11
+    wcs_coverages:
+      - {name: temp, coverage: T__HEIGHT, height: 2, utc_hours: [11]}
+      - {name: rh, coverage: HU__HEIGHT, height: 2, utc_hours: [11]}
+      - {name: ws, coverage: FF__HEIGHT, height: 10, utc_hours: [11]}
+      - {name: rain, coverage: PRECIP__GROUND, accumulation: PT1H}
+    role: Noon weather and hourly rain of the next days, to forecast the fire weather index
+    licence: Licence Ouverte 2.0
+    sensitivity: public
+    refresh: daily, after the 00 UTC run (about 04:00 UTC)
+    id_strategy: native:run+valid_time
+    priority: P2
+    docs_url: https://www.data.gouv.fr/datasets/paquets-arome-resolution-0-01deg
+    notes: "Same model as the data.gouv.fr AROME packages (Licence Ouverte 2.0); the portal lists it free (PAYANT Non)."

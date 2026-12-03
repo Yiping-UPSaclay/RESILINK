@@ -268,3 +268,10 @@ assumptions:
     grade: B
     sensitivity: false
     evidence_ids: []
+  - id: A-FW-04
+    title: Fire-weather forecast continues the observed codes with raw AROME values
+    statement: The forecast starts each station from the codes of its last complete observed day (carried over at most 2 incomplete days) and runs the FWI System on the following days with the noon temperature, humidity and wind and the hourly rain of the AROME 0.01° 00 UTC run at the station's nearest grid point, without altitude or bias correction. A day's 24 h rain to noon uses observed hours first, then forecast hours. With the daily station file (ending about 03:00 UTC) the run gives today and tomorrow; noon two days ahead (+59 h) is beyond its 51 h.
+    rationale: Météo-France's own Indice Forêt Météo forecast is not open as station values, so the lab computes it the same way as its observed index (A-FW-01, A-FW-02) and keeps the two comparable. A check on the 00 UTC runs of 2026-11-29 to 2026-12-02 (98 station-days, done 2026-12-03) found AROME at noon cooler by 1.3-1.4 degrees C and moister by 8-11 points of humidity than the stations, so FFMC and FWI forecasts ran low (FWI by 0.1-0.2 on a mean of 0.8). December days were dry and all very low; the bias must be measured in the fire season before any correction.
+    grade: C
+    sensitivity: true
+    evidence_ids: []

@@ -163,6 +163,28 @@ def test_risk_page_shows_a_wildfire_run_as_events(monkeypatch, tmp_path, release
     st.cache_data.clear()
 
 
+def test_a_release_with_fires_shows_them_on_the_territory_map(monkeypatch, tmp_path, release):
+    """The Territory page names the release's hazards and draws its past fires by default; the hazard-map layer says
+    when the release has none."""
+    import streamlit as st
+
+    from tests.integration.test_wildfire_model import RELEASE, publish_fire_release
+
+    monkeypatch.setenv("RESILINK_DATA", str(tmp_path))
+    publish_fire_release(release, tmp_path)
+    st.cache_data.clear()
+    at = page("views/territory.py", release_request=RELEASE, clearance="internal")
+    line = next(m.value for m in at.markdown if "Hazards in this release" in m.value)
+    assert "2 past fires" in line and "hazard map" not in line
+    assert at.checkbox(key="territory-fire").value and not at.checkbox(key="territory-zones").value
+    layers = [lay["id"] for el in at.get("deck_gl_json_chart") for lay in json.loads(el.proto.json)["layers"]]
+    assert any(i.startswith("fire-") for i in layers)
+    at.checkbox(key="territory-zones").check().run()
+    assert any("no wildfire hazard map" in c.value for c in at.caption)
+    assert_deck_specs_are_valid(at)
+    st.cache_data.clear()
+
+
 def test_risk_page_hides_results_of_a_real_territory_at_public_clearance(testland):
     at = page("views/risk.py", clearance="public")
     assert not at.get("deck_gl_json_chart")
@@ -243,6 +265,35 @@ def test_fire_weather_page_shows_the_day_the_stations_and_past_fires(testland, p
     assert_deck_specs_are_valid(at)
     stations, fires = (d.value for d in at.dataframe)
     assert len(stations) == 2 and list(fires["scenario_id"]) == ["effis_101", "effis_102"]
+    st.cache_data.clear()
+
+
+def test_fire_weather_page_shows_the_forecast_first(testland, portal, tmp_path):
+    """With an AROME forecast staged (W3b), the page opens on the next days, then the observed day."""
+    import streamlit as st
+
+    import resilink.etl.adapters  # noqa: F401  (registers the adapters)
+    from resilink.etl.contracts import load_sources
+    from resilink.etl.snapshot import fetch_snapshot
+    from resilink.etl.staging import stage
+    from tests.etl_fixtures import FIRE_WEATHER_SOURCES, FORECAST_SOURCES, TERR, TERRITORY_SOURCES
+
+    land = TERR.model_copy(update={"id": "testland"})
+    specs = load_sources()
+    for sid in TERRITORY_SOURCES:
+        fetch_snapshot(specs[sid], land, root=tmp_path)
+    stage("ign.admin_express", land, root=tmp_path)
+    for sid in (*FIRE_WEATHER_SOURCES, *FORECAST_SOURCES):
+        fetch_snapshot(specs[sid], land, root=tmp_path)
+    for a in ("meteofrance.fire_weather", "meteofrance.fire_forecast"):
+        stage(a, land, root=tmp_path)
+    st.cache_data.clear()
+    at = page("views/fire_weather.py", release_request=testland, clearance="internal")
+    assert [m.label for m in at.metric[:2]] == ["Observed 2020-07-12", "2020-07-13"]
+    assert any("out of date" in w.value for w in at.warning)  # 2020: the page asks for a refresh
+    assert at.radio(key="fw-forecast-day").value == "2020-07-13" and at.metric[2].value == "2020-07-12"
+    assert_deck_specs_are_valid(at)
+    assert len(at.dataframe[0].value) == 2  # the two stations' forecast
     st.cache_data.clear()
 
 

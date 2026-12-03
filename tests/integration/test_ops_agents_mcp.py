@@ -172,3 +172,32 @@ def test_fire_weather_ops_serve_the_staged_fire_weather(portal, tmp_path):
     ev = call("hazards.fire_event_weather", {"territory": TERR.id}, ctx).output
     assert [e.scenario_id for e in ev.events] == ["effis_101", "effis_102"]  # the linked fire first
     assert ev.events[0].station == "STATION A" and ev.events[0].commune == "Commune 13001" and ev.summary["linked"] == 1
+
+
+def test_fire_forecast_op_serves_the_staged_forecast(portal, tmp_path):
+    """hazards.fire_forecast on the AROME forecast staged from the mock portal (W3b)."""
+    import resilink.etl.adapters  # noqa: F401  (registers the adapters)
+    from resilink.domain.vocab import Tier
+    from resilink.etl.staging import stage
+    from resilink.ops import SideEffect, call, load_builtin_ops
+    from resilink.ops.registry import OpContext
+    from tests.etl_fixtures import FIRE_WEATHER_SOURCES, FORECAST_SOURCES, TERR, TERRITORY_SOURCES, fetch_all
+
+    load_builtin_ops()
+    ctx = OpContext(principal="test", tier=Tier.PUBLIC, autonomy=SideEffect.READ, data=tmp_path)
+    fetch_all(tmp_path, TERRITORY_SOURCES)
+    stage("ign.admin_express", TERR, root=tmp_path)
+    fetch_all(tmp_path, (*FIRE_WEATHER_SOURCES, *FORECAST_SOURCES))
+    for a in ("meteofrance.fire_weather", "meteofrance.fire_danger"):
+        stage(a, TERR, root=tmp_path)
+    with pytest.raises(FileNotFoundError):  # nothing staged yet: the page explains how to refresh
+        call("hazards.fire_forecast", {"territory": TERR.id}, ctx)
+    stage("meteofrance.fire_forecast", TERR, root=tmp_path)
+    out = call("hazards.fire_forecast", {"territory": TERR.id}, ctx).output
+    assert (out.run, out.observed_until) == ("2020-07-12T00:00:00Z", "2020-07-12T11:00Z")
+    assert out.last_observed.date == "2020-07-12" and [d.date for d in out.days] == ["2020-07-13"]
+    day = out.days[0]
+    a = next(s for s in out.stations if s.station_id == "13000001")
+    assert day.lead_day == 1 and day.stations == 1 and day.core_median_fwi == pytest.approx(a.fwi, abs=0.06)
+    assert a.rain == 3.0 and (a.rain_hours_observed, a.rain_hours_forecast) == (0, 24) and day.official_level is None
+    assert len(out.stations) == 2 and out.skipped == {}

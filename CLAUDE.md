@@ -37,7 +37,10 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   fragility curves are placeholders (A-FIRE-05)
 - Fire weather (W3): `uv run resilink etl fetch meteofrance.hourly_13_latest` (refreshed daily), then `etl stage
   meteofrance.fire_weather`, `meteofrance.fire_danger`, `fire_weather.events`; read it with `resilink ops call
-  hazards.fire_weather` or the Fire weather page (FWI System on the stations, A-FW-01..03)
+  hazards.fire_weather` or the Fire weather page (FWI System on the stations, A-FW-01..03). Forecast (W3b), each
+  morning after about 07:00 UTC: `etl fetch meteofrance.hourly_13_latest` and `meteofrance.arome_fire` (AROME 00 UTC
+  run through the Météo-France WCS, ~45 requests, about a minute), `etl stage meteofrance.fire_weather` then
+  `meteofrance.fire_forecast`; read it with `ops call hazards.fire_forecast` or the page's Next days (A-FW-04)
 - `uv run resilink knowledge ingest [doc_id]` · `knowledge search [--docs] "<query>"` — document corpus (P1d)
 - `uv run resilink etl describe|fetch <source_id>` — open-data connectors with drift gate
 - `uv run resilink etl stage [adapter_id]` — staged tables · `uv run resilink etl release --version <v> [--dry-run]` —

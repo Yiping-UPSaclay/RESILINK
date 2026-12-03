@@ -8,7 +8,7 @@ import streamlit as st
 
 from lib import style
 from lib.context import get_context
-from lib.mapview import map_view
+from lib.mapview import hazard_defaults, hazards_of, map_view
 from resilink.io.paths import data_root
 from resilink.io.release import load_release
 from resilink.io.results import ResultsStore
@@ -38,6 +38,18 @@ for col, system in zip(cols, ("elec", "gas", "telecom"), strict=False):
     col.metric(style.SYSTEM_LABELS[system] + " assets", f"{f['by_system'].get(system, 0):,}")
 cols[3].metric("Inhabited 200 m cells", f"{f['cells']:,}")
 cols[4].metric("Population", style.fmt_number(f["pop"]))
+hz_counts = hazards_of(ctx.release_id)
+parts = []
+if hz_counts.get("flood"):
+    parts.append(f"{hz_counts['flood']} flood scenarios (Floods Directive TRI)")
+if hz_counts.get("wildfire"):
+    parts.append(f"{hz_counts['wildfire']} past fires (EFFIS, since 2016)")
+if hz_counts.get("zones"):
+    parts.append(f"the wildfire hazard map ({hz_counts['zones']:,} zones, DDTM 13)")
+if parts:
+    st.markdown("**Hazards in this release:** " + " · ".join(parts) + ". On the map below: *Layers → Hazard*.")
+if hz_counts.get("wildfire"):
+    st.page_link("views/fire_weather.py", label="Fire weather - today, tomorrow and past days", icon="🔥")
 
 st.subheader("Latest campaign")
 if ctx.run_id is None:
@@ -66,7 +78,8 @@ else:
 st.subheader("Map")
 hz = rel.read("hazard_scenarios") if rel.has("hazard_scenarios") else None
 scen = sorted(hz.loc[hz["hazard"] == "flood", "scenario_id"]) if hz is not None else []  # the flood layer's choice
-map_view(ctx, "territory", default=("communes", "elec_hv", "gas_tx", "telecom"), scenarios=scen)
+map_view(ctx, "territory", default=("communes", "elec_hv", "gas_tx", "telecom", *hazard_defaults(ctx.release_id)),
+         scenarios=scen)
 
 st.subheader("More")
 c1, c2, c3 = st.columns(3)

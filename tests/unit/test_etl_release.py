@@ -275,6 +275,7 @@ def test_every_adapter_feeds_the_build_from_the_mock_portal(portal, tmp_path):
         ELECTRICITY_SOURCES,
         FIRE_WEATHER_SOURCES,
         FLOOD_SOURCES,
+        FORECAST_SOURCES,
         GAS_SOURCES,
         OBSERVATION_SOURCES,
         TELECOM_SOURCES,
@@ -287,7 +288,8 @@ def test_every_adapter_feeds_the_build_from_the_mock_portal(portal, tmp_path):
     fetch_all(tmp_path, TERRITORY_SOURCES)
     stage("ign.admin_express", PORTAL_TERR, root=tmp_path)
     fetch_all(tmp_path, tuple(dict.fromkeys(ELECTRICITY_SOURCES + TELECOM_SOURCES + GAS_SOURCES + FLOOD_SOURCES
-                                            + OBSERVATION_SOURCES + WILDFIRE_SOURCES + FIRE_WEATHER_SOURCES)))
+                                            + OBSERVATION_SOURCES + WILDFIRE_SOURCES + FIRE_WEATHER_SOURCES
+                                            + FORECAST_SOURCES)))
     for a in ordered(ADAPTERS):
         stage(a.id, PORTAL_TERR, root=tmp_path)
     b = build_release(PORTAL_TERR, "2027.01.0", root=tmp_path)

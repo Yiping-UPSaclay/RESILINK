@@ -1,0 +1,695 @@
+interactions:
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - public-api.meteofrance.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS/DescribeCoverage?service=WCS&version=2.0.1&coverageID=T__HEIGHT___2026-12-03T00.00.00Z
+  response:
+    body:
+      string: !!binary |
+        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
+        AwCkHQZO8RUAAA==
+    headers:
+      access-control-allow-headers:
+      - authorization,Access-Control-Allow-Origin,Content-Type,SOAPAction,apikey,testKey,Authorization
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      access-control-expose-headers:
+      - ''
+      activityid:
+      - a888b6a0-a669-4ced-8c18-ac8d99a2d6cb
+      cache-control:
+      - private
+      content-encoding:
+      - gzip
+      content-type:
+      - application/xml
+      date:
+      - Thu, 03 Dec 2026 10:29:10 GMT
+      transfer-encoding:
+      - chunked
+      x-request-id:
+      - 5aa691f5a3645970f62a9535cc6d101a
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - public-api.meteofrance.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS/GetCoverage?service=WCS&version=2.0.1&coverageid=T__HEIGHT___2026-12-03T00.00.00Z&format=image%2Ftiff&subset=lat%2843.29%2C43.31%29&subset=long%285.39%2C5.41%29&subset=time%282026-12-03T11%3A00%3A00Z%29&subset=height%282%29
+  response:
+    body:
+      string: !!binary |
+        SUkqALYGAAARAAABAwABAAAAAwAAAAEBAwABAAAAAwAAAAIBAwABAAAAQAAAAAMBAwABAAAAAQAA
+        AAYBAwABAAAAAQAAABEBBAABAAAAAAAAABUBAwABAAAAAQAAABYBAwABAAAAAwAAABcBBAABAAAA
+        AAAAABwBAwABAAAAAQAAAFMBAwABAAAAAwAAAA6DDAADAAAASAUAAIKEDAAGAAAAYAUAAK+HAwAs
+        AAAAkAUAALCHDAADAAAA6AUAALGHAgBtAAAAAAYAAICkAgBuBAAA2gAAAAAAAAA8R0RBTE1ldGFk
+        YXRhPgogIDxJdGVtIG5hbWU9IkdSSUJfQ09NTUVOVCIgc2FtcGxlPSIwIj5UZW1wZXJhdHVyZSBb
+        Q108L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9ESVNDSVBMSU5FIiBzYW1wbGU9IjAiPjAoTWV0
+        ZW9yb2xvZ2ljYWwpPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfRUxFTUVOVCIgc2FtcGxlPSIw
+        Ij5UTVA8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9GT1JFQ0FTVF9TRUNPTkRTIiBzYW1wbGU9
+        IjAiPjM5NjAwPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfSURTIiBzYW1wbGU9IjAiPkNFTlRF
+        Uj04NShUb3Vsb3VzZSkgU1VCQ0VOVEVSPTAgTUFTVEVSX1RBQkxFPTE1IExPQ0FMX1RBQkxFPTAg
+        U0lHTkZfUkVGX1RJTUU9MShTdGFydF9vZl9Gb3JlY2FzdCkgUkVGX1RJTUU9MjAyNi0xMi0wM1Qw
+        MDowMDowMFogUFJPRF9TVEFUVVM9MChPcGVyYXRpb25hbCkgVFlQRT0xKEZvcmVjYXN0KTwvSXRl
+        bT4KICA8SXRlbSBuYW1lPSJHUklCX1BEU19QRFROIiBzYW1wbGU9IjAiPjA8L0l0ZW0+CiAgPEl0
+        ZW0gbmFtZT0iR1JJQl9QRFNfVEVNUExBVEVfQVNTRU1CTEVEX1ZBTFVFUyIgc2FtcGxlPSIwIj4w
+        IDAgMiAyNTUgMjA0IDAgMCAxIDExIDEwMyAwIDIgMjU1IC0xMjcgLTIxNDc0ODM2NDc8L0l0ZW0+
+        CiAgPEl0ZW0gbmFtZT0iR1JJQl9QRFNfVEVNUExBVEVfTlVNQkVSUyIgc2FtcGxlPSIwIj4wIDAg
+        MiAyNTUgMjA0IDAgMCAwIDEgMCAwIDAgMTEgMTAzIDAgMCAwIDAgMiAyNTUgMjU1IDI1NSAyNTUg
+        MjU1IDI1NTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1JFRl9USU1FIiBzYW1wbGU9IjAiPjE3
+        OTYyNTYwMDA8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9TSE9SVF9OQU1FIiBzYW1wbGU9IjAi
+        PjItSFRHTDwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1VOSVQiIHNhbXBsZT0iMCI+W0NdPC9J
+        dGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfVkFMSURfVElNRSIgc2FtcGxlPSIwIj4xNzk2Mjk1NjAw
+        PC9JdGVtPgogIDxJdGVtIG5hbWU9IkRFU0NSSVBUSU9OIiBzYW1wbGU9IjAiIHJvbGU9ImRlc2Ny
+        aXB0aW9uIj4yW21dIEhUR0w9JmFtcDtxdW90O1NwZWNpZmllZCBoZWlnaHQgbGV2ZWwgYWJvdmUg
+        Z3JvdW5kJmFtcDtxdW90OzwvSXRlbT4KPC9HREFMTWV0YWRhdGE+CgAAFa5H4XqEPwAQrkfheoQ/
+        AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK16NwPYoVQLgehetRqEVAAAAAAAAAAAAB
+        AAEAAAAKAAAEAAABAAIAAQQAAAEAAQAACAAAAQD/fwEIsYdsAAAAAggAAAEA/38GCAAAAQCOIwgI
+        AAABAP9/CQiwhwEAAAAKCLCHAQABAA0IsIcBAAIAAAAAQOdNWEEAAABA501YQQAAAAAAAAAAR0NT
+        IE5hbWUgPSBDb29yZGluYXRlIFN5c3RlbSBpbXBvcnRlZCBmcm9tIEdSSUIgZmlsZXxEYXR1bSA9
+        IHVubmFtZWR8RWxsaXBzb2lkID0gU3BoZXJlfFByaW1lbSA9IEdyZWVud2ljaHx8AEAzMzPDoy1A
+        QDMzM8M5LUBAMzMzQ8EsQEAzMzNDjS1AQDMzM0N7LUBAMzMzQ8IsQEAzMzPDlC1AQDMzM0N6LUBA
+        MzMzw64sQAARAAABAwABAAAAAwAAAAEBAwABAAAAAwAAAAIBAwABAAAAQAAAAAMBAwABAAAAAQAA
+        AAYBAwABAAAAAQAAABEBBAABAAAAbQYAABUBAwABAAAAAQAAABYBAwABAAAAAwAAABcBBAABAAAA
+        SAAAABwBAwABAAAAAQAAAFMBAwABAAAAAwAAAA6DDAADAAAAmAwAAIKEDAAGAAAAsAwAAK+HAwAs
+        AAAAiAcAALCHDAAEAAAA4AcAALGHAgBtAAAAAAgAAICkAgApBAAAbggAAAAAAAABAAEAAAAKAAAE
+        AAABAAIAAQQAAAEAAgAACAAAAQD/fwEIsYdsAAAAAggAAAEA/38GCAAAAQCOIwgIAAABAP9/CQiw
+        hwEAAQAKCLCHAQACAA0IsIcBAAMAAAAAAAAAAAAAAABA501YQQAAAEDnTVhBAAAAAAAAAABHQ1Mg
+        TmFtZSA9IENvb3JkaW5hdGUgU3lzdGVtIGltcG9ydGVkIGZyb20gR1JJQiBmaWxlfERhdHVtID0g
+        dW5uYW1lZHxFbGxpcHNvaWQgPSBTcGhlcmV8UHJpbWVtID0gR3JlZW53aWNofHwAADxHREFMTWV0
+        YWRhdGE+CiAgPEl0ZW0gbmFtZT0iR1JJQl9DT01NRU5UIiBzYW1wbGU9IjAiPlRlbXBlcmF0dXJl
+        IFtDXTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX0RJU0NJUExJTkUiIHNhbXBsZT0iMCI+MChN
+        ZXRlb3JvbG9naWNhbCk8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9FTEVNRU5UIiBzYW1wbGU9
+        IjAiPlRNUDwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX0ZPUkVDQVNUX1NFQ09ORFMiIHNhbXBs
+        ZT0iMCI+Mzk2MDA8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9JRFMiIHNhbXBsZT0iMCI+Q0VO
+        VEVSPTg1KFRvdWxvdXNlKSBTVUJDRU5URVI9MCBNQVNURVJfVEFCTEU9MTUgTE9DQUxfVEFCTEU9
+        MCBTSUdORl9SRUZfVElNRT0xKFN0YXJ0X29mX0ZvcmVjYXN0KSBSRUZfVElNRT0yMDI2LTEyLTAz
+        VDAwOjAwOjAwWiBQUk9EX1NUQVRVUz0wKE9wZXJhdGlvbmFsKSBUWVBFPTEoRm9yZWNhc3QpPC9J
+        dGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfUERTX1BEVE4iIHNhbXBsZT0iMCI+PC9JdGVtPgogIDxJ
+        dGVtIG5hbWU9IkdSSUJfUERTX1RFTVBMQVRFX0FTU0VNQkxFRF9WQUxVRVMiIHNhbXBsZT0iMCI+
+        MCAwIDIgMjU1IDIwNCAwIDAgMSAxMSAxMDMgMCAyIDI1NSAtMTI3IC0yMTQ3NDgzNjQ3PC9JdGVt
+        PgogIDxJdGVtIG5hbWU9IkdSSUJfUERTX1RFTVBMQVRFX05VTUJFUlMiIHNhbXBsZT0iMCI+PC9J
+        dGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfUkVGX1RJTUUiIHNhbXBsZT0iMCI+MTc5NjI1NjAwMDwv
+        SXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1NIT1JUX05BTUUiIHNhbXBsZT0iMCI+Mi1IVEdMPC9J
+        dGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfVU5JVCIgc2FtcGxlPSIwIj5bQ108L0l0ZW0+CiAgPEl0
+        ZW0gbmFtZT0iR1JJQl9WQUxJRF9USU1FIiBzYW1wbGU9IjAiPjE3OTYyOTU2MDA8L0l0ZW0+CiAg
+        PEl0ZW0gbmFtZT0iREVTQ1JJUFRJT04iIHNhbXBsZT0iMCIgcm9sZT0iZGVzY3JpcHRpb24iPjJb
+        bV0gSFRHTD0mYW1wO3F1b3Q7U3BlY2lmaWVkIGhlaWdodCBsZXZlbCBhYm92ZSBncm91bmQmYW1w
+        O3F1b3Q7PC9JdGVtPgo8L0dEQUxNZXRhZGF0YT4KAAAAFa5H4XqEPwAQrkfheoQ/AAAAAAAAAAAA
+        AAAAAAAAAAAAAAAAAAAAAAAAAAAAAACPwvUoXI8VQEjhehSup0VAAAAAAAAAAAA=
+    headers:
+      access-control-allow-headers:
+      - authorization,Access-Control-Allow-Origin,Content-Type,SOAPAction,apikey,testKey,Authorization
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      access-control-expose-headers:
+      - '*'
+      activityid:
+      - 4411b7ea-1472-4c1f-80d6-09890e3bcafb
+      cache-control:
+      - private
+      content-disposition:
+      - attachment; filename=MF-NWP-HIGHRES-AROME-001-FRANCE-WCS___T__HEIGHT___2026-12-03T00.00.00Z.tiff
+      content-type:
+      - image/tiff
+      date:
+      - Thu, 03 Dec 2026 10:29:11 GMT
+      transfer-encoding:
+      - chunked
+      x-request-id:
+      - 520cb0d05a90cd7b7f4148e085f7f4a2
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - public-api.meteofrance.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS/DescribeCoverage?service=WCS&version=2.0.1&coverageID=HU__HEIGHT___2026-12-03T00.00.00Z
+  response:
+    body:
+      string: !!binary |
+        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
+    headers:
+      access-control-allow-headers:
+      - authorization,Access-Control-Allow-Origin,Content-Type,SOAPAction,apikey,testKey,Authorization
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      access-control-expose-headers:
+      - ''
+      activityid:
+      - 0f8f5c59-b61f-4570-b78f-87712ed612c0
+      cache-control:
+      - private
+      content-encoding:
+      - gzip
+      content-type:
+      - application/xml
+      date:
+      - Thu, 03 Dec 2026 10:29:12 GMT
+      transfer-encoding:
+      - chunked
+      x-request-id:
+      - 0d915aa4499476445e09233c6c212bfa
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - public-api.meteofrance.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS/GetCoverage?service=WCS&version=2.0.1&coverageid=HU__HEIGHT___2026-12-03T00.00.00Z&format=image%2Ftiff&subset=lat%2843.29%2C43.31%29&subset=long%285.39%2C5.41%29&subset=time%282026-12-03T11%3A00%3A00Z%29&subset=height%282%29
+  response:
+    body:
+      string: !!binary |
+        SUkqALwGAAARAAABAwABAAAAAwAAAAEBAwABAAAAAwAAAAIBAwABAAAAQAAAAAMBAwABAAAAAQAA
+        AAYBAwABAAAAAQAAABEBBAABAAAAAAAAABUBAwABAAAAAQAAABYBAwABAAAAAwAAABcBBAABAAAA
+        AAAAABwBAwABAAAAAQAAAFMBAwABAAAAAwAAAA6DDAADAAAATgUAAIKEDAAGAAAAZgUAAK+HAwAs
+        AAAAlgUAALCHDAADAAAA7gUAALGHAgBtAAAABgYAAICkAgBzBAAA2gAAAAAAAAA8R0RBTE1ldGFk
+        YXRhPgogIDxJdGVtIG5hbWU9IkdSSUJfQ09NTUVOVCIgc2FtcGxlPSIwIj5SZWxhdGl2ZSBodW1p
+        ZGl0eSBbJV08L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9ESVNDSVBMSU5FIiBzYW1wbGU9IjAi
+        PjAoTWV0ZW9yb2xvZ2ljYWwpPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfRUxFTUVOVCIgc2Ft
+        cGxlPSIwIj5SSDwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX0ZPUkVDQVNUX1NFQ09ORFMiIHNh
+        bXBsZT0iMCI+Mzk2MDA8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9JRFMiIHNhbXBsZT0iMCI+
+        Q0VOVEVSPTg1KFRvdWxvdXNlKSBTVUJDRU5URVI9MCBNQVNURVJfVEFCTEU9MTUgTE9DQUxfVEFC
+        TEU9MCBTSUdORl9SRUZfVElNRT0xKFN0YXJ0X29mX0ZvcmVjYXN0KSBSRUZfVElNRT0yMDI2LTEy
+        LTAzVDAwOjAwOjAwWiBQUk9EX1NUQVRVUz0wKE9wZXJhdGlvbmFsKSBUWVBFPTEoRm9yZWNhc3Qp
+        PC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfUERTX1BEVE4iIHNhbXBsZT0iMCI+MDwvSXRlbT4K
+        ICA8SXRlbSBuYW1lPSJHUklCX1BEU19URU1QTEFURV9BU1NFTUJMRURfVkFMVUVTIiBzYW1wbGU9
+        IjAiPjEgMSAyIDI1NSAyMDQgMCAwIDEgMTEgMTAzIDAgMiAyNTUgLTEyNyAtMjE0NzQ4MzY0Nzwv
+        SXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1BEU19URU1QTEFURV9OVU1CRVJTIiBzYW1wbGU9IjAi
+        PjEgMSAyIDI1NSAyMDQgMCAwIDAgMSAwIDAgMCAxMSAxMDMgMCAwIDAgMCAyIDI1NSAyNTUgMjU1
+        IDI1NSAyNTUgMjU1PC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfUkVGX1RJTUUiIHNhbXBsZT0i
+        MCI+MTc5NjI1NjAwMDwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1NIT1JUX05BTUUiIHNhbXBs
+        ZT0iMCI+Mi1IVEdMPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfVU5JVCIgc2FtcGxlPSIwIj5b
+        JV08L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9WQUxJRF9USU1FIiBzYW1wbGU9IjAiPjE3OTYy
+        OTU2MDA8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iREVTQ1JJUFRJT04iIHNhbXBsZT0iMCIgcm9sZT0i
+        ZGVzY3JpcHRpb24iPjJbbV0gSFRHTD0mYW1wO3F1b3Q7U3BlY2lmaWVkIGhlaWdodCBsZXZlbCBh
+        Ym92ZSBncm91bmQmYW1wO3F1b3Q7PC9JdGVtPgo8L0dEQUxNZXRhZGF0YT4KAAAAFa5H4XqEPwAQ
+        rkfheoQ/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK16NwPYoVQLgehetRqEVAAAAA
+        AAAAAAABAAEAAAAKAAAEAAABAAIAAQQAAAEAAQAACAAAAQD/fwEIsYdsAAAAAggAAAEA/38GCAAA
+        AQCOIwgIAAABAP9/CQiwhwEAAAAKCLCHAQABAA0IsIcBAAIAAAAAQOdNWEEAAABA501YQQAAAAAA
+        AAAAR0NTIE5hbWUgPSBDb29yZGluYXRlIFN5c3RlbSBpbXBvcnRlZCBmcm9tIEdSSUIgZmlsZXxE
+        YXR1bSA9IHVubmFtZWR8RWxsaXBzb2lkID0gU3BoZXJlfFByaW1lbSA9IEdyZWVud2ljaHx8AAAA
+        AGAniExAAAAAYCcMTUAAAABgJ9hNQAAAAGAnMExAAAAAYCeITEAAAABgJ6hNQAAAAGAnMExAAAAA
+        YCecTEAAAABgJ+RNQAARAAABAwABAAAAAwAAAAEBAwABAAAAAwAAAAIBAwABAAAAQAAAAAMBAwAB
+        AAAAAQAAAAYBAwABAAAAAQAAABEBBAABAAAAcwYAABUBAwABAAAAAQAAABYBAwABAAAAAwAAABcB
+        BAABAAAASAAAABwBAwABAAAAAQAAAFMBAwABAAAAAwAAAA6DDAADAAAAogwAAIKEDAAGAAAAugwA
+        AK+HAwAsAAAAjgcAALCHDAAEAAAA5gcAALGHAgBtAAAABggAAICkAgAuBAAAdAgAAAAAAAABAAEA
+        AAAKAAAEAAABAAIAAQQAAAEAAgAACAAAAQD/fwEIsYdsAAAAAggAAAEA/38GCAAAAQCOIwgIAAAB
+        AP9/CQiwhwEAAQAKCLCHAQACAA0IsIcBAAMAAAAAAAAAAAAAAABA501YQQAAAEDnTVhBAAAAAAAA
+        AABHQ1MgTmFtZSA9IENvb3JkaW5hdGUgU3lzdGVtIGltcG9ydGVkIGZyb20gR1JJQiBmaWxlfERh
+        dHVtID0gdW5uYW1lZHxFbGxpcHNvaWQgPSBTcGhlcmV8UHJpbWVtID0gR3JlZW53aWNofHwAADxH
+        REFMTWV0YWRhdGE+CiAgPEl0ZW0gbmFtZT0iR1JJQl9DT01NRU5UIiBzYW1wbGU9IjAiPlJlbGF0
+        aXZlIGh1bWlkaXR5IFslXTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX0RJU0NJUExJTkUiIHNh
+        bXBsZT0iMCI+MChNZXRlb3JvbG9naWNhbCk8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9FTEVN
+        RU5UIiBzYW1wbGU9IjAiPlJIPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfRk9SRUNBU1RfU0VD
+        T05EUyIgc2FtcGxlPSIwIj4zOTYwMDwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX0lEUyIgc2Ft
+        cGxlPSIwIj5DRU5URVI9ODUoVG91bG91c2UpIFNVQkNFTlRFUj0wIE1BU1RFUl9UQUJMRT0xNSBM
+        T0NBTF9UQUJMRT0wIFNJR05GX1JFRl9USU1FPTEoU3RhcnRfb2ZfRm9yZWNhc3QpIFJFRl9USU1F
+        PTIwMjYtMTItMDNUMDA6MDA6MDBaIFBST0RfU1RBVFVTPTAoT3BlcmF0aW9uYWwpIFRZUEU9MShG
+        b3JlY2FzdCk8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9QRFNfUERUTiIgc2FtcGxlPSIwIj48
+        L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9QRFNfVEVNUExBVEVfQVNTRU1CTEVEX1ZBTFVFUyIg
+        c2FtcGxlPSIwIj4xIDEgMiAyNTUgMjA0IDAgMCAxIDExIDEwMyAwIDIgMjU1IC0xMjcgLTIxNDc0
+        ODM2NDc8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9QRFNfVEVNUExBVEVfTlVNQkVSUyIgc2Ft
+        cGxlPSIwIj48L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9SRUZfVElNRSIgc2FtcGxlPSIwIj4x
+        Nzk2MjU2MDAwPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfU0hPUlRfTkFNRSIgc2FtcGxlPSIw
+        Ij4yLUhUR0w8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9VTklUIiBzYW1wbGU9IjAiPlslXTwv
+        SXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1ZBTElEX1RJTUUiIHNhbXBsZT0iMCI+MTc5NjI5NTYw
+        MDwvSXRlbT4KICA8SXRlbSBuYW1lPSJERVNDUklQVElPTiIgc2FtcGxlPSIwIiByb2xlPSJkZXNj
+        cmlwdGlvbiI+MlttXSBIVEdMPSZhbXA7cXVvdDtTcGVjaWZpZWQgaGVpZ2h0IGxldmVsIGFib3Zl
+        IGdyb3VuZCZhbXA7cXVvdDs8L0l0ZW0+CjwvR0RBTE1ldGFkYXRhPgoAABWuR+F6hD8AEK5H4XqE
+        PwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAj8L1KFyPFUBI4XoUrqdFQAAAAAAAAAAA
+    headers:
+      access-control-allow-headers:
+      - authorization,Access-Control-Allow-Origin,Content-Type,SOAPAction,apikey,testKey,Authorization
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      access-control-expose-headers:
+      - '*'
+      activityid:
+      - be22be18-85df-475e-85f9-0cd1a2eeb15f
+      cache-control:
+      - private
+      content-disposition:
+      - attachment; filename=MF-NWP-HIGHRES-AROME-001-FRANCE-WCS___HU__HEIGHT___2026-12-03T00.00.00Z.tiff
+      content-type:
+      - image/tiff
+      date:
+      - Thu, 03 Dec 2026 10:29:12 GMT
+      transfer-encoding:
+      - chunked
+      x-request-id:
+      - abbe2ac3aea00550d6f034eb3f2c8e57
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - public-api.meteofrance.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS/DescribeCoverage?service=WCS&version=2.0.1&coverageID=FF__HEIGHT___2026-12-03T00.00.00Z
+  response:
+    body:
+      string: !!binary |
+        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
+        dHTnX65Kx/l/AAAA//8DAEEHqloHFgAA
+    headers:
+      access-control-allow-headers:
+      - authorization,Access-Control-Allow-Origin,Content-Type,SOAPAction,apikey,testKey,Authorization
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      access-control-expose-headers:
+      - ''
+      activityid:
+      - e9c1c608-ec09-450c-9ac5-b5d60a093a7d
+      cache-control:
+      - private
+      content-encoding:
+      - gzip
+      content-type:
+      - application/xml
+      date:
+      - Thu, 03 Dec 2026 10:29:13 GMT
+      transfer-encoding:
+      - chunked
+      x-request-id:
+      - 1476f19c708f42bc295fc84a3a41ae12
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - public-api.meteofrance.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS/GetCoverage?service=WCS&version=2.0.1&coverageid=FF__HEIGHT___2026-12-03T00.00.00Z&format=image%2Ftiff&subset=lat%2843.29%2C43.31%29&subset=long%285.39%2C5.41%29&subset=time%282026-12-03T11%3A00%3A00Z%29&subset=height%2810%29
+  response:
+    body:
+      string: !!binary |
+        SUkqAL4GAAARAAABAwABAAAAAwAAAAEBAwABAAAAAwAAAAIBAwABAAAAQAAAAAMBAwABAAAAAQAA
+        AAYBAwABAAAAAQAAABEBBAABAAAAAAAAABUBAwABAAAAAQAAABYBAwABAAAAAwAAABcBBAABAAAA
+        AAAAABwBAwABAAAAAQAAAFMBAwABAAAAAwAAAA6DDAADAAAAUAUAAIKEDAAGAAAAaAUAAK+HAwAs
+        AAAAmAUAALCHDAADAAAA8AUAALGHAgBtAAAACAYAAICkAgB2BAAA2gAAAAAAAAA8R0RBTE1ldGFk
+        YXRhPgogIDxJdGVtIG5hbWU9IkdSSUJfQ09NTUVOVCIgc2FtcGxlPSIwIj5XaW5kIHNwZWVkIFtt
+        L3NdPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfRElTQ0lQTElORSIgc2FtcGxlPSIwIj4wKE1l
+        dGVvcm9sb2dpY2FsKTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX0VMRU1FTlQiIHNhbXBsZT0i
+        MCI+V0lORDwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX0ZPUkVDQVNUX1NFQ09ORFMiIHNhbXBs
+        ZT0iMCI+Mzk2MDA8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9JRFMiIHNhbXBsZT0iMCI+Q0VO
+        VEVSPTg1KFRvdWxvdXNlKSBTVUJDRU5URVI9MCBNQVNURVJfVEFCTEU9MTUgTE9DQUxfVEFCTEU9
+        MCBTSUdORl9SRUZfVElNRT0xKFN0YXJ0X29mX0ZvcmVjYXN0KSBSRUZfVElNRT0yMDI2LTEyLTAz
+        VDAwOjAwOjAwWiBQUk9EX1NUQVRVUz0wKE9wZXJhdGlvbmFsKSBUWVBFPTEoRm9yZWNhc3QpPC9J
+        dGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfUERTX1BEVE4iIHNhbXBsZT0iMCI+MDwvSXRlbT4KICA8
+        SXRlbSBuYW1lPSJHUklCX1BEU19URU1QTEFURV9BU1NFTUJMRURfVkFMVUVTIiBzYW1wbGU9IjAi
+        PjIgMSAyIDI1NSAyMDQgMCAwIDEgMTEgMTAzIDAgMTAgMjU1IC0xMjcgLTIxNDc0ODM2NDc8L0l0
+        ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9QRFNfVEVNUExBVEVfTlVNQkVSUyIgc2FtcGxlPSIwIj4y
+        IDEgMiAyNTUgMjA0IDAgMCAwIDEgMCAwIDAgMTEgMTAzIDAgMCAwIDAgMTAgMjU1IDI1NSAyNTUg
+        MjU1IDI1NSAyNTU8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9SRUZfVElNRSIgc2FtcGxlPSIw
+        Ij4xNzk2MjU2MDAwPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfU0hPUlRfTkFNRSIgc2FtcGxl
+        PSIwIj4xMC1IVEdMPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfVU5JVCIgc2FtcGxlPSIwIj5b
+        bS9zXTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1ZBTElEX1RJTUUiIHNhbXBsZT0iMCI+MTc5
+        NjI5NTYwMDwvSXRlbT4KICA8SXRlbSBuYW1lPSJERVNDUklQVElPTiIgc2FtcGxlPSIwIiByb2xl
+        PSJkZXNjcmlwdGlvbiI+MTBbbV0gSFRHTD0mYW1wO3F1b3Q7U3BlY2lmaWVkIGhlaWdodCBsZXZl
+        bCBhYm92ZSBncm91bmQmYW1wO3F1b3Q7PC9JdGVtPgo8L0dEQUxNZXRhZGF0YT4KAAAVrkfheoQ/
+        ABCuR+F6hD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAArXo3A9ihVAuB6F61GoRUAA
+        AAAAAAAAAAEAAQAAAAoAAAQAAAEAAgABBAAAAQABAAAIAAABAP9/AQixh2wAAAACCAAAAQD/fwYI
+        AAABAI4jCAgAAAEA/38JCLCHAQAAAAoIsIcBAAEADQiwhwEAAgAAAABA501YQQAAAEDnTVhBAAAA
+        AAAAAABHQ1MgTmFtZSA9IENvb3JkaW5hdGUgU3lzdGVtIGltcG9ydGVkIGZyb20gR1JJQiBmaWxl
+        fERhdHVtID0gdW5uYW1lZHxFbGxpcHNvaWQgPSBTcGhlcmV8UHJpbWVtID0gR3JlZW53aWNofHwA
+        AAAAIAsK8z8AAAAgC7rxPwAAAEAWFOo/AAAAQBa07T8AAABAFpThPwAAAOBYUM0/AAAAgCwo1j8A
+        AACALGjXPwAAAEAWNOc/ABEAAAEDAAEAAAADAAAAAQEDAAEAAAADAAAAAgEDAAEAAABAAAAAAwED
+        AAEAAAABAAAABgEDAAEAAAABAAAAEQEEAAEAAAB1BgAAFQEDAAEAAAABAAAAFgEDAAEAAAADAAAA
+        FwEEAAEAAABIAAAAHAEDAAEAAAABAAAAUwEDAAEAAAADAAAADoMMAAMAAACmDAAAgoQMAAYAAAC+
+        DAAAr4cDACwAAACQBwAAsIcMAAQAAADoBwAAsYcCAG0AAAAICAAAgKQCADAEAAB2CAAAAAAAAAEA
+        AQAAAAoAAAQAAAEAAgABBAAAAQACAAAIAAABAP9/AQixh2wAAAACCAAAAQD/fwYIAAABAI4jCAgA
+        AAEA/38JCLCHAQABAAoIsIcBAAIADQiwhwEAAwAAAAAAAAAAAAAAAEDnTVhBAAAAQOdNWEEAAAAA
+        AAAAAEdDUyBOYW1lID0gQ29vcmRpbmF0ZSBTeXN0ZW0gaW1wb3J0ZWQgZnJvbSBHUklCIGZpbGV8
+        RGF0dW0gPSB1bm5hbWVkfEVsbGlwc29pZCA9IFNwaGVyZXxQcmltZW0gPSBHcmVlbndpY2h8fAAA
+        PEdEQUxNZXRhZGF0YT4KICA8SXRlbSBuYW1lPSJHUklCX0NPTU1FTlQiIHNhbXBsZT0iMCI+V2lu
+        ZCBzcGVlZCBbbS9zXTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX0RJU0NJUExJTkUiIHNhbXBs
+        ZT0iMCI+MChNZXRlb3JvbG9naWNhbCk8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9FTEVNRU5U
+        IiBzYW1wbGU9IjAiPldJTkQ8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9GT1JFQ0FTVF9TRUNP
+        TkRTIiBzYW1wbGU9IjAiPjM5NjAwPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfSURTIiBzYW1w
+        bGU9IjAiPkNFTlRFUj04NShUb3Vsb3VzZSkgU1VCQ0VOVEVSPTAgTUFTVEVSX1RBQkxFPTE1IExP
+        Q0FMX1RBQkxFPTAgU0lHTkZfUkVGX1RJTUU9MShTdGFydF9vZl9Gb3JlY2FzdCkgUkVGX1RJTUU9
+        MjAyNi0xMi0wM1QwMDowMDowMFogUFJPRF9TVEFUVVM9MChPcGVyYXRpb25hbCkgVFlQRT0xKEZv
+        cmVjYXN0KTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1BEU19QRFROIiBzYW1wbGU9IjAiPjwv
+        SXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1BEU19URU1QTEFURV9BU1NFTUJMRURfVkFMVUVTIiBz
+        YW1wbGU9IjAiPjIgMSAyIDI1NSAyMDQgMCAwIDEgMTEgMTAzIDAgMTAgMjU1IC0xMjcgLTIxNDc0
+        ODM2NDc8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9QRFNfVEVNUExBVEVfTlVNQkVSUyIgc2Ft
+        cGxlPSIwIj48L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9SRUZfVElNRSIgc2FtcGxlPSIwIj4x
+        Nzk2MjU2MDAwPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfU0hPUlRfTkFNRSIgc2FtcGxlPSIw
+        Ij4xMC1IVEdMPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfVU5JVCIgc2FtcGxlPSIwIj5bbS9z
+        XTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1ZBTElEX1RJTUUiIHNhbXBsZT0iMCI+MTc5NjI5
+        NTYwMDwvSXRlbT4KICA8SXRlbSBuYW1lPSJERVNDUklQVElPTiIgc2FtcGxlPSIwIiByb2xlPSJk
+        ZXNjcmlwdGlvbiI+MTBbbV0gSFRHTD0mYW1wO3F1b3Q7U3BlY2lmaWVkIGhlaWdodCBsZXZlbCBh
+        Ym92ZSBncm91bmQmYW1wO3F1b3Q7PC9JdGVtPgo8L0dEQUxNZXRhZGF0YT4KAAAVrkfheoQ/ABCu
+        R+F6hD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAI/C9ShcjxVASOF6FK6nRUAAAAAA
+        AAAAAA==
+    headers:
+      access-control-allow-headers:
+      - authorization,Access-Control-Allow-Origin,Content-Type,SOAPAction,apikey,testKey,Authorization
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      access-control-expose-headers:
+      - '*'
+      activityid:
+      - 7bca29ab-6555-4e22-af04-40b8598497be
+      cache-control:
+      - private
+      content-disposition:
+      - attachment; filename=MF-NWP-HIGHRES-AROME-001-FRANCE-WCS___FF__HEIGHT___2026-12-03T00.00.00Z.tiff
+      content-type:
+      - image/tiff
+      date:
+      - Thu, 03 Dec 2026 10:29:14 GMT
+      transfer-encoding:
+      - chunked
+      x-request-id:
+      - 4eb516e6341e383e7f6abb3f1923d112
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - public-api.meteofrance.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS/DescribeCoverage?service=WCS&version=2.0.1&coverageID=PRECIP__GROUND___2026-12-03T00.00.00Z_PT1H
+  response:
+    body:
+      string: !!binary |
+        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
+    headers:
+      access-control-allow-headers:
+      - authorization,Access-Control-Allow-Origin,Content-Type,SOAPAction,apikey,testKey,Authorization
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      access-control-expose-headers:
+      - ''
+      activityid:
+      - 0a239cee-ddb2-443d-bc18-1c331315a7eb
+      cache-control:
+      - private
+      content-encoding:
+      - gzip
+      content-type:
+      - application/xml
+      date:
+      - Thu, 03 Dec 2026 10:29:15 GMT
+      transfer-encoding:
+      - chunked
+      x-request-id:
+      - 3cba5e1e1d80e077f5005e92d350f306
+    status:
+      code: 200
+      message: OK
+- request:
+    body: ''
+    headers:
+      accept:
+      - '*/*'
+      accept-encoding:
+      - gzip, deflate
+      connection:
+      - keep-alive
+      host:
+      - public-api.meteofrance.fr
+      user-agent:
+      - resilink-lab/0.1 (research; open-data client)
+    method: GET
+    uri: https://public-api.meteofrance.fr/public/arome/1.0/wcs/MF-NWP-HIGHRES-AROME-001-FRANCE-WCS/GetCoverage?service=WCS&version=2.0.1&coverageid=PRECIP__GROUND___2026-12-03T00.00.00Z_PT1H&format=image%2Ftiff&subset=lat%2843.29%2C43.31%29&subset=long%285.39%2C5.41%29&subset=time%282026-12-03T11%3A00%3A00Z%29
+  response:
+    body:
+      string: !!binary |
+        SUkqACAHAAARAAABAwABAAAAAwAAAAEBAwABAAAAAwAAAAIBAwABAAAAQAAAAAMBAwABAAAAAQAA
+        AAYBAwABAAAAAQAAABEBBAABAAAAAAAAABUBAwABAAAAAQAAABYBAwABAAAAAwAAABcBBAABAAAA
+        AAAAABwBAwABAAAAAQAAAFMBAwABAAAAAwAAAA6DDAADAAAAsgUAAIKEDAAGAAAAygUAAK+HAwAs
+        AAAA+gUAALCHDAADAAAAUgYAALGHAgBtAAAAagYAAICkAgDYBAAA2gAAAAAAAAA8R0RBTE1ldGFk
+        YXRhPgogIDxJdGVtIG5hbWU9IkdSSUJfQ09NTUVOVCIgc2FtcGxlPSIwIj5Ub3RhbCBwcmVjaXBp
+        dGF0aW9uIHJhdGUgW2tnLyhtXjIqcyldPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfRElTQ0lQ
+        TElORSIgc2FtcGxlPSIwIj4wKE1ldGVvcm9sb2dpY2FsKTwvSXRlbT4KICA8SXRlbSBuYW1lPSJH
+        UklCX0VMRU1FTlQiIHNhbXBsZT0iMCI+VFBSQVRFPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJf
+        Rk9SRUNBU1RfU0VDT05EUyIgc2FtcGxlPSIwIj4zNjAwMDwvSXRlbT4KICA8SXRlbSBuYW1lPSJH
+        UklCX0lEUyIgc2FtcGxlPSIwIj5DRU5URVI9ODUoVG91bG91c2UpIFNVQkNFTlRFUj0wIE1BU1RF
+        Ul9UQUJMRT0xIExPQ0FMX1RBQkxFPTAgU0lHTkZfUkVGX1RJTUU9MShTdGFydF9vZl9Gb3JlY2Fz
+        dCkgUkVGX1RJTUU9MjAyNi0xMi0wM1QwMDowMDowMFogUFJPRF9TVEFUVVM9MChPcGVyYXRpb25h
+        bCkgVFlQRT0xKEZvcmVjYXN0KTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1BEU19QRFROIiBz
+        YW1wbGU9IjAiPjg8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9QRFNfVEVNUExBVEVfQVNTRU1C
+        TEVEX1ZBTFVFUyIgc2FtcGxlPSIwIj4xIDUyIDIgMjU1IDIwNCAwIDAgMSAxMCAxIDAgMCAyNTUg
+        LTEyNyAtMjE0NzQ4MzY0NyAyMDI2IDEyIDMgMTEgMCAwIDEgMCAxIDIgMSAxIDI1NSAwPC9JdGVt
+        PgogIDxJdGVtIG5hbWU9IkdSSUJfUERTX1RFTVBMQVRFX05VTUJFUlMiIHNhbXBsZT0iMCI+MSA1
+        MiAyIDI1NSAyMDQgMCAwIDAgMSAwIDAgMCAxMCAxIDAgMCAwIDAgMCAyNTUgMjU1IDI1NSAyNTUg
+        MjU1IDI1NSA3IDIzNCAxMiAzIDExIDAgMCAxIDAgMCAwIDAgMSAyIDEgMCAwIDAgMSAyNTUgMCAw
+        IDAgMDwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1JFRl9USU1FIiBzYW1wbGU9IjAiPjE3OTYy
+        NTYwMDA8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9TSE9SVF9OQU1FIiBzYW1wbGU9IjAiPjAt
+        U0ZDPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfVU5JVCIgc2FtcGxlPSIwIj5ba2cvKG1eMipz
+        KV08L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iR1JJQl9WQUxJRF9USU1FIiBzYW1wbGU9IjAiPjE3OTYy
+        OTU2MDA8L0l0ZW0+CiAgPEl0ZW0gbmFtZT0iREVTQ1JJUFRJT04iIHNhbXBsZT0iMCIgcm9sZT0i
+        ZGVzY3JpcHRpb24iPjBbLV0gU0ZDPSZhbXA7cXVvdDtHcm91bmQgb3Igd2F0ZXIgc3VyZmFjZSZh
+        bXA7cXVvdDs8L0l0ZW0+CjwvR0RBTE1ldGFkYXRhPgoAABWuR+F6hD8AEK5H4XqEPwAAAAAAAAAA
+        AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACtejcD2KFUC4HoXrUahFQAAAAAAAAAAAAQABAAAACgAA
+        BAAAAQACAAEEAAABAAEAAAgAAAEA/38BCLGHbAAAAAIIAAABAP9/BggAAAEAjiMICAAAAQD/fwkI
+        sIcBAAAACgiwhwEAAQANCLCHAQACAAAAAEDnTVhBAAAAQOdNWEEAAAAAAAAAAEdDUyBOYW1lID0g
+        Q29vcmRpbmF0ZSBTeXN0ZW0gaW1wb3J0ZWQgZnJvbSBHUklCIGZpbGV8RGF0dW0gPSB1bm5hbWVk
+        fEVsbGlwc29pZCA9IFNwaGVyZXxQcmltZW0gPSBHcmVlbndpY2h8fAAAAAAAAAAAAAAAAAAAAAAA
+        AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+        EQAAAQMAAQAAAAMAAAABAQMAAQAAAAMAAAACAQMAAQAAAEAAAAADAQMAAQAAAAEAAAAGAQMAAQAA
+        AAEAAAARAQQAAQAAANcGAAAVAQMAAQAAAAEAAAAWAQMAAQAAAAMAAAAXAQQAAQAAAEgAAAAcAQMA
+        AQAAAAEAAABTAQMAAQAAAAMAAAAOgwwAAwAAADYNAACChAwABgAAAE4NAACvhwMALAAAAPIHAACw
+        hwwABAAAAEoIAACxhwIAbQAAAGoIAACApAIAXgQAANgIAAAAAAAAAQABAAAACgAABAAAAQACAAEE
+        AAABAAIAAAgAAAEA/38BCLGHbAAAAAIIAAABAP9/BggAAAEAjiMICAAAAQD/fwkIsIcBAAEACgiw
+        hwEAAgANCLCHAQADAAAAAAAAAAAAAAAAQOdNWEEAAABA501YQQAAAAAAAAAAR0NTIE5hbWUgPSBD
+        b29yZGluYXRlIFN5c3RlbSBpbXBvcnRlZCBmcm9tIEdSSUIgZmlsZXxEYXR1bSA9IHVubmFtZWR8
+        RWxsaXBzb2lkID0gU3BoZXJlfFByaW1lbSA9IEdyZWVud2ljaHx8AAA8R0RBTE1ldGFkYXRhPgog
+        IDxJdGVtIG5hbWU9IkdSSUJfQ09NTUVOVCIgc2FtcGxlPSIwIj5Ub3RhbCBwcmVjaXBpdGF0aW9u
+        IHJhdGUgW2tnLyhtXjIqcyldPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfRElTQ0lQTElORSIg
+        c2FtcGxlPSIwIj4wKE1ldGVvcm9sb2dpY2FsKTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX0VM
+        RU1FTlQiIHNhbXBsZT0iMCI+VFBSQVRFPC9JdGVtPgogIDxJdGVtIG5hbWU9IkdSSUJfRk9SRUNB
+        U1RfU0VDT05EUyIgc2FtcGxlPSIwIj4zNjAwMDwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX0lE
+        UyIgc2FtcGxlPSIwIj5DRU5URVI9ODUoVG91bG91c2UpIFNVQkNFTlRFUj0wIE1BU1RFUl9UQUJM
+        RT0xIExPQ0FMX1RBQkxFPTAgU0lHTkZfUkVGX1RJTUU9MShTdGFydF9vZl9Gb3JlY2FzdCkgUkVG
+        X1RJTUU9MjAyNi0xMi0wM1QwMDowMDowMFogUFJPRF9TVEFUVVM9MChPcGVyYXRpb25hbCkgVFlQ
+        RT0xKEZvcmVjYXN0KTwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1BEU19QRFROIiBzYW1wbGU9
+        IjAiPjwvSXRlbT4KICA8SXRlbSBuYW1lPSJHUklCX1BEU19URU1QTEFURV9BU1NFTUJMRURfVkFM
+        VUVTIiBzYW1wbGU9IjAiPjEgNTIgMiAyNTUgMjA0IDAgMCAxIDEwIDEgMCAwIDI1NSAtMTI3IC0y
+        MTQ3NDgzNjQ3IDIwMjYgMTIgMyAxMSAwIDAgMSAwIDEgMiAxIDEgMjU1IDA8L0l0ZW0+CiAgPEl0
+        ZW0gbmFtZT0iR1JJQl9QRFNfVEVNUExBVEVfTlVNQkVSUyIgc2FtcGxlPSIwIj48L0l0ZW0+CiAg
+        PEl0ZW0gbmFtZT0iR1JJQl9SRUZfVElNRSIgc2FtcGxlPSIwIj4xNzk2MjU2MDAwPC9JdGVtPgog
+        IDxJdGVtIG5hbWU9IkdSSUJfU0hPUlRfTkFNRSIgc2FtcGxlPSIwIj4wLVNGQzwvSXRlbT4KICA8
+        SXRlbSBuYW1lPSJHUklCX1VOSVQiIHNhbXBsZT0iMCI+W2tnLyhtXjIqcyldPC9JdGVtPgogIDxJ
+        dGVtIG5hbWU9IkdSSUJfVkFMSURfVElNRSIgc2FtcGxlPSIwIj4xNzk2Mjk1NjAwPC9JdGVtPgog
+        IDxJdGVtIG5hbWU9IkRFU0NSSVBUSU9OIiBzYW1wbGU9IjAiIHJvbGU9ImRlc2NyaXB0aW9uIj4w
+        Wy1dIFNGQz0mYW1wO3F1b3Q7R3JvdW5kIG9yIHdhdGVyIHN1cmZhY2UmYW1wO3F1b3Q7PC9JdGVt
+        Pgo8L0dEQUxNZXRhZGF0YT4KAAAVrkfheoQ/ABCuR+F6hD8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+        AAAAAAAAAAAAAI/C9ShcjxVASOF6FK6nRUAAAAAAAAAAAA==
+    headers:
+      access-control-allow-headers:
+      - authorization,Access-Control-Allow-Origin,Content-Type,SOAPAction,apikey,testKey,Authorization
+      access-control-allow-methods:
+      - GET
+      access-control-allow-origin:
+      - '*'
+      access-control-expose-headers:
+      - '*'
+      activityid:
+      - d4cd4489-19a3-4ef4-9b93-8f4225bcc66a
+      cache-control:
+      - private
+      content-disposition:
+      - attachment; filename=MF-NWP-HIGHRES-AROME-001-FRANCE-WCS___PRECIP__GROUND___2026-12-03T00.00.00Z_PT1H.tiff
+      content-type:
+      - image/tiff
+      date:
+      - Thu, 03 Dec 2026 10:29:16 GMT
+      transfer-encoding:
+      - chunked
+      x-request-id:
+      - e4bc6cd841900136ee165dc7c7ce1b00
+    status:
+      code: 200
+      message: OK
+version: 1
