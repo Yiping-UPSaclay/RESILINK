@@ -163,6 +163,28 @@ def test_risk_page_shows_a_wildfire_run_as_events(monkeypatch, tmp_path, release
     st.cache_data.clear()
 
 
+def test_a_release_with_fires_shows_them_on_the_territory_map(monkeypatch, tmp_path, release):
+    """The Territory page names the release's hazards and draws its past fires by default; the hazard-map layer says
+    when the release has none."""
+    import streamlit as st
+
+    from tests.integration.test_wildfire_model import RELEASE, publish_fire_release
+
+    monkeypatch.setenv("RESILINK_DATA", str(tmp_path))
+    publish_fire_release(release, tmp_path)
+    st.cache_data.clear()
+    at = page("views/territory.py", release_request=RELEASE, clearance="internal")
+    line = next(m.value for m in at.markdown if "Hazards in this release" in m.value)
+    assert "2 past fires" in line and "hazard map" not in line
+    assert at.checkbox(key="territory-fire").value and not at.checkbox(key="territory-zones").value
+    layers = [lay["id"] for el in at.get("deck_gl_json_chart") for lay in json.loads(el.proto.json)["layers"]]
+    assert any(i.startswith("fire-") for i in layers)
+    at.checkbox(key="territory-zones").check().run()
+    assert any("no wildfire hazard map" in c.value for c in at.caption)
+    assert_deck_specs_are_valid(at)
+    st.cache_data.clear()
+
+
 def test_risk_page_hides_results_of_a_real_territory_at_public_clearance(testland):
     at = page("views/risk.py", clearance="public")
     assert not at.get("deck_gl_json_chart")

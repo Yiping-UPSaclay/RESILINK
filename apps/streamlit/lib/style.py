@@ -22,7 +22,7 @@ FIRE_COLOR = (90, 60, 40)  # burnt areas: dark brown, apart from the systems' hu
 FLOOD_STOPS = [(0.5, (158, 202, 225), "up to 0.5 m"), (1.0, (66, 146, 198), "0.5 to 1 m"),
                (2.0, (33, 113, 181), "1 to 2 m"), (float("inf"), (8, 48, 107), "over 2 m")]
 STATUS_COLORS = {"release": (150, 150, 150), "campaign": (230, 159, 0), "scored": (0, 158, 115)}
-STATUS_LABELS = {"release": "release built", "campaign": "flood campaign run", "scored": "scored against an observed event"}
+STATUS_LABELS = {"release": "release built", "campaign": "risk campaign run", "scored": "scored against an observed event"}
 # Sequential results scale (5 stops, light to dark): value v in [0, 1]
 RESULT_STOPS = [(255, 255, 178), (254, 204, 92), (253, 141, 60), (240, 59, 32), (189, 0, 38)]
 TIER_BADGES = {"public": ":green-badge[public]", "internal": ":orange-badge[internal]",
@@ -78,6 +78,25 @@ def fire_color_js(selected: str | None = None, alpha: int = 150) -> str:
 def fire_legend(selected: str | None = None) -> str:
     label = f"Burnt area of {selected}" if selected else "Burnt areas of past fires"
     return swatch(FIRE_COLOR, f"{label} (EFFIS)")
+
+
+# Wildfire hazard map (DDTM 13 aléa subi): six classes, pale yellow to deep purple-red (property ``class_code``)
+ZONE_STOPS: list[tuple[int, tuple[int, int, int], str]] = [
+    (1, (255, 245, 204), "very low"), (2, (254, 217, 118), "low"), (3, (253, 141, 60), "moderate"),
+    (4, (227, 26, 28), "high"), (5, (177, 0, 38), "very high"), (6, (103, 0, 77), "exceptional")]
+
+
+def zone_color_js(alpha: int = 110, prop: str = "properties.class_code") -> str:
+    """deck.gl expression colouring a hazard zone by its class (1 very low to 6 exceptional)."""
+    expr = f"[{', '.join(map(str, ZONE_STOPS[-1][1]))}, {alpha}]"
+    for code, (r, g, b), _ in reversed(ZONE_STOPS[:-1]):
+        expr = f"{prop} <= {code} ? [{r}, {g}, {b}, {alpha}] : {expr}"
+    return expr
+
+
+def zone_legend() -> str:
+    rows = "".join(swatch(c, label) for _, c, label in ZONE_STOPS)
+    return f'<div style="font-size:0.85em;margin:4px 0">Wildfire hazard (DDTM 13, 2014)</div>{rows}'
 
 
 def result_color(v: float) -> tuple[int, int, int]:

@@ -10,7 +10,7 @@ import streamlit as st
 
 from lib import style
 from lib.context import get_context
-from lib.mapview import map_view
+from lib.mapview import hazard_defaults, map_view
 from lib.render import served_tilesets
 from resilink.etl.contracts import load_sources
 from resilink.etl.tiles import load_manifest
@@ -90,4 +90,5 @@ elif tiles:
                                            for n, t in sorted(tiles.items())))
 hz = rel.read("hazard_scenarios") if rel.has("hazard_scenarios") else None
 scen = sorted(hz.loc[hz["hazard"] == "flood", "scenario_id"]) if hz is not None else []  # the flood layer's choice
-map_view(ctx, "data", default=("communes", "elec_hv", "gas_tx", "telecom"), scenarios=scen)
+map_view(ctx, "data", default=("communes", "elec_hv", "gas_tx", "telecom", *hazard_defaults(ctx.release_id)),
+         scenarios=scen)
