@@ -33,7 +33,7 @@ class Item:
     group: str
     label: str
     tier: str
-    kind: str  # outline | network | flood | fire | grid
+    kind: str  # outline | network | flood | fire | zones | grid
     tileset: str | None = None
     table: str | None = None
     select: dict[str, tuple[str, ...]] | None = None
@@ -63,6 +63,9 @@ def items() -> list[Item]:
              table="hazard_footprints", minzoom=ts["hazard_flood"]["zooms"][0], color=style.FLOOD_COLOR),
         Item("fire", "Hazard", "Past fires (EFFIS)", ts["hazard_wildfire"]["tier"], "fire", tileset="hazard_wildfire",
              table="hazard_footprints", minzoom=ts["hazard_wildfire"]["zooms"][0], color=style.FIRE_COLOR),
+        Item("zones", "Hazard", "Wildfire hazard map (DDTM 13)", ts["wildfire_zones"]["tier"], "zones",
+             tileset="wildfire_zones", table="hazard_zones", minzoom=ts["wildfire_zones"]["zooms"][0],
+             color=style.ZONE_STOPS[4][1]),
         Item("results", "Results", "Run result per cell", "internal", "grid"),
     ]
 
@@ -128,6 +131,39 @@ def _fire_fallback(release: str, scenario: str | None, i: int, notes: list[str])
     return [pdk.Layer("GeoJsonLayer", id=f"fire-{i}", data=g[["scenario_id", "geometry"]].__geo_interface__,
                       filled=True, get_fill_color=style.fire_color_js(scenario), get_line_color=[*style.FIRE_COLOR, 200],
                       line_width_min_pixels=0.5, pickable=True)]
+
+
+@st.cache_data(show_spinner=False)
+def hazards_of(release: str) -> dict[str, int]:
+    """How many scenarios of each hazard the release holds, and its hazard-map zones (key ``zones``)."""
+    rel = get_release(release)
+    out: dict[str, int] = {}
+    if rel.has("hazard_scenarios"):
+        hz = rel.read("hazard_scenarios")
+        if "hazard" in hz.columns:
+            out.update({str(k): int(v) for k, v in hz["hazard"].value_counts().items()})
+    if rel.has("hazard_zones"):
+        out["zones"] = rel.manifest.tables["hazard_zones"].rows
+    return out
+
+
+def hazard_defaults(release: str) -> tuple[str, ...]:
+    """Hazard layers drawn by default: the past fires when the release has a wildfire catalogue."""
+    return ("fire",) if hazards_of(release).get("wildfire") else ()
+
+
+def _zones_fallback(release: str, i: int, notes: list[str]) -> list[pdk.Layer]:
+    """Hazard zones from the table (releases without tiles; a département's map needs its tiles)."""
+    rel = get_release(release)
+    if not rel.has("hazard_zones"):
+        notes.append("This release has no wildfire hazard map.")
+        return []
+    g = geo(release, "hazard_zones")
+    if int(shapely.get_num_coordinates(g.geometry.to_numpy()).sum()) > GEOJSON_MAX_COORDS:
+        notes.append(f"Wildfire hazard map: {len(g):,} zones need vector tiles (`resilink tiles build {release}`).")
+        return []
+    return [pdk.Layer("GeoJsonLayer", id=f"zones-{i}", data=g[["class", "class_code", "geometry"]].__geo_interface__,
+                      filled=True, get_fill_color=style.zone_color_js(), stroked=False, pickable=True)]
 
 
 def _grid(release: str, values: pd.Series | None, i: int) -> tuple[pdk.Layer, float, float]:
@@ -208,6 +244,13 @@ def map_view(ctx: Context, key: str, *, default: Sequence[str] = ("communes", "e
             else:
                 layers += _fire_fallback(release, scenario, i, notes)
             legend.append(style.fire_legend(scenario))
+        elif it.kind == "zones":
+            if it.tileset in tiles:
+                layers.insert(0, _mvt(release, it.tileset, tiles[it.tileset], i, filled=True,
+                                      get_fill_color=style.zone_color_js(), stroked=False))
+            else:
+                layers += _zones_fallback(release, i, notes)
+            legend.append(style.zone_legend())
         elif it.tileset in tiles:
             if it.kind == "outline":
                 layers.append(_mvt(release, it.tileset, tiles[it.tileset], i, filled=False,
