@@ -22,7 +22,7 @@ def test_assumption_ids_are_unique():
 def test_assumptions_cited_by_code_and_rules_are_registered():
     root = repo_root()
     files = [*root.glob("packages/*/src/**/*.py"), *root.glob("packages/*/src/**/*.yaml"),
-             root / "knowledge" / "dependency_rules.yaml"]
+             root / "knowledge" / "dependency_rules.yaml", *root.glob("configs/dependencies/*.yaml")]
     cited = {(m, f.relative_to(root).as_posix()) for f in files for m in CITED.findall(f.read_text(encoding="utf-8"))}
     missing = sorted((i, f) for i, f in cited if i not in set(_register()))
     assert not missing, f"cited but not in knowledge/assumptions.yaml: {missing}"

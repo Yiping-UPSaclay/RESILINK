@@ -12,6 +12,7 @@ import streamlit as st
 from lib.context import get_context
 from resilink.domain.vocab import Tier
 from resilink.io.paths import load_yaml
+from resilink.knowledge.evidence import RULES_FILE, check, load_ledger
 from resilink.ops import SideEffect, call, load_builtin_ops
 from resilink.ops.recording import make_context
 
@@ -24,12 +25,21 @@ ctx = make_context(f"human:{getpass.getuser()}", tier=Tier.parse(clearance), aut
 assumptions = load_yaml("knowledge/assumptions.yaml")["assumptions"]
 quantities = load_yaml("knowledge/ontology.yaml")["evidence_quantities"]
 evidence = pd.DataFrame(call("evidence.list", {}, ctx).output.evidence)
+ledger = load_ledger()
+in_git = [{**e.model_dump(), "quantity": q, "status": "accepted", "doc_title": None, "in_git": True}
+          for q, f in ledger.items() for e in f.evidence]
+if in_git:  # the ledger in git is the record; the store adds what is proposed, or accepted but not exported yet
+    exported = {e["evidence_id"] for e in in_git}
+    store_only = evidence[~evidence["evidence_id"].isin(exported)] if len(evidence) else evidence
+    evidence = pd.concat([pd.DataFrame(in_git), store_only], ignore_index=True)
+if len(evidence):
+    evidence["in_git"] = evidence["in_git"].fillna(False).astype(bool) if "in_git" in evidence else False
 by_assumption: dict[str, list[str]] = {}
 for q, spec in quantities.items():
     for a in spec.get("assumptions", []):
         by_assumption.setdefault(a, []).append(q)
 
-tab_a, tab_d, tab_s = st.tabs(["Assumptions and evidence", "Documents", "Search"])
+tab_a, tab_r, tab_d, tab_s = st.tabs(["Assumptions and evidence", "Dependency rules", "Documents", "Search"])
 
 with tab_a:
     rows = []
@@ -61,8 +71,54 @@ with tab_a:
             st.caption("No evidence recorded.")
         for e in ev.itertuples():
             value = e.value if pd.notna(e.value) else f"{e.low if pd.notna(e.low) else '…'} to {e.high if pd.notna(e.high) else '…'}"
-            st.markdown(f"> {e.quote}\n\n**{value} {e.unit}** · {e.status} · {e.doc_title or e.doc_id}, p. {e.page}"
-                        + (f" · {e.conditions}" if e.conditions else ""))
+            status = "accepted, in git" if e.in_git else e.status
+            st.markdown(f"> {e.quote}\n\n**{value} {e.unit}** · {status} · `{e.evidence_id}` · "
+                        f"{e.doc_title or e.doc_id}, p. {e.page}" + (f" · {e.conditions}" if e.conditions else ""))
+
+with tab_r:
+    rules = load_yaml(RULES_FILE)["rules"]
+    report = check(ledger=ledger)
+    ledger_rows = {r["evidence_id"]: r for r in in_git}
+
+    def _backup(b: dict) -> str:
+        if b.get("family") == "gamma":
+            return f"gamma, mean {b.get('mean')} h, cv {b.get('cv')}"
+        return f"{b.get('value') or 0} h"
+
+    st.dataframe(pd.DataFrame([{
+        "rule": r["id"], "dependent": r["dependent"], "supporter": r["supporter"], "mechanism": r["mechanism"],
+        "backup": _backup(r.get("backup_h") or {}), "status": r.get("status", "placeholder"),
+        "evidence": len(r.get("evidence_ids", [])), "assumptions": ", ".join(r.get("assumption_ids", []))}
+        for r in rules]), hide_index=True, key="rules-table")
+    st.caption("Which asset class relies on which, through which mechanism, with what backup autonomy "
+               "(knowledge/dependency_rules.yaml). An evidence-backed rule cites accepted evidence in git; a fitted "
+               "backup is recomputed from its evidence and weights (A-EVD-01) and must match.")
+    for problem in report.problems:
+        st.error(problem)
+    pick_r = st.selectbox("Rule", [r["id"] for r in rules], key="knowledge-rule")
+    rule = next(x for x in rules if x["id"] == pick_r)
+    st.markdown(f"**{rule['id']}** · `{rule['dependent']}` relies on `{rule['supporter']}` ({rule['mechanism']}) · "
+                f"{rule.get('status', 'placeholder')}")
+    if rule.get("rationale"):
+        st.caption(rule["rationale"])
+    fit = (rule.get("backup_h") or {}).get("fit")
+    st.markdown(f"Backup autonomy: **{_backup(rule.get('backup_h') or {})}**" + (
+        f" · fitted from `{fit['quantity']}` ({fit.get('method', 'interval_mixture@1')})" if fit
+        else " · engineering placeholder"))
+    if fit and pick_r in report.fits:
+        st.caption(f"Recomputed from the evidence: {report.fits[pick_r]}")
+    for eid in rule.get("evidence_ids", []):
+        ev = ledger_rows.get(eid)
+        if ev is None:
+            st.warning(f"{eid} is not in the ledger (knowledge/evidence/accepted/)")
+            continue
+        stated = ev["value"] if ev["value"] is not None else f"{ev['low'] if ev['low'] is not None else '…'} to {ev['high']}"
+        weight = f" · weight {fit['weights'][eid]}" if fit and eid in fit.get("weights", {}) else ""
+        st.markdown(f"> {ev['quote']}\n\n**{ev['quantity']} = {stated} {ev['unit']}**{weight} · `{eid}` · "
+                    f"`{ev['doc_id']}` p. {ev['page']}" + (f" · {ev['conditions']}" if ev["conditions"] else "")
+                    + f" · accepted by {ev['reviewer']} on {ev['reviewed_on']}")
+    if not rule.get("evidence_ids"):
+        st.caption("No accepted evidence cited yet.")
 
 with tab_d:
     docs = pd.DataFrame(call("docs.list", {}, ctx).output.documents)

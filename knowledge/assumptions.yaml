@@ -9,6 +9,13 @@ assumptions:
     grade: C
     sensitivity: true
     evidence_ids: []
+  - id: A-EVD-01
+    title: From accepted evidence to a prior (interval mixture)
+    statement: Each accepted piece of evidence is a uniform distribution over what its document states (a point value is a point, "up to x" is 0 to x); the items are mixed with the weights a reviewer sets in the rule, and a gamma distribution matches the mixture's mean and standard deviation (a fixed value when the spread is zero).
+    rationale: Recomputable from the ledger in git (resilink knowledge check). Weights record a human judgement of source quality (recency, primary statement or citation, scope). Disagreement between sources is counted as variation between sites, which widens the distribution instead of picking one source.
+    grade: C
+    sensitivity: true
+    evidence_ids: []
   - id: A-TEL-01
     title: Mobile site battery autonomy
     statement: Backup autonomy of mobile sites ~ gamma(mean 2 h, cv 0.5), scaled by the experiment's backup_scale prior.

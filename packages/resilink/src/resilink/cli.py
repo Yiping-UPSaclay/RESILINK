@@ -312,6 +312,41 @@ def knowledge_ingest(doc_ids: Annotated[list[str] | None, typer.Argument(help="D
         raise typer.Exit(1)
 
 
+@kn_app.command("export-evidence")
+def knowledge_export_evidence() -> None:
+    """Add the evidence accepted in the Review queue to the ledger in git (knowledge/evidence/accepted/), for a PR."""
+    from resilink.knowledge.evidence import export_accepted
+
+    r = export_accepted(KnowledgeStore())
+    typer.echo(f"added {len(r.added)}, already in the ledger {len(r.already)}")
+    for f in r.files:
+        typer.echo(f"  wrote {f}")
+    for c in r.conflicts:
+        typer.echo(f"  CONFLICT {c}: in the ledger with other values; resolve it by hand", err=True)
+    for e in r.rejected_in_store:
+        typer.echo(f"  {e} is in the ledger but rejected in this store: remove it by a reviewed change if so", err=True)
+    if r.conflicts:
+        raise typer.Exit(1)
+
+
+@kn_app.command("check")
+def knowledge_check() -> None:
+    """Rules, assumptions and accepted evidence agree; fitted backups equal what their evidence gives; quotes are on
+    their pages (for the documents ingested here)."""
+    from resilink.knowledge.evidence import check
+
+    r = check(store=KnowledgeStore())
+    for rule_id, spec in r.fits.items():
+        typer.echo(f"  {rule_id}: backup {spec}")
+    typer.echo(f"quotes checked {r.quotes_checked}" + (f", documents not ingested here: {r.quotes_skipped}"
+                                                       if r.quotes_skipped else ""))
+    for p in r.problems:
+        typer.echo(f"  PROBLEM {p}", err=True)
+    if not r.ok:
+        raise typer.Exit(1)
+    typer.echo("ok")
+
+
 @kn_app.command("docs")
 def knowledge_docs() -> None:
     """The documents in the knowledge store (after ingest)."""

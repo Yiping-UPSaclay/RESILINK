@@ -37,3 +37,23 @@ documents:
     language: fr
     sha256: 2bec77d1b6616ab8d4687bdfe014b11cc3949d532a3b4670f0a2540091793040
     note: "50 pages, version 1 of 26 August 2025. Operators' duties for network resilience to natural hazards (floods included), interdependencies."
+  - doc_id: an.qe16-4356
+    title: "Accès aux services de téléphonie d'urgence en cas de délestages électriques - question écrite n° 4356 (16e législature) et réponse du ministre"
+    publisher: Assemblée nationale
+    published: "2023-02-21"
+    url: https://questions.assemblee-nationale.fr/dyn/16/questions/QANR5L16QE4356.pdf
+    licence: "Official parliamentary document, not covered by copyright (CPI art. L.122-5): reproduction allowed free of charge, unaltered, naming author and source with a link to the original; no commercial use (assemblee-nationale.fr/dyn/info-site)"
+    tier: public
+    language: fr
+    sha256: ce13f7e5afacbb875bd58d4b8e5bfae18c340b5a0e5a17e132dfd4e994ad0053
+    note: "2 pages. Question published in the JO on 2022-12-20 (p. 6401), answer on 2023-02-21 (p. 1812). The question cites Orange: antennas run up to 20 min on batteries after a power cut, 80-85 % restart on their own. The answer: 110,000 telecom installations incl. 80,000 antennas; batteries added to over 1,000 network nodes in autumn 2022."
+  - doc_id: igedd.network-vulnerability-2013
+    title: "Vulnérabilité des réseaux d'infrastructures aux risques naturels - rapport n° 008414-01"
+    publisher: Conseil général de l'environnement et du développement durable (CGEDD, now IGEDD)
+    published: "2013-09"
+    url: https://igedd.documentation.developpement-durable.gouv.fr/documents/Affaires-0007409/008414-01_rapport_version-publique.pdf
+    licence: "Reproduction and redistribution need prior authorisation (igedd.documentation.developpement-durable.gouv.fr/mentionslegales): the lab keeps a local copy for research and quotes short passages with their source"
+    tier: public
+    language: fr
+    sha256: 96a01b1112eb4b5041a530384ae14dbb98fe78e963f7fe481dbedfa4d91ca806
+    note: "102 pages (92 numbered). Vulnerability of electricity, telecom and transport networks to natural hazards; section 5.5 on the European blackout of 4 November 2006 (p. 69: battery autonomy of mobile relay antennas)."

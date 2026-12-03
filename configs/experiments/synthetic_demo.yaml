@@ -13,7 +13,7 @@ components:
     model: proximity_softmax
     version: "==1.0.0"
     params:
-      rules: knowledge/dependency_rules.yaml
+      rules: configs/dependencies/synthetic_v1.yaml   # the synthetic world keeps the Sprint 0 placeholders
       lambda_scale: {prior: lognormal, median: 1.0, gsd: 1.5}   # A-DEP-03 epistemic spread
       backup_scale: {prior: lognormal, median: 1.0, gsd: 1.4}   # A-TEL-01..03 epistemic spread
   service: {default: {model: connectivity}}

@@ -63,7 +63,7 @@ phases:
       # W3 in two PRs: W3a (#67) the FWI System on Météo-France stations since 2015, checked against Météo des forêts, past
       # fires linked to their start-day weather, a Fire weather page; W3b the AROME forecast and a live danger view.
       - { id: W3, name: "Fire weather: FWI System on 14 Météo-France stations since 2015, checked against Météo des forêts (rank correlation 0.77); forecast for today and tomorrow from the AROME 00 UTC run continuing each station's codes (A-FW-04); Next days on the Fire weather page; past fires linked to their start-day weather", status: done, done_on: 2026-12-03, refs: ["#67", "#69"] }
-      - { id: DEP1, name: "Dependencies v1: rules linked to accepted evidence from the corpus, backup-autonomy priors fitted from it", status: not_started }
+      - { id: DEP1, name: "Dependencies v1: rules linked to accepted evidence from the corpus, backup-autonomy priors fitted from it", status: in_progress }
       - { id: E4, name: "Event-driven episode kernel (episode 0.2): revisable repair plans, decision epochs", status: not_started, criteria: [ADR-0008/AC2] }
       - { id: E5b, name: "Ensembles, data-need check, composition report of defaulted couplings", status: not_started, criteria: [ADR-0008/AC4, ADR-0008/AC5] }
       - { id: E6, name: "Declared tables, weighted reducers, model-uncertainty breakdown, observations", status: not_started, criteria: [ADR-0008/AC4] }

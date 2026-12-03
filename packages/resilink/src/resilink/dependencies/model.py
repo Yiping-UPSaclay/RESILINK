@@ -32,12 +32,24 @@ MODEL_ID = "proximity_softmax"
 MODEL_VERSION = "1.0.0"
 
 
+class BackupFit(BaseModel):
+    """Where a backup distribution comes from: accepted evidence of one quantity (knowledge/evidence/accepted/),
+    mixed with the weights a human chose (method A-EVD-01). Not read at run time: the numbers beside it are what the
+    model samples, and a knowledge check recomputes them from the evidence."""
+
+    model_config = ConfigDict(extra="forbid")
+    quantity: str
+    method: Literal["interval_mixture@1"] = "interval_mixture@1"
+    weights: dict[str, float] = Field(min_length=1)  # evidence_id -> weight (> 0)
+
+
 class BackupSpec(BaseModel):
     model_config = ConfigDict(extra="forbid")
     family: Literal["fixed", "gamma"] = "fixed"
     value: float | None = None
     mean: float | None = None
     cv: float | None = None
+    fit: BackupFit | None = None
 
 
 class DependencyRule(BaseModel):
@@ -55,7 +67,7 @@ class DependencyRule(BaseModel):
     backup_h: BackupSpec = Field(default_factory=BackupSpec)
     assumption_ids: list[str] = Field(default_factory=list)
     evidence_ids: list[str] = Field(default_factory=list)
-    status: str = "placeholder"
+    status: Literal["placeholder", "evidence_backed"] = "placeholder"
     rationale: str = ""
 
 

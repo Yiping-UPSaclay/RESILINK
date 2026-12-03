@@ -112,8 +112,17 @@ class KnowledgeStore:
                          f"flood fragility of {c['asset_class']}",
                          f"flood depth fragility {c['asset_class']} median {c['median']} m beta {c['beta']} grade {c['grade']}",
                          canonical_json(c), "public"))
+        from resilink.knowledge.evidence import load_ledger
+
+        for q, f in load_ledger().items():  # accepted evidence in git (the approval ledger)
+            for e in f.evidence:
+                stated = e.value if e.value is not None else f"{e.low if e.low is not None else '…'}-{e.high if e.high is not None else '…'}"
+                rows.append((f"evidence:{e.evidence_id}", "evidence", e.evidence_id, f"{q} = {stated} {e.unit}",
+                             f"{q} {stated} {e.unit}. {e.conditions} \"{e.quote}\" ({e.doc_id} p. {e.page})",
+                             canonical_json(e.model_dump()), "public"))
         with self._con() as con:
-            con.execute("DELETE FROM kg_entities WHERE kind IN ('dependency_rule','assumption','class','fragility_curve')")
+            con.execute("DELETE FROM kg_entities WHERE kind IN "
+                        "('dependency_rule','assumption','class','fragility_curve','evidence')")
             con.executemany("INSERT INTO kg_entities VALUES (?,?,?,?,?,?,?)", rows)
             load_extension(con, "fts")
             con.execute("PRAGMA create_fts_index('kg_entities', 'kid', 'label', 'text', overwrite=1)")
