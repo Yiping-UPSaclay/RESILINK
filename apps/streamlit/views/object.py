@@ -11,7 +11,7 @@ import streamlit as st
 
 from lib import style
 from lib.context import get_context, request
-from lib.objects import current_object, open_object, run_op
+from lib.objects import clicked, current_object, open_object, run_op
 
 ctx = get_context()
 obj = current_object()
@@ -43,7 +43,8 @@ with left:
 if right is not None:
     with right:  # the object, and what it relies on or supports, with links weighted by probability
         g = out.geometry
-        pts = [{"lon": g["lon"], "lat": g["lat"], "title": out.title, "color": [20, 20, 20, 255], "r": 7}]
+        pts = [{"lon": g["lon"], "lat": g["lat"], "title": out.title, "color": [20, 20, 20, 255], "r": 7,
+                "id": out.id, "type": out.type, "release": out.release}]
         lines = []
         for link in out.links:
             if link["link"] != "relies_on" or not link.get("count"):
@@ -53,21 +54,27 @@ if right is not None:
             for o in (rel.objects if rel else []):
                 if o.get("lon") is None:
                     continue
-                pts.append({"lon": o["lon"], "lat": o["lat"], "title": f"{link['label']}: {o['title']}", "r": 4,
+                pts.append({"lon": o["lon"], "lat": o["lat"], "title": f"{link['label']}: {o['title']}", "r": 5,
                             "color": [*style.SYSTEM_COLORS.get(str(o["summary"].get("layer")), style.COMMUNE_COLOR),
-                                      220]})
+                                      220], "id": o["id"], "type": o["type"], "release": o.get("release")})
                 lines.append({"from": [g["lon"], g["lat"]], "to": [o["lon"], o["lat"]],
                               "w": 1 + 5 * float(o.get("p") or 0.0)})
         layers = [pdk.Layer("LineLayer", id="object-links", data=pd.DataFrame(lines), get_source_position="from",
                             get_target_position="to", get_color=[90, 90, 90, 160], get_width="w")] if lines else []
         layers.append(pdk.Layer("ScatterplotLayer", id="object-points", data=pd.DataFrame(pts),
                                 get_position=["lon", "lat"], get_fill_color="color", get_radius="r",
-                                radius_units="'pixels'", pickable=True))
-        st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=pdk.ViewState(latitude=g["lat"],
-                                                                                  longitude=g["lon"], zoom=13),
-                                 map_style=None, tooltip={"text": "{title}"}), key="object-map")
+                                radius_units="'pixels'", pickable=True, auto_highlight=True))
+        ev_map = st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=pdk.ViewState(latitude=g["lat"],
+                                                                                           longitude=g["lon"], zoom=13),
+                                          map_style=None, tooltip={"text": "{title}"}),
+                                 on_select="rerun", selection_mode="single-object", key="object-map")
+        hit = clicked(ev_map)
+        if hit and hit.get("id") and hit["id"] != out.id and st.button(
+                f"Open {str(hit['title'])[:60]}", key="object-map-open", type="primary"):
+            open_object(hit["type"], hit["id"], hit.get("release"))
         if lines:
-            st.caption("Lines: what it relies on and what it supports, thicker for a likelier link.")
+            st.caption("Lines: what it relies on and what it supports, thicker for a likelier link. Click a point "
+                       "to open it.")
 
 st.subheader("Links")
 tabs = [lk for lk in out.links if lk.get("count") or lk.get("hidden")]

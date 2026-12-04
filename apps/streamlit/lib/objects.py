@@ -43,6 +43,18 @@ def current_object() -> dict[str, Any] | None:
     return st.session_state.get(KEY)
 
 
+def clicked(event: Any) -> dict[str, Any] | None:
+    """The object clicked on a map drawn with ``on_select="rerun"`` (its data row), or None."""
+    try:
+        objects = event.selection["objects"]
+    except (AttributeError, KeyError, TypeError):
+        return None
+    for objs in (objects or {}).values():
+        if objs and isinstance(objs[0], dict):
+            return dict(objs[0].get("properties", objs[0]))
+    return None
+
+
 def open_button(label: str, type_id: str, object_id: str, release: str | None, key: str, **kw: Any) -> None:
     if st.button(label, key=key, **kw):
         open_object(type_id, object_id, release)
