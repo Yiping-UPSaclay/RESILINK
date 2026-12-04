@@ -20,4 +20,4 @@ __all__ = ["REGISTRY", "OpContext", "OpDenied", "OpResult", "OpSpec", "SideEffec
 
 def load_builtin_ops() -> None:
     """Import side-effect: registers the built-in operations."""
-    from resilink.ops import builtin  # noqa: F401
+    from resilink.ops import builtin, objects  # noqa: F401

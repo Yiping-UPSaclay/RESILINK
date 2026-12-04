@@ -304,3 +304,18 @@ def test_fire_weather_page_shows_the_forecast_first(testland, portal, tmp_path):
 def test_fire_weather_page_explains_when_nothing_is_staged(testland):
     at = page("views/fire_weather.py", release_request=testland)
     assert any("No fire weather staged for testland" in i.value for i in at.info)
+
+
+def test_explorer_object_and_lineage_pages(small_run):
+    """ADR-0010: the Explorer lists a set with counts and a map, the Object page shows an asset with its links and
+    map, and the Lineage page draws a run's provenance."""
+    at = page("views/explorer.py")
+    assert at.selectbox(key="explorer-type").value == "asset"
+    assert len(at.dataframe[0].value) > 0 and any("asset objects" in m.value for m in at.markdown)
+    assert_deck_specs_are_valid(at)
+    site = at.dataframe[0].value["id"].iloc[0]
+    at = page("views/object.py", object={"type": "asset", "id": site, "release": "synthetic-2026.11.0"})
+    assert any(f"`{site}`" in c.value for c in at.caption) and at.tabs
+    assert_deck_specs_are_valid(at)
+    at = page("views/lineage.py", object={"type": "run", "id": small_run.run_id, "release": None})
+    assert at.selectbox(key="lineage-type").value == "run" and at.get("graphviz_chart")

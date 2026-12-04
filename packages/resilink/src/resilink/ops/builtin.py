@@ -5,15 +5,13 @@ Descriptions state WHEN to call the op (they are the agent-facing tool descripti
 
 from __future__ import annotations
 
-from functools import lru_cache
-from pathlib import Path
 from typing import Any, Literal
 
 import pandas as pd
 from pydantic import BaseModel, Field
 
 from resilink.cascade.explain import explain
-from resilink.dependencies.model import DependencySet, infer_proximity_softmax, load_rules
+from resilink.dependencies.model import DependencySet
 from resilink.domain.config import ExperimentConfig
 from resilink.domain.vocab import Tier
 from resilink.engine.compose import CompositionError, compose
@@ -21,31 +19,28 @@ from resilink.etl.staging import list_staged
 from resilink.experiments.runner import compute_run_id, estimate, get_release, run_experiment
 from resilink.hazards.exposure import compute_exposure
 from resilink.io.hashing import stable_hash
-from resilink.io.paths import load_yaml, resolve
+from resilink.io.paths import load_yaml
 from resilink.io.release import list_releases
 from resilink.io.results import ResultsStore
 from resilink.knowledge.corpus import quote_found
 from resilink.knowledge.evidence import RULES_FILE, convert, cross_checks, fit_prior, load_ledger
 from resilink.knowledge.evidence import check as check_knowledge
 from resilink.knowledge.store import KnowledgeStore, ValueRef
-from resilink.network.compiled import CompiledNetwork, compile_network
+from resilink.network.compiled import CompiledNetwork
+from resilink.objects.data import compiled_network, dependency_set
 from resilink.ops.registry import OpContext, OpDenied, SideEffect, op
-from resilink.registry import system_catalog
 from resilink.views import ViewSpec, required_tier, validate_view
 
 SYNTHETIC_TERRITORIES = {"synthetic"}
 
 
 # ------------------------------------------------------------------------------------------- helpers
-@lru_cache(maxsize=8)
 def _network(release_id: str, data: str | None) -> CompiledNetwork:
-    return compile_network(get_release(release_id, Path(data) if data else None))
+    return compiled_network(release_id, data or "")
 
 
-@lru_cache(maxsize=8)
 def _depset(release_id: str, data: str | None) -> DependencySet:
-    rules = load_rules(resolve("knowledge/dependency_rules.yaml"))
-    return infer_proximity_softmax(_network(release_id, data), rules, known_systems=system_catalog().systems)
+    return dependency_set(release_id, data or "")
 
 
 def _data(ctx: OpContext) -> str | None:
