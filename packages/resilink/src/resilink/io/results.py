@@ -13,6 +13,7 @@ from typing import Any
 import pandas as pd
 
 from resilink.io import geoparquet as gpq
+from resilink.io.atomic import rename_dir
 from resilink.io.hashing import canonical_json, sha256_file
 from resilink.io.paths import data_root
 
@@ -51,7 +52,7 @@ class ResultsStore:
             yield w
             if final.exists():
                 shutil.rmtree(final)
-            tmp.rename(final)
+            rename_dir(tmp, final)
         except BaseException:
             shutil.rmtree(tmp, ignore_errors=True)
             raise

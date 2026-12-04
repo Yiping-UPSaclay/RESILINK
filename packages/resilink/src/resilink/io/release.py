@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 
 from resilink import __version__
 from resilink.io import geoparquet as gpq
+from resilink.io.atomic import rename_dir
 from resilink.io.hashing import canonical_json, sha256_file
 from resilink.io.paths import data_root, git_state
 
@@ -128,7 +129,7 @@ def publish_release(
             licences=licences or {},
         )
         (tmp / "release.json").write_text(canonical_json(manifest), encoding="utf-8")
-        tmp.rename(final)
+        rename_dir(tmp, final)
     except BaseException:
         shutil.rmtree(tmp, ignore_errors=True)
         raise
