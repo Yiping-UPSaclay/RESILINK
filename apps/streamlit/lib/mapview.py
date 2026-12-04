@@ -306,6 +306,13 @@ def _asset_card(p: dict[str, Any]) -> None:
         st.markdown(f"**{p.get('name') or p['rid']}** · {style.SYSTEM_LABELS.get(p.get('layer', ''), p.get('layer', ''))}"
                     f" · `{p.get('class', '')}`")
         st.caption(p["rid"])
-        if st.button("Its dependencies (Network)", key=f"card-{p['rid']}"):
+        a, b = st.columns(2)
+        if a.button("Open object", key=f"card-object-{p['rid']}", type="primary"):
+            from lib.objects import open_object
+
+            kind = "line" if p.get("src_rid") or str(p.get("class", "")).startswith(("line_", "cable_", "pipeline_",
+                                                                                     "backhaul_")) else "asset"
+            open_object(kind, p["rid"], st.session_state.get("release"))
+        if b.button("Its dependencies (Network)", key=f"card-{p['rid']}"):
             st.session_state["network_asset"] = p["rid"]
             st.switch_page("views/network.py")

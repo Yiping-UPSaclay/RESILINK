@@ -1662,6 +1662,20 @@ Structure since UI v1 (ADR-0009, 2026-11-28): the home page is a map of France. 
 Copilot is a side panel beside every page when AI is on, opened and closed by a sidebar switch; its conversation
 follows the user from page to page, and each question carries the page, clearance, release and run on screen.
 
+Since UI v2 (ADR-0010, decision D-UI2, 2026-12-04) the lab is **ontology-first**: `knowledge/ontology.yaml` declares
+object types (asset, line, hazard scenario, release, run, benchmark score, data source, document, evidence, dependency
+rule, assumption, proposal) and the links between them. `resilink.objects` serves them through the ops
+`objects.types`, `objects.search`, `objects.get`, `objects.links` and `lineage.graph`, the same for people, agents and
+MCP clients. Three pages sit on top:
+- *Explorer*: a set of objects by type, text and filters, as a table, counts and a map;
+- *Object*: one page for every type, with properties, links, map, lineage and actions;
+- *Lineage*: the provenance graph.
+
+The other pages link into them; a map's asset card opens the asset's object page. The object on screen travels with
+each Copilot question. We borrow the interaction model Palantir documents for Foundry (ontology, explorer, object
+views, lineage), not its look or product names. The React canvas (P4) keeps the same ops and shows these pages as
+panels; it may use Blueprint (Apache-2.0).
+
 ```
 apps/streamlit/Home.py      # router: page config, st.navigation by section, context bar (clearance, release, run),
                             # Copilot panel beside the page when AI is on

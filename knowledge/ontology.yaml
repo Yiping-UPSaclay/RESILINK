@@ -40,3 +40,156 @@ evidence_quantities:  # what evidence may measure: quantity -> meaning, unit, th
   elec.sub_mv_lv.flood_depth_threshold_m: {text: Water depth at which MV/LV substations fail, unit: m, assumptions: [A-FRAG-01]}
   elec.sub_primary.flood_depth_threshold_m: {text: Water depth at which primary substations fail, unit: m, assumptions: [A-FRAG-01]}
   gas.compressor.electric_drive_share: {text: Share of compressor stations with electric drive, unit: share, assumptions: [A-GAS-01]}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Objects of the lab (ADR-0010, UI v2): what each kind of thing is, where its data comes from, and how things link.
+# resilink.objects serves them through the objects.* and lineage.graph ops; the Explorer, Object and Lineage pages
+# show them. `scope: release` types live inside one release (their ops take a release). `tier` is the clearance
+# needed (release-scoped types on the synthetic territory are public); `row_tier` names a property holding a per-row
+# tier. A link resolves by a key property (`key`), a list of keys (`keys`) or a named resolver; `lineage: true` links
+# point from what is derived to what it was derived from.
+object_types:
+  asset:
+    label: Asset
+    description: A node of an infrastructure network - substation, junction, generator, mobile site, exchange, LNG terminal, compressor.
+    source: {kind: release_table, table: nodes}
+    scope: release
+    key: rid
+    title: name
+    properties: [layer, class, name, operator, status, is_source, voltage_kv, confidence, primary_source, pos_uncertainty_m, in_core]
+    search: [rid, name, operator]
+    filters: [layer, class, status, in_core, primary_source]
+    geometry: true
+    tier: internal
+  line:
+    label: Line
+    description: A link of an infrastructure network - HV line, MV overhead line or cable, gas pipeline, logical backhaul.
+    source: {kind: release_table, table: edges}
+    scope: release
+    key: rid
+    title: name
+    properties: [layer, class, name, src_rid, dst_rid, length_m, aerial_share, voltage_kv, confidence, primary_source, in_core]
+    search: [rid, name]
+    filters: [layer, class, in_core, primary_source]
+    geometry: true
+    tier: internal
+  hazard_scenario:
+    label: Hazard scenario
+    description: A flood scenario of a return-period set, or a past fire of an event catalogue.
+    source: {kind: release_table, table: hazard_scenarios}
+    scope: release
+    key: scenario_id
+    title: scenario_id
+    properties: [hazard, set_id, set_kind, return_period_y, annual_rate, im_type, im_unit, generator, season, fire_start, fire_end, area_ha, commune]
+    search: [scenario_id, set_id, commune]
+    filters: [hazard, set_id, set_kind, season]
+    tier: public
+  release:
+    label: Release
+    description: An immutable, validated data release of one territory.
+    source: {kind: releases}
+    key: release_id
+    title: release_id
+    properties: [territory, territory_name, assets, lines, tables, qa_status, sources_count, sources, code_commit]
+    search: [release_id, territory, territory_name]
+    filters: [territory, qa_status]
+    tier: public
+  run:
+    label: Run
+    description: An experiment run on a release - content-addressed, reproducible without any LLM.
+    source: {kind: runs}
+    key: run_id
+    title: experiment
+    properties: [experiment, release, finished_at, worlds, elapsed_s, maturity, outputs_tier, code_commit]
+    search: [run_id, experiment, release]
+    filters: [experiment, release, maturity]
+    tier: public
+  benchmark_score:
+    label: Benchmark score
+    description: A run scored against an observed event (proving ground).
+    source: {kind: benchmark_scores}
+    key: score_id
+    title: benchmark
+    properties: [benchmark, release, run_id, computed_at, observed]
+    search: [score_id, benchmark]
+    filters: [benchmark, release]
+    tier: internal
+  source:
+    label: Data source
+    description: An open-data source of the register (configs/sources.yaml), fetched behind a drift gate.
+    source: {kind: data_sources}
+    key: source_id
+    title: provider
+    properties: [provider, role, connector, format, licence, sensitivity, refresh, priority, docs_url]
+    search: [source_id, provider, role]
+    filters: [connector, sensitivity, refresh, priority]
+    tier: public
+  document:
+    label: Document
+    description: A document of the corpus (knowledge/corpus.yaml) that evidence may quote, or a lab document.
+    source: {kind: documents}
+    key: doc_id
+    title: title
+    properties: [title, publisher, published, kind, language, licence, tier, pages, url]
+    search: [doc_id, title, publisher]
+    filters: [kind, publisher, language, tier]
+    tier: public
+    row_tier: tier
+  evidence:
+    label: Evidence
+    description: A quantified statement with a verbatim quote from a corpus page; accepted evidence is in git.
+    source: {kind: evidence}
+    key: evidence_id
+    title: statement
+    properties: [statement, quantity, value, low, high, unit, conditions, doc_id, page, quote, status, in_git, reviewer, tier]
+    search: [evidence_id, quantity, conditions, quote]
+    filters: [quantity, status, in_git, doc_id]
+    tier: public
+    row_tier: tier
+  rule:
+    label: Dependency rule
+    description: Which asset class relies on which, through which mechanism, with what backup autonomy.
+    source: {kind: dependency_rules}
+    key: id
+    title: statement
+    properties: [statement, dependent, supporter, mechanism, dep_type, group_mode, k, lambda_m, max_distance_m, backup, status, rationale, evidence_ids, assumption_ids]
+    search: [id, dependent, supporter, mechanism]
+    filters: [mechanism, status, dependent, supporter]
+    tier: public
+  assumption:
+    label: Assumption
+    description: An assumption of the register, graded A (validated), B (evidence-backed) or C (placeholder).
+    source: {kind: assumptions}
+    key: id
+    title: title
+    properties: [title, statement, grade, sensitivity, rationale, evidence_ids]
+    search: [id, title, statement]
+    filters: [grade, sensitivity]
+    tier: public
+  proposal:
+    label: Proposal
+    description: A proposal in the Review queue - it changes nothing until a human decides (invariant I2).
+    source: {kind: proposals}
+    key: proposal_id
+    title: title
+    properties: [title, kind, status, created_by, created_at, reviewer, decided_at, decision_note, evidence_id]
+    search: [proposal_id, title, created_by]
+    filters: [kind, status, created_by]
+    tier: internal
+
+link_types:
+  line_from: {from: line, to: asset, key: src_rid, label: from, reverse_label: lines from it}
+  line_to: {from: line, to: asset, key: dst_rid, label: to, reverse_label: lines to it}
+  relies_on: {from: asset, to: asset, resolver: dependency_candidates, label: relies on, reverse_label: supports}
+  asset_rules: {from: asset, to: rule, resolver: rules_of_class, label: dependency rules, reverse_label: assets it applies to}
+  asset_release: {from: asset, to: release, resolver: scope_release, label: release, reverse_label: assets, lineage: true}
+  line_release: {from: line, to: release, resolver: scope_release, label: release, reverse_label: lines, lineage: true}
+  scenario_release: {from: hazard_scenario, to: release, resolver: scope_release, label: release, reverse_label: hazard scenarios, lineage: true}
+  release_sources: {from: release, to: source, keys: sources, label: built from, reverse_label: releases built from it, lineage: true}
+  run_release: {from: run, to: release, key: release, label: release, reverse_label: runs, lineage: true}
+  score_run: {from: benchmark_score, to: run, key: run_id, label: run scored, reverse_label: scores, lineage: true}
+  rule_assumptions: {from: rule, to: assumption, keys: assumption_ids, label: assumptions, reverse_label: rules}
+  rule_evidence: {from: rule, to: evidence, keys: evidence_ids, label: evidence, reverse_label: rules citing it, lineage: true}
+  assumption_evidence: {from: assumption, to: evidence, keys: evidence_ids, label: evidence, reverse_label: assumptions citing it, lineage: true}
+  evidence_document: {from: evidence, to: document, key: doc_id, label: quotes, reverse_label: evidence quoting it, lineage: true}
+  proposal_evidence: {from: proposal, to: evidence, key: evidence_id, label: evidence proposed, reverse_label: proposal}

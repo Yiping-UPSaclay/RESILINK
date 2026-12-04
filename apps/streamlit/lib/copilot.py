@@ -48,6 +48,9 @@ def with_context(prompt: str, page: str, ctx: Context) -> str:
         where.append(f"release {ctx.release_id}")
     if ctx.run_id:
         where.append(f"run {ctx.run_id}")
+    obj = st.session_state.get("object")  # the object on screen (ADR-0010 rule 4): objects.get type and id
+    if page == "Object" and obj:
+        where.append(f"object {obj['type']} {obj['id']}")
     return f"[Lab context: {'; '.join(where)}]\n{prompt}"
 
 

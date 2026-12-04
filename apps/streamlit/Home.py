@@ -18,6 +18,8 @@ st.set_page_config(page_title="RESILINK lab", page_icon=":material/hub:", layout
 PAGES = {
     "Lab": [
         st.Page("views/overview.py", title="Overview", icon=":material/public:", default=True),
+        st.Page("views/explorer.py", title="Explorer", icon=":material/travel_explore:"),
+        st.Page("views/object.py", title="Object", icon=":material/category:"),
     ],
     "Territory": [
         st.Page("views/territory.py", title="Territory overview", icon=":material/map:"),
@@ -31,6 +33,7 @@ PAGES = {
     "Governance": [
         st.Page("views/review.py", title="Review", icon=":material/fact_check:"),
         st.Page("views/knowledge.py", title="Knowledge", icon=":material/menu_book:"),
+        st.Page("views/lineage.py", title="Lineage", icon=":material/account_tree:"),
         st.Page("views/ops_console.py", title="Ops console", icon=":material/terminal:"),
     ],
 }

@@ -87,6 +87,11 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   import.<name>`. Each mapping declares `mode` (D-OPX): `replace` for a network delivered for the whole area (lines
   and switches), `merge` for attributes of existing assets (never switch states). Imports are restricted by default
   and stop at staging until roadmap item OPX2.
+- **New kind of thing** (ADR-0010, UI v2 ontology-first) → an object type in `knowledge/ontology.yaml` (`object_types`:
+  data binding, key, title, properties, search, filters, tier) and its links (`link_types`: key, keys or a resolver;
+  `lineage: true` for provenance), plus a reader in `resilink.objects.data` if the binding is new. The Explorer, Object
+  and Lineage pages and the `objects.*` / `lineage.graph` ops show it with no new page; acceptance in
+  `tests/acceptance/test_adr0010.py`.
 - **New UI page** → a file in `apps/streamlit/views/`, registered in `Home.py` (`PAGES`, under its ADR-0009 section).
   Read the shared context with `lib.context.get_context()` (no own release/run selector), draw maps with
   `lib.mapview.map_view` and take colours and number formats from `lib.style`; add it to

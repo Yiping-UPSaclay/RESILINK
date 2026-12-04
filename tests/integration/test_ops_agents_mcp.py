@@ -221,3 +221,29 @@ def test_fit_prior_op_fits_the_accepted_evidence_in_git(monkeypatch, tmp_path):
     assert [c["high"] for c in out.components] == [3.0, pytest.approx(1 / 3, abs=1e-4)]
     with pytest.raises(Exception, match="no accepted evidence"):
         call("evidence.fit_prior", {"quantity": "telecom.exchange.backup_h"}, agent)
+
+
+def test_object_ops_open_an_asset_follow_its_links_and_trace_lineage(small_run, human):
+    """ADR-0010: the objects.* and lineage.graph ops, as an agent or the MCP server would call them."""
+    from resilink_mcp.server import build_server
+
+    rel = "synthetic-2026.11.0"
+    kinds = {t["id"] for t in call("objects.types", {}, human).output.types}
+    assert {"asset", "line", "run", "rule", "evidence", "document", "source"} <= kinds
+    sites = call("objects.search", {"type": "asset", "release": rel, "filters": {"class": ["mobile_site"]},
+                                    "with_geometry": True}, human).output
+    assert sites.total and all(o["summary"]["class"] == "mobile_site" for o in sites.objects)
+    assert sites.objects[0]["lon"] is not None and {f["value"] for f in sites.facets["class"]} == {"mobile_site"}
+    site = call("objects.get", {"type": "asset", "id": sites.objects[0]["id"], "release": rel}, human).output
+    links = {(lk["link"], lk["direction"]): lk for lk in site.links}
+    supporters = call("objects.links", {"type": "asset", "id": site.id, "release": rel, "link": "relies_on"},
+                      human).output
+    assert supporters.total == links[("relies_on", "forward")]["count"]
+    assert all(0 < o["p"] <= 1 and o["summary"]["class"] == "sub_mv_lv" for o in supporters.objects)
+    assert links[("asset_rules", "forward")]["sample"][0]["id"] == "R-TEL-01"
+    lin = call("lineage.graph", {"type": "run", "id": small_run.run_id}, human).output
+    assert any(n["type"] == "release" and n["id"] == rel for n in lin.nodes)
+    with pytest.raises(ValueError, match="no asset"):
+        call("objects.get", {"type": "asset", "id": "nope", "release": rel}, human)
+    tools = {t.name for t in asyncio.run(build_server().list_tools())}
+    assert {"objects__search", "objects__get", "objects__links", "lineage__graph"} <= tools

@@ -1,0 +1,127 @@
+"""The ontology's object and link types (ADR-0010), as declared in ``knowledge/ontology.yaml``."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from functools import lru_cache
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from resilink.io.paths import load_yaml, resolve
+
+ONTOLOGY_FILE = "knowledge/ontology.yaml"
+SourceKind = Literal["release_table", "releases", "runs", "benchmark_scores", "data_sources", "documents", "evidence",
+                     "dependency_rules", "assumptions", "proposals"]
+Resolver = Literal["dependency_candidates", "rules_of_class", "scope_release"]
+
+
+class SourceBinding(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    kind: SourceKind
+    table: str | None = None  # release_table only
+
+    @model_validator(mode="after")
+    def _table(self) -> SourceBinding:
+        if (self.kind == "release_table") != (self.table is not None):
+            raise ValueError("a release_table binding names its table, and only it does")
+        return self
+
+
+class ObjectType(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = ""
+    label: str
+    description: str
+    source: SourceBinding
+    scope: Literal["release"] | None = None
+    key: str
+    title: str
+    properties: list[str]
+    search: list[str] = Field(default_factory=list)
+    filters: list[str] = Field(default_factory=list)
+    geometry: bool = False
+    tier: Literal["public", "internal", "restricted"] = "public"
+    row_tier: str | None = None
+
+    @model_validator(mode="after")
+    def _known_properties(self) -> ObjectType:
+        known = {self.key, *self.properties}
+        for group in ("search", "filters"):
+            missing = [p for p in getattr(self, group) if p not in known]
+            if missing:
+                raise ValueError(f"{group} names unknown properties {missing}")
+        if self.title not in known:
+            raise ValueError(f"title {self.title!r} is not a property")
+        if self.row_tier and self.row_tier not in self.properties:
+            raise ValueError(f"row_tier {self.row_tier!r} is not a property")
+        return self
+
+
+class LinkType(BaseModel):
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+    id: str = ""
+    source: str = Field(alias="from")
+    target: str = Field(alias="to")
+    label: str
+    reverse_label: str
+    key: str | None = None  # a property of the source holding the target's key
+    keys: str | None = None  # a property of the source holding a list of target keys
+    resolver: Resolver | None = None
+    lineage: bool = False
+
+    @model_validator(mode="after")
+    def _one_way(self) -> LinkType:
+        if sum(x is not None for x in (self.key, self.keys, self.resolver)) != 1:
+            raise ValueError("a link resolves by exactly one of key, keys or resolver")
+        return self
+
+
+@dataclass(frozen=True)
+class Ontology:
+    types: dict[str, ObjectType]
+    links: dict[str, LinkType]
+
+    def type(self, type_id: str) -> ObjectType:
+        if type_id not in self.types:
+            raise KeyError(f"unknown object type {type_id!r}; the ontology has {sorted(self.types)}")
+        return self.types[type_id]
+
+    def link(self, link_id: str) -> LinkType:
+        if link_id not in self.links:
+            raise KeyError(f"unknown link type {link_id!r}")
+        return self.links[link_id]
+
+    def links_of(self, type_id: str) -> list[tuple[LinkType, Literal["forward", "reverse"]]]:
+        """Every link an object of this type has: forward where it is the source, reverse where it is the target."""
+        out: list[tuple[LinkType, Literal["forward", "reverse"]]] = []
+        for lt in self.links.values():
+            if lt.source == type_id:
+                out.append((lt, "forward"))
+            if lt.target == type_id:
+                out.append((lt, "reverse"))
+        return out
+
+
+def parse_ontology(raw: dict) -> Ontology:
+    types = {k: ObjectType.model_validate({**v, "id": k}) for k, v in (raw.get("object_types") or {}).items()}
+    links = {k: LinkType.model_validate({**v, "id": k}) for k, v in (raw.get("link_types") or {}).items()}
+    for lt in links.values():
+        for end in (lt.source, lt.target):
+            if end not in types:
+                raise ValueError(f"link {lt.id} refers to unknown object type {end!r}")
+        prop = lt.key or lt.keys
+        if prop and prop not in {types[lt.source].key, *types[lt.source].properties}:
+            raise ValueError(f"link {lt.id}: {prop!r} is not a property of {lt.source}")
+    return Ontology(types=types, links=links)
+
+
+@lru_cache(maxsize=4)
+def _cached(mtime: float, path: str) -> Ontology:
+    return parse_ontology(load_yaml(ONTOLOGY_FILE))
+
+
+def load_ontology() -> Ontology:
+    """The ontology, re-read when the file changes."""
+    p = resolve(ONTOLOGY_FILE)
+    return _cached(p.stat().st_mtime, str(p))

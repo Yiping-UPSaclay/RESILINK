@@ -10,6 +10,7 @@ type = layers
 layers =
     cli
     ops
+    objects
     views
     experiments | benchmarks
     engine
