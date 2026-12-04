@@ -36,7 +36,8 @@ def test_builtin_slots_and_models_are_registered_like_any_plugin():
 
 def test_schema_1_config_and_worker_count_give_the_same_run(small_cfg, release):
     legacy = dict(experiment=small_cfg.experiment, release=small_cfg.release,
-                  dependencies={"lambda_scale": {"prior": "lognormal", "median": 1.0, "gsd": 1.5},
+                  dependencies={"rules": "configs/dependencies/synthetic_v1.yaml",
+                                "lambda_scale": {"prior": "lognormal", "median": 1.0, "gsd": 1.5},
                                 "backup_scale": {"prior": "lognormal", "median": 1.0, "gsd": 1.4}},
                   monte_carlo={"outer": 3, "inner": 8, "seed": 7, "workers": 4},
                   outputs={"keep_traces": 4, "tier": "internal"})

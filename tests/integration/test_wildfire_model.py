@@ -60,7 +60,7 @@ def fire_config(**restoration) -> ExperimentConfig:
         "components": {
             "hazard": {"model": "fire_footprints", "params": {"set_id": "fires", "skip_edge_classes": ["backhaul_logical"]}},
             "fragility": {"model": "lognormal_library", "params": {"library": "configs/fragility/wildfire_v1.yaml"}},
-            "dependency": {"model": "proximity_softmax", "params": {"rules": "knowledge/dependency_rules.yaml"}},
+            "dependency": {"model": "proximity_softmax", "params": {"rules": "configs/dependencies/synthetic_v1.yaml"}},
             "service": {"default": {"model": "connectivity"}},
             "propagation": {"model": "topological_temporal"},
             "restoration": {"model": "independent_repair", "params": restoration},

@@ -25,6 +25,8 @@ from resilink.io.paths import load_yaml, resolve
 from resilink.io.release import list_releases
 from resilink.io.results import ResultsStore
 from resilink.knowledge.corpus import quote_found
+from resilink.knowledge.evidence import RULES_FILE, convert, cross_checks, fit_prior, load_ledger
+from resilink.knowledge.evidence import check as check_knowledge
 from resilink.knowledge.store import KnowledgeStore, ValueRef
 from resilink.network.compiled import CompiledNetwork, compile_network
 from resilink.ops.registry import OpContext, OpDenied, SideEffect, op
@@ -874,6 +876,7 @@ def evidence_propose(inp: EvidenceIn, ctx: OpContext) -> EvidenceOut:
         raise ValueError("give a value, or a range (low and/or high)")
     if inp.low is not None and inp.high is not None and inp.low > inp.high:
         raise ValueError("low is above high")
+    convert(1.0, inp.unit, quantities[inp.quantity]["unit"])  # state the unit the document uses, if convertible
     ks = _knowledge(ctx)
     pg = ks.page(inp.doc_id, inp.page)
     if pg is None:
@@ -905,6 +908,51 @@ def evidence_list(inp: EvidenceListIn, ctx: OpContext) -> EvidenceListOut:
     cols = ["evidence_id", "quantity", "value", "low", "high", "unit", "conditions", "doc_id", "doc_title", "page",
             "quote", "quote_verified", "status", "reviewer"]
     return EvidenceListOut(evidence=_records(df[cols]))
+
+
+class FitPriorIn(BaseModel):
+    quantity: str = Field(description="A quantity of the evidence vocabulary, e.g. telecom.mobile_site.backup_h")
+    weights: dict[str, float] | None = Field(
+        None, description="evidence_id -> weight (> 0) for the items to mix; every accepted item weighs 1 if omitted")
+
+
+class FitPriorOut(BaseModel):
+    quantity: str
+    unit: str
+    method: str
+    mean: float
+    sd: float
+    cv: float
+    spec: dict[str, Any] = Field(description="The distribution as a rule writes it (rounded)")
+    components: list[dict[str, Any]] = Field(description="Each item: evidence_id, weight, interval in the unit")
+    rules: list[dict[str, Any]] = Field(description="Rules whose backup is fitted on this quantity, and whether their "
+                                                    "numbers match their own evidence and weights")
+    cross_checks: list[dict[str, Any]] = Field(
+        description="This fit's share of the population above a threshold against accepted evidence on such shares "
+                    "(may come from another territory: information, not a failure)")
+    assumptions: list[str]
+
+
+@op("evidence.fit_prior", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
+def evidence_fit_prior(inp: FitPriorIn, ctx: OpContext) -> FitPriorOut:
+    """Fit a quantity's distribution (e.g. the backup autonomy of mobile sites) from the accepted evidence in git
+    (knowledge/evidence/accepted/), by method interval_mixture@1 (A-EVD-01): each item is a uniform range, items are
+    mixed with the weights given, and a gamma matches the mixture's mean and spread. Call to see what prior the
+    evidence supports, or what other weights would give. Changing a rule stays a human-reviewed change in git."""
+    fit = fit_prior(inp.quantity, inp.weights)
+    rep = check_knowledge()
+    rules = []
+    for r in load_yaml(RULES_FILE)["rules"]:
+        f = (r.get("backup_h") or {}).get("fit")
+        if f and f.get("quantity") == inp.quantity:
+            rules.append({"rule_id": r["id"], "weights": f.get("weights", {}),
+                          "matches": r["id"] in rep.fits and not any(p.startswith(f"{r['id']}:") for p in rep.problems)})
+    return FitPriorOut(quantity=fit.quantity, unit=fit.unit, method=fit.method, mean=round(fit.mean, 4),
+                       sd=round(fit.sd, 4), cv=round(fit.cv, 4), spec=fit.spec(),
+                       components=[{"evidence_id": c.evidence_id, "weight": c.weight, "low": round(c.low, 4),
+                                    "high": round(c.high, 4)} for c in fit.components],
+                       rules=rules, cross_checks=cross_checks(fit.quantity, fit.spec(), load_ledger()),
+                       assumptions=list(_quantities()[inp.quantity].get("assumptions", [])))
 
 
 class FindingIn(BaseModel):

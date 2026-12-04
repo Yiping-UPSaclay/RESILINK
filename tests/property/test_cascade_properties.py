@@ -28,7 +28,7 @@ def _model(net) -> TopologicalTemporalCascade:
 
 
 def _rules():
-    return load_rules(resolve("knowledge/dependency_rules.yaml"))
+    return load_rules(resolve("configs/dependencies/synthetic_v1.yaml"))
 
 
 @SETTINGS

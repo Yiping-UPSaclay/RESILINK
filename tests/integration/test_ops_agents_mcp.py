@@ -201,3 +201,23 @@ def test_fire_forecast_op_serves_the_staged_forecast(portal, tmp_path):
     assert day.lead_day == 1 and day.stations == 1 and day.core_median_fwi == pytest.approx(a.fwi, abs=0.06)
     assert a.rain == 3.0 and (a.rain_hours_observed, a.rain_hours_forecast) == (0, 24) and day.official_level is None
     assert len(out.stations) == 2 and out.skipped == {}
+
+
+def test_fit_prior_op_fits_the_accepted_evidence_in_git(monkeypatch, tmp_path):
+    from resilink.knowledge import evidence
+    from resilink.knowledge.evidence import LedgerEvidence, LedgerFile, write_ledger_file
+
+    q = "telecom.mobile_site.backup_h"
+    base = {"doc_id": "doc", "page": 1, "quote": "a verbatim quote", "reviewer": "human:test",
+            "reviewed_on": "2026-12-03"}
+    write_ledger_file(LedgerFile(quantity=q, unit="h", evidence=[
+        LedgerEvidence(evidence_id="ev-000000000a", value=3.0, unit="h", **base),
+        LedgerEvidence(evidence_id="ev-000000000b", high=20.0, unit="min", **base)]), tmp_path)
+    monkeypatch.setattr(evidence, "ledger_dir", lambda root=None: tmp_path / evidence.LEDGER_DIR)
+    agent = make_context("agent:experimenter", tier=Tier.PUBLIC, autonomy=SideEffect.READ, record=False)
+    out = call("evidence.fit_prior", {"quantity": q, "weights": {"ev-000000000a": 1, "ev-000000000b": 3}}, agent).output
+    assert out.unit == "h" and out.spec["family"] == "gamma" and out.assumptions == ["A-TEL-01"]
+    assert out.mean == pytest.approx((3.0 + 3 * (1 / 6)) / 4, abs=1e-4)
+    assert [c["high"] for c in out.components] == [3.0, pytest.approx(1 / 3, abs=1e-4)]
+    with pytest.raises(Exception, match="no accepted evidence"):
+        call("evidence.fit_prior", {"quantity": "telecom.exchange.backup_h"}, agent)

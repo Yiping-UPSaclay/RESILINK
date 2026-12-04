@@ -9,13 +9,20 @@ assumptions:
     grade: C
     sensitivity: true
     evidence_ids: []
-  - id: A-TEL-01
-    title: Mobile site battery autonomy
-    statement: Backup autonomy of mobile sites ~ gamma(mean 2 h, cv 0.5), scaled by the experiment's backup_scale prior.
-    rationale: Placeholder pending evidence extraction from ARCEP / operator / post-event reports (Evidence Curator).
+  - id: A-EVD-01
+    title: From accepted evidence to a prior (interval mixture)
+    statement: Each accepted piece of evidence is a uniform distribution over what its document states (a point value is a point, "up to x" is 0 to x); the items are mixed with the weights a reviewer sets in the rule, and a gamma distribution matches the mixture's mean and standard deviation (a fixed value when the spread is zero).
+    rationale: Recomputable from the ledger in git (resilink knowledge check). Weights record a human judgement of source quality (recency, primary statement or citation, scope). Disagreement between sources is counted as variation between sites, which widens the distribution instead of picking one source.
     grade: C
     sensitivity: true
     evidence_ids: []
+  - id: A-TEL-01
+    title: Mobile site battery autonomy
+    statement: Backup autonomy of mobile sites ~ gamma(mean 0.875 h, cv 1.405), fitted by A-EVD-01 from Orange's "up to 20 min" (2022, weight 3) and CGEDD's "3 hours" (2006, weight 1), scaled by the experiment's backup_scale prior. About 71 % of sites last less than 1 h.
+    rationale: French statements only, the recent operator statement weighted above an old generic one (reviewer's choice, 2026-12-03). Neither is a measurement; the UK measurement (Ofcom 2025, data of October 2024 - about 20 % of sites at least 1 h, 5 % at least 6 h) is kept as a cross-check, not fitted. Replaced the Sprint 0 placeholder gamma(mean 2 h, cv 0.5).
+    grade: B
+    sensitivity: true
+    evidence_ids: [ev-8da41a70d5, ev-b01540918b]
   - id: A-TEL-02
     title: Exchange backup autonomy
     statement: Core telecom exchanges have batteries plus generators, autonomy ~ gamma(mean 8 h, cv 0.3).

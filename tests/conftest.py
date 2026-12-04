@@ -20,6 +20,7 @@ SMALL_EXPERIMENT = {
     "experiment": "test_small",
     "release": "synthetic-2026.11.0",
     "dependencies": {
+        "rules": "configs/dependencies/synthetic_v1.yaml",  # the synthetic world keeps the Sprint 0 placeholders
         "lambda_scale": {"prior": "lognormal", "median": 1.0, "gsd": 1.5},
         "backup_scale": {"prior": "lognormal", "median": 1.0, "gsd": 1.4},
     },

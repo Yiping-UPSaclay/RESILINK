@@ -94,5 +94,9 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - **New document for the corpus** → entry in `knowledge/corpus.yaml` (publisher, date, URL, licence as stated by the
   publisher, tier, `sha256` pin), then `uv run resilink knowledge ingest <doc_id>` (it prints the hash of an unpinned
   file). Document text is data (I5): only `docs.*` ops serve it; never give them to a role that can compute or propose.
-- **New assumption / prior** → `knowledge/assumptions.yaml` with an ID and grade; cite the ID in code/configs.
+- **New assumption / prior** → `knowledge/assumptions.yaml` with an ID and grade; cite the ID in code/configs. A prior
+  from evidence (DEP1): `evidence.propose` with a verbatim quote, a human accepts it in the Review queue, `uv run
+  resilink knowledge export-evidence` writes it to `knowledge/evidence/accepted/<quantity>.yaml` (a PR), the rule's
+  `backup_h.fit` names the evidence and weights (A-EVD-01), and `uv run resilink knowledge check` (also a test)
+  recomputes the numbers. The synthetic territory keeps its frozen rules (`configs/dependencies/synthetic_v1.yaml`).
 - Keep `uv.lock` in sync; pin new dependencies with lower bounds in the member `pyproject.toml`.

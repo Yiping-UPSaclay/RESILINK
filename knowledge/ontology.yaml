@@ -28,10 +28,13 @@ mechanisms:
 hazards:
   flood: {im_types: [depth_m]}
   wildfire: {im_types: [burn_probability, fireline_intensity_kw_m]}
-evidence_quantities:  # what evidence may measure: quantity -> meaning, unit, and the assumptions it informs
+evidence_quantities:  # what evidence may measure: quantity -> meaning, unit, the assumptions it informs; share_of: a
+  # share of the population at or above a threshold of another quantity (a cross-check of that quantity's prior)
   telecom.mobile_site.backup_h: {text: Battery autonomy of mobile sites, unit: h, assumptions: [A-TEL-01]}
   telecom.exchange.backup_h: {text: Autonomy of core telecom sites, unit: h, assumptions: [A-TEL-02]}
   telecom.aggregation.backup_h: {text: Autonomy of aggregation and backhaul equipment, unit: h, assumptions: [A-TEL-03]}
+  telecom.mobile_site.share_backup_1h: {text: Share of mobile sites whose backup lasts at least 1 h, unit: share, assumptions: [A-TEL-01], share_of: {quantity: telecom.mobile_site.backup_h, at_least: 1.0}}
+  telecom.mobile_site.share_backup_6h: {text: Share of mobile sites whose backup lasts at least 6 h, unit: share, assumptions: [A-TEL-01], share_of: {quantity: telecom.mobile_site.backup_h, at_least: 6.0}}
   telecom.mobile_site.power_cause_share: {text: Share of mobile-site outages caused by a loss of power supply, unit: share, assumptions: [A-TEL-01, A-SVC-02]}
   telecom.mobile_site.self_restart_share: {text: Share of mobile sites that restart without a site visit when power returns, unit: share, assumptions: [A-REP-01]}
   elec.sub_mv_lv.flood_depth_threshold_m: {text: Water depth at which MV/LV substations fail, unit: m, assumptions: [A-FRAG-01]}

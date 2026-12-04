@@ -1,0 +1,20 @@
+# Accepted evidence for telecom.mobile_site.self_restart_share (Share of mobile sites that restart without a site visit when power returns, in share).
+# Exported from the Review queue by `resilink knowledge export-evidence`; each item was accepted by the
+# reviewer named. Quotes are verbatim from the pinned document page (knowledge/corpus.yaml).
+quantity: telecom.mobile_site.self_restart_share
+unit: share
+evidence:
+- evidence_id: ev-1e5482f4cd
+  value: null
+  low: 80.0
+  high: 85.0
+  unit: '%'
+  conditions: Orange mobile antennas after a load-shedding cut, as cited in a deputy's written question (2022).
+  doc_id: an.qe16-4356
+  page: 1
+  quote: Une fois le courant de nouveau disponible, entre 80 % et 85 % des antennes se remettront automatiquement
+    en route, mais le reste des antennes-relais nécessiterait l'intervention d'un technicien
+  proposed_by: agent:claude-code
+  reviewer: human:Yiping
+  reviewed_on: '2026-12-03'
+  note: ''
