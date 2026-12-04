@@ -9,7 +9,7 @@ import streamlit as st
 
 from lib import style
 from lib.context import get_context
-from lib.objects import open_object, run_op
+from lib.objects import clicked, open_object, run_op
 
 LIMIT = 200
 
@@ -66,17 +66,30 @@ with left:
         st.caption("Select a row to open the object.")
 if right is not None:
     with right:
-        pts = pd.DataFrame([{"lon": o.get("lon"), "lat": o.get("lat"), "title": o["title"],
-                             "layer": o["summary"].get("layer")} for o in res.objects]).dropna(subset=["lon", "lat"])
+        pts = pd.DataFrame([{"lon": o.get("lon"), "lat": o.get("lat"), "title": o["title"], "id": o["id"],
+                             "release": o.get("release"), "layer": o["summary"].get("layer")}
+                            for o in res.objects]).dropna(subset=["lon", "lat"])
         if len(pts):
             pts["color"] = [[*style.SYSTEM_COLORS.get(str(x), style.COMMUNE_COLOR), 220] for x in pts["layer"]]
             view = pdk.ViewState(latitude=float(pts["lat"].mean()), longitude=float(pts["lon"].mean()), zoom=8)
-            st.pydeck_chart(pdk.Deck(layers=[pdk.Layer("ScatterplotLayer", id="explorer-points", data=pts,
-                                                       get_position=["lon", "lat"], get_fill_color="color",
-                                                       radius_min_pixels=3, pickable=True)],
-                                     initial_view_state=view, map_style=None, tooltip={"text": "{title}"}),
-                            key=f"explorer-map-{type_id}")
-            st.caption(f"The {len(pts):,} objects listed, coloured by system.")
+            layers = [pdk.Layer("ScatterplotLayer", id="explorer-points", data=pts, get_position=["lon", "lat"],
+                                get_fill_color="color", radius_min_pixels=4, pickable=True, auto_highlight=True)]
+            if picked is not None and res.objects[picked].get("lon") is not None:  # the row selected in the table
+                sel = pd.DataFrame([{"lon": res.objects[picked]["lon"], "lat": res.objects[picked]["lat"]}])
+                layers.append(pdk.Layer("ScatterplotLayer", id="explorer-selected", data=sel,
+                                        get_position=["lon", "lat"], get_fill_color=[0, 0, 0, 0], stroked=True,
+                                        get_line_color=[20, 20, 20, 255], line_width_min_pixels=3,
+                                        radius_min_pixels=11))
+            ev_map = st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=view, map_style=None,
+                                              tooltip={"text": "{title}"}),
+                                     on_select="rerun", selection_mode="single-object",
+                                     key=f"explorer-map-{type_id}")
+            hit = clicked(ev_map)
+            if hit and hit.get("id") and st.button(f"Open {str(hit['title'])[:60]}", key="explorer-map-open",
+                                                   type="primary"):
+                open_object(type_id, hit["id"], hit.get("release"))
+            st.caption(f"The {len(pts):,} objects listed, coloured by system. Click a point to open it; the row "
+                       "selected in the table is ringed.")
 facet = next((p for p in t["filters"] if base.facets.get(p)), None)
 if facet:
     counts = pd.DataFrame(res.facets[facet]).rename(columns={"value": facet})
