@@ -1,4 +1,5 @@
 // The lab's read operations over HTTP (apps/api). The workspace has no other access to data.
+import type * as GeoJSON from "geojson";
 
 export interface Ref {
   type: string;
@@ -108,6 +109,76 @@ export interface DependencySource {
 export interface DependencyComparison {
   total: { same: number; changed: number; only_a: number; only_b: number };
   other_first_choice: number;
+}
+
+/** A run of the lab, and what it says about places (ADR-0013). */
+export interface Run {
+  run_id: string;
+  experiment: string;
+  release: string;
+  created: string | null;
+  hazards: string[];
+  scenarios: number;
+  worlds: number | null;
+  maturity: string | null;
+}
+
+export interface Band {
+  value: number;
+  p05: number | null;
+  p95: number | null;
+}
+
+export interface Scenario {
+  scenario_id: string;
+  title: string;
+  hazard: string | null;
+  event: boolean; // a past event, rather than a return period
+  return_period_y: number | null;
+  annual_rate: number | null;
+  area_ha: number | null;
+  loss: Record<string, Band>;
+}
+
+export type MeasureId = "p_disruption" | "mean_outage_h" | "people_hours";
+
+export interface Measure {
+  id: MeasureId;
+  label: string;
+  unit: string;
+  breaks: number[];
+}
+
+export interface RunScenarios {
+  run_id: string;
+  release: string;
+  experiment: string;
+  maturity: string | null;
+  finished_at: string | null;
+  worlds: number | null;
+  systems: string[];
+  unit: string;
+  disruption_h: number;
+  costliest: string;
+  scenarios: Scenario[];
+  year: Record<string, Band> | null;
+  measures: { scenario: Measure[]; year: Measure[] };
+}
+
+export type Level = "commune" | "cell";
+
+export type PlaceResult = { id: string; commune: string; name: string; people: number } & Record<MeasureId, number | null>;
+
+export interface PlaceResults {
+  affected: number;
+  total_people_hours: number;
+  places: PlaceResult[];
+}
+
+export interface ResultsMap {
+  affected: number;
+  bounds: [number, number, number, number] | null;
+  features: GeoJSON.FeatureCollection;
 }
 
 export interface FindGroup {

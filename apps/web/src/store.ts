@@ -1,7 +1,7 @@
 // One state for every panel: what is explored (a type, words, filters) and what is selected. The list, map, graph,
 // table and object panel all read it, so choosing something in one shows it in the others.
 import { create } from "zustand";
-import type { Ref } from "./api";
+import type { MeasureId, Ref } from "./api";
 
 export type View = "map" | "graph" | "table";
 export type Filters = Record<string, string[]>;
@@ -17,7 +17,13 @@ export interface Place extends Exploration {
   view: View;
   selected: Ref | null;
   links: string; // the dependency source the links come from; empty: the approved one
+  run: string; // the run whose results are shown; empty: none
+  scenario: string; // one of its scenarios, or YEAR; empty: the costliest
+  system: string;
+  measure: MeasureId;
 }
+
+export const YEAR = "annual"; // an average year, among the scenarios of a run
 
 interface Workspace extends Place {
   clearance: string;
@@ -34,6 +40,8 @@ interface Workspace extends Place {
   setView: (view: View) => void;
   setRelease: (release: string) => void;
   setLinks: (links: string) => void;
+  showRun: (run: string, release: string) => void;
+  showResults: (what: Partial<Pick<Place, "run" | "scenario" | "system" | "measure">>) => void;
   setClearance: (clearance: string) => void;
   toggleDark: () => void;
   go: (place: Partial<Place>) => void;
@@ -52,6 +60,12 @@ export function toHash(p: Place): string {
   if (p.query) q.set("q", p.query);
   if (p.view !== "map") q.set("view", p.view);
   if (p.links) q.set("links", p.links);
+  if (p.run) {
+    q.set("run", p.run);
+    if (p.scenario) q.set("scenario", p.scenario);
+    q.set("system", p.system);
+    q.set("measure", p.measure);
+  }
   for (const [property, values] of Object.entries(p.filters)) for (const v of values) q.append(`f.${property}`, v);
   if (p.selected) {
     q.set("open", `${p.selected.type}:${p.selected.id}`);
@@ -72,6 +86,14 @@ export function fromHash(hash: string): Partial<Place> {
   if (view === "graph" || view === "table" || view === "map") place.view = view;
   const links = q.get("links");
   if (links) place.links = links;
+  const run = q.get("run");
+  if (run) {
+    place.run = run;
+    place.scenario = q.get("scenario") ?? "";
+    place.system = q.get("system") ?? "elec";
+    const measure = q.get("measure");
+    if (measure === "p_disruption" || measure === "mean_outage_h" || measure === "people_hours") place.measure = measure;
+  }
   const filters: Filters = {};
   for (const [k, v] of q) if (k.startsWith("f.")) (filters[k.slice(2)] ??= []).push(v);
   if (Object.keys(filters).length) place.filters = filters;
@@ -79,7 +101,7 @@ export function fromHash(hash: string): Partial<Place> {
   const cut = open?.indexOf(":") ?? -1;
   if (open && cut > 0) {
     const t = open.slice(0, cut);
-    const scoped = t === "asset" || t === "line" || t === "hazard_scenario";
+    const scoped = ["asset", "line", "commune", "hazard_scenario"].includes(t);
     place.selected = { type: t, id: open.slice(cut + 1), release: q.get("openRelease") ?? (scoped ? release : null) };
   }
   return place;
@@ -100,7 +122,7 @@ const remember = (key: string, value: string) => {
   }
 };
 
-export const useWorkspace = create<Workspace>((set) => ({
+export const useWorkspace = create<Workspace>((set, get) => ({
   release: "",
   clearance: "internal",
   type: "asset",
@@ -109,6 +131,10 @@ export const useWorkspace = create<Workspace>((set) => ({
   view: "map",
   selected: null,
   links: "",
+  run: "",
+  scenario: "",
+  system: "elec",
+  measure: "mean_outage_h",
   hovered: null,
   past: [],
   future: [],
@@ -148,9 +174,14 @@ export const useWorkspace = create<Workspace>((set) => ({
   hover: (hovered) => set((s) => (hovered === s.hovered || sameRef(hovered, s.hovered) ? {} : { hovered })),
   setView: (view) => set({ view }),
   setRelease: (release) =>
-    set((s) => ({ release, filters: {}, links: "", past: [], future: [], selected: s.selected?.release ? null : s.selected })),
+    set((s) => ({ release, filters: {}, links: "", run: "", scenario: "", past: [], future: [], selected: s.selected?.release ? null : s.selected })),
   setLinks: (links) => set({ links }),
-  setClearance: (clearance) => set({ clearance, selected: null, links: "", past: [], future: [] }),
+  showRun: (run, release) => {
+    if (release !== get().release) get().setRelease(release); // a run speaks of the data it was made on
+    set({ run, scenario: "" });
+  },
+  showResults: (what) => set(what),
+  setClearance: (clearance) => set({ clearance, selected: null, links: "", run: "", scenario: "", past: [], future: [] }),
   toggleDark: () =>
     set((s) => {
       remember("resilink.dark", s.dark ? "0" : "1");

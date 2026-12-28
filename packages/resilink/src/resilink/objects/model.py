@@ -20,11 +20,14 @@ class SourceBinding(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: SourceKind
     table: str | None = None  # release_table only
+    where: dict[str, str] = Field(default_factory=dict)  # release_table only: the rows that are this kind of thing
 
     @model_validator(mode="after")
     def _table(self) -> SourceBinding:
         if (self.kind == "release_table") != (self.table is not None):
             raise ValueError("a release_table binding names its table, and only it does")
+        if self.where and self.table is None:
+            raise ValueError("only a release_table binding chooses rows")
         return self
 
 
@@ -58,7 +61,7 @@ class ObjectType(BaseModel):
         for p in (self.class_property, self.place_property):
             if p and p not in self.properties:
                 raise ValueError(f"{p!r} titles the object but is not a property")
-        if self.row_tier and self.row_tier not in self.properties:
+        if self.row_tier not in (None, "tier", *self.properties):  # "tier": the column every object has
             raise ValueError(f"row_tier {self.row_tier!r} is not a property")
         return self
 

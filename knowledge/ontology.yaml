@@ -77,7 +77,7 @@ object_types:
     title: name
     class_property: class
     place_property: commune
-    properties: [layer, class, commune, operator, voltage_kv, status, name, is_source, confidence, primary_source, pos_uncertainty_m, in_core]
+    properties: [layer, class, commune, operator, voltage_kv, status, name, is_source, confidence, primary_source, pos_uncertainty_m, in_core, commune_code]
     search: [rid, name, operator, commune]
     filters: [layer, class, commune, status, in_core, primary_source]
     geometry: true
@@ -91,20 +91,32 @@ object_types:
     title: name
     class_property: class
     place_property: commune
-    properties: [layer, class, commune, voltage_kv, length_m, name, src_rid, dst_rid, aerial_share, confidence, primary_source, in_core]
+    properties: [layer, class, commune, voltage_kv, length_m, name, src_rid, dst_rid, aerial_share, confidence, primary_source, in_core, commune_code]
     search: [rid, name, commune]
     filters: [layer, class, commune, in_core, primary_source]
     geometry: true
     tier: internal
+  commune:
+    label: Commune
+    description: A municipality, with its people, its assets and what a run says happens there.
+    source: {kind: release_table, table: admin_areas, where: {level: commune}}
+    scope: release
+    key: code
+    title: name
+    properties: [name, population, census_date, area_km2, in_core, code]
+    search: [name, code]
+    filters: [in_core]
+    geometry: true
+    tier: public
   hazard_scenario:
     label: Hazard scenario
     description: A flood scenario of a return-period set, or a past fire of an event catalogue.
     source: {kind: release_table, table: hazard_scenarios}
     scope: release
     key: scenario_id
-    title: scenario_id
-    properties: [hazard, set_id, set_kind, return_period_y, annual_rate, im_type, im_unit, generator, season, fire_start, fire_end, area_ha, commune]
-    search: [scenario_id, set_id, commune]
+    title: name
+    properties: [name, hazard, set_id, set_kind, return_period_y, annual_rate, im_type, im_unit, generator, season, fire_start, fire_end, area_ha, commune]
+    search: [scenario_id, name, set_id, commune]
     filters: [hazard, set_id, set_kind, season]
     tier: public
   release:
@@ -127,6 +139,7 @@ object_types:
     search: [run_id, experiment, release]
     filters: [experiment, release, maturity]
     tier: public
+    row_tier: tier
   benchmark_score:
     label: Benchmark score
     description: A run scored against an observed event (proving ground).
@@ -137,6 +150,7 @@ object_types:
     search: [score_id, benchmark]
     filters: [benchmark, release]
     tier: internal
+    row_tier: tier
   source:
     label: Data source
     description: An open-data source of the register (configs/sources.yaml), fetched behind a drift gate.
@@ -216,6 +230,9 @@ link_types:
   line_to: {from: line, to: asset, key: dst_rid, label: to, reverse_label: lines to it}
   relies_on: {from: asset, to: asset, resolver: dependency_candidates, label: relies on, reverse_label: supports}
   asset_rules: {from: asset, to: rule, resolver: rules_of_class, label: dependency rules, reverse_label: assets it applies to}
+  asset_commune: {from: asset, to: commune, key: commune_code, label: commune, reverse_label: assets in it}
+  line_commune: {from: line, to: commune, key: commune_code, label: commune, reverse_label: lines in it}
+  commune_release: {from: commune, to: release, resolver: scope_release, label: release, reverse_label: communes, lineage: true}
   asset_release: {from: asset, to: release, resolver: scope_release, label: release, reverse_label: assets, lineage: true}
   line_release: {from: line, to: release, resolver: scope_release, label: release, reverse_label: lines, lineage: true}
   scenario_release: {from: hazard_scenario, to: release, resolver: scope_release, label: release, reverse_label: hazard scenarios, lineage: true}

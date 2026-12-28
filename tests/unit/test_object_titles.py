@@ -40,11 +40,12 @@ def test_an_operator_given_as_the_name_is_not_a_title():
 
 
 def test_each_point_gets_its_commune_and_none_at_sea():
-    areas = gpd.GeoDataFrame({"level": ["commune", "commune", "departement"], "name": ["A", "B", "D"]},
+    areas = gpd.GeoDataFrame({"level": ["commune", "commune", "departement"], "name": ["A", "B", "D"], "code": ["01", "02", "9"]},
                              geometry=[box(0, 0, 1, 1), box(1, 0, 2, 1), box(0, 0, 2, 1)], crs=2154)
     pts = gpd.GeoSeries([Point(1.5, 0.5), Point(9, 9), Point(0.5, 0.5)], index=[7, 3, 5], crs=2154)
     got = _commune_of(pts, areas)
-    assert got.index.tolist() == [7, 3, 5] and got[7] == "B" and got[5] == "A" and pd.isna(got[3])
+    assert got.index.tolist() == [7, 3, 5] and got.loc[7].tolist() == ["B", "02"] and got.loc[5].tolist() == ["A", "01"]
+    assert got.loc[3].isna().all()
 
 
 def test_the_store_waits_for_a_busy_file_then_gives_up(tmp_path, monkeypatch):
@@ -105,3 +106,15 @@ def test_a_table_asked_for_twice_at_once_is_built_once():
     with ThreadPoolExecutor(8) as pool:
         assert list(pool.map(build, ["a"] * 8)) == ["A"] * 8
     assert built == ["a"]
+
+
+def test_a_release_without_a_table_has_no_object_of_that_kind(tmp_path):
+    from resilink.io.release import publish_release
+    from resilink.objects.data import frame
+    from resilink.synthetic import ensure_synthetic_release
+
+    nodes = ensure_synthetic_release().read("nodes")
+    publish_release("bare-2026.12.0", {"nodes": (nodes, "internal")}, territory={"id": "bare"}, qa={"status": "pass"},
+                    root=tmp_path)
+    for kind in ("commune", "line", "hazard_scenario"):
+        assert len(frame(load_ontology().type(kind), "bare-2026.12.0", tmp_path)) == 0

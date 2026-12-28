@@ -44,6 +44,7 @@ class OpSpec:
     min_tier: Tier
     cost_hint: str
     fn: Callable[[Any, OpContext], BaseModel]
+    keep_output: bool = True  # False: shapes for a map; the call log keeps the answer's hash, not its megabytes
 
     @property
     def tool_name(self) -> str:
@@ -153,7 +154,7 @@ REGISTRY = Registry()
 
 
 def op(name: str, *, side_effect: SideEffect, min_tier: Tier | str = Tier.PUBLIC, cost_hint: str = "s",
-       summary: str | None = None) -> Callable[[Callable[..., BaseModel]], Callable[..., BaseModel]]:
+       summary: str | None = None, keep_output: bool = True) -> Callable[[Callable[..., BaseModel]], Callable[..., BaseModel]]:
     def deco(fn: Callable[..., BaseModel]) -> Callable[..., BaseModel]:
         hints = get_type_hints(fn)
         params = [h for k, h in hints.items() if k != "return"]
@@ -166,6 +167,7 @@ def op(name: str, *, side_effect: SideEffect, min_tier: Tier | str = Tier.PUBLIC
             min_tier=Tier.parse(min_tier),
             cost_hint=cost_hint,
             fn=fn,
+            keep_output=keep_output,
         ))
         return fn
     return deco

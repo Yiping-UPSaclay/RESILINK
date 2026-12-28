@@ -12,6 +12,7 @@ from dataclasses import dataclass
 import streamlit as st
 
 from lib.session import TIERS, allowed
+from resilink.domain.vocab import Tier
 from resilink.io.paths import data_root
 from resilink.io.release import list_releases
 from resilink.io.results import ResultsStore
@@ -50,9 +51,9 @@ def releases() -> list[str]:
 
 
 @st.cache_data(ttl=30, show_spinner=False)
-def runs_of(release_id: str) -> list[dict]:
-    """Finished runs on a release, latest first."""
-    runs = [r for r in ResultsStore().list_runs() if r["release"] == release_id]
+def runs_of(release_id: str, clearance: str) -> list[dict]:
+    """Finished runs on a release that may be named at this clearance, latest first."""
+    runs = [r for r in ResultsStore().visible_runs(Tier.parse(clearance)) if r["release"] == release_id]
     return sorted(runs, key=lambda r: r["created"] or "", reverse=True)
 
 
@@ -75,7 +76,7 @@ def _settle() -> None:
     # values change only when they must: after the widgets exist (a page calling get_context), Streamlit refuses it
     if ss.get("release") not in opts and ss.get("release") != (want := opts[0] if opts else None):
         ss["release"] = want
-    runs = [r["run_id"] for r in runs_of(ss["release"])] if ss.get("release") else []
+    runs = [r["run_id"] for r in runs_of(ss["release"], ss["clearance"])] if ss.get("release") else []
     if "run_request" in ss:
         ss["run"] = ss.pop("run_request")
     if ss.get("run") not in [*runs, NO_RUN]:
@@ -97,7 +98,7 @@ def context_bar() -> Context:
                      help="Layers and results above your clearance are hidden, and listed as hidden.")
         st.selectbox("Territory release", opts, key="release",
                      format_func=lambda r: f"{r} (test territory)" if r.startswith("synthetic-") else r)
-        runs = runs_of(st.session_state["release"]) if st.session_state["release"] else []
+        runs = runs_of(st.session_state["release"], st.session_state["clearance"]) if st.session_state["release"] else []
         labels = {r["run_id"]: f"{r['run_id']} · {r['experiment']}" for r in runs}
         st.selectbox("Run", [*labels, NO_RUN], key="run", format_func=lambda r: labels.get(r, r),
                      help="The experiment whose results the analysis pages show.")

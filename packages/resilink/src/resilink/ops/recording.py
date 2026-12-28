@@ -9,12 +9,13 @@ from pydantic import BaseModel
 
 from resilink.domain.vocab import Tier
 from resilink.knowledge.store import KnowledgeStore
-from resilink.ops.registry import OpContext, SideEffect
+from resilink.ops.registry import REGISTRY, OpContext, SideEffect
 
 
 def knowledge_recorder(ks: KnowledgeStore) -> Callable[[str, BaseModel, BaseModel, OpContext], str]:
     def record(name: str, inp: BaseModel, out: BaseModel, ctx: OpContext) -> str:
-        return ks.record_call(name, inp, out, ctx.principal, ctx.session_id)
+        return ks.record_call(name, inp, out, ctx.principal, ctx.session_id, ctx.tier.label,
+                              keep_output=REGISTRY.get(name).keep_output)
 
     return record
 

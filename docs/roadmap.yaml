@@ -71,7 +71,8 @@ phases:
       - { id: E5b, name: "Ensembles, data-need check, composition report of defaulted couplings", status: not_started, criteria: [ADR-0008/AC4, ADR-0008/AC5] }
       - { id: E6, name: "Declared tables, weighted reducers, model-uncertainty breakdown, observations", status: not_started, criteria: [ADR-0008/AC4] }
       - { id: DEP2, name: "Dependency sources (ADR-0012), first step of P2b: links between systems from rules, an imported file (rules or links), any installed model or a past run; model known_links (stated links replace inferred ones); resilink dependencies list/check/import; ops network.dependency_sources and network.compare_dependencies; the workspace's Links from button; compressor stations need electricity for their auxiliaries (R-GAS-03) and Saint-Martin-de-Crau is stated to run on gas turbines", status: done, done_on: 2026-12-28, criteria: [ADR-0012/AC1, ADR-0012/AC2, ADR-0012/AC3, ADR-0012/AC4, ADR-0012/AC5] }
-      - { id: P2b, name: "Monte Carlo risk, sensitivity, interventions, in the workspace (scenario bar, results on the map)", status: in_progress }
+      - { id: RES1, name: "Results on the map (ADR-0013), second step of P2b: the scenario bar (run, scenario, system, measure), results by commune and 200 m square for one scenario or an average year, most affected communes, communes as objects with what a run says there; ops experiments.run_scenarios, results_by_place and results_map; restricted runs stay restricted wherever runs are read", status: done, done_on: 2026-12-28, criteria: [ADR-0013/AC1, ADR-0013/AC2, ADR-0013/AC3, ADR-0013/AC4] }
+      - { id: P2b, name: "Monte Carlo risk, sensitivity, interventions, in the workspace (results done, RES1; sensitivity and interventions remain)", status: in_progress }
       - { id: P2c, name: "Copilot, Experimenter, Analyst, Reviewer, ViewSpecs, Curator priors", status: not_started }
       - { id: P2d, name: "Integration assistant (plugins from students' code)", status: not_started }
       - { id: P2e, name: "First thesis model integrated (L2)", status: not_started }
@@ -125,6 +126,10 @@ acceptance:
   - { id: ADR-0012/AC3, kind: goal, text: "A link stated in a document replaces only what the rules inferred for that asset", test: tests/acceptance/test_adr0012.py::test_ac3_a_stated_link_replaces_only_what_was_inferred_for_that_asset }
   - { id: ADR-0012/AC4, kind: guard, text: "Restricted links are neither named nor served below their clearance, and a run cannot make them public", test: tests/acceptance/test_adr0012.py::test_ac4_restricted_links_stay_restricted }
   - { id: ADR-0012/AC5, kind: goal, text: "Every panel of the workspace follows the chosen source of links (in a real browser)", test: tests/acceptance/test_adr0012.py::test_ac5_every_panel_of_the_workspace_follows_the_choice }
+  - { id: ADR-0013/AC1, kind: goal, text: "Results by commune and by square add up to the run's stored losses, for every scenario, system and the average year", test: tests/acceptance/test_adr0013.py::test_ac1_what_the_map_shows_adds_up_to_the_stored_results }
+  - { id: ADR-0013/AC2, kind: guard, text: "An average year that does not add up to the stored expected annual loss is not shown", test: tests/acceptance/test_adr0013.py::test_ac2_a_year_that_does_not_add_up_is_not_shown }
+  - { id: ADR-0013/AC3, kind: guard, text: "Results by place need internal clearance on a real territory, a restricted run's are refused, and no asset is named", test: tests/acceptance/test_adr0013.py::test_ac3_results_keep_their_clearance }
+  - { id: ADR-0013/AC4, kind: goal, text: "The scenario bar, the map and the object panel show the same result, and the address keeps the choice (in a real browser)", test: tests/acceptance/test_adr0013.py::test_ac4_the_bar_the_map_and_the_panel_show_the_same_result }
 
 budgets:
   demo_runtime_s: { note: "ADR-0008: within +15 % of Sprint 0, judged by paired A/B runs against main on the same machine (absolute times vary with machine load). E3: +2-4 % (main 22.7/26.5 s vs E3 23.1/27.5 s, 2026-11-25)" }

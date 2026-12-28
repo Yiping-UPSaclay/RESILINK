@@ -12,10 +12,20 @@ from typing import Any
 
 import pandas as pd
 
+from resilink.domain.vocab import Tier
 from resilink.io import geoparquet as gpq
 from resilink.io.atomic import rename_dir
 from resilink.io.hashing import canonical_json, sha256_file
 from resilink.io.paths import data_root
+
+
+def run_tier(manifest: dict[str, Any]) -> Tier:
+    """The clearance the results of a run need: what its experiment says (``outputs.tier``), but public on the synthetic
+    territory unless it is restricted. A restricted run is not even named below that clearance. Asset-level tables of a
+    real territory need more (ADR-0005)."""
+    tier = Tier.parse(manifest.get("tier") or Tier.RESTRICTED)
+    synthetic = str(manifest.get("release_id", "")).startswith("synthetic-")
+    return Tier.PUBLIC if synthetic and tier < Tier.RESTRICTED else tier
 
 
 class RunWriter:
@@ -71,5 +81,10 @@ class ResultsStore:
         for m in sorted(self.root.glob("run-*/manifest.json")):
             data = json.loads(m.read_text(encoding="utf-8"))
             out.append({"run_id": data["run_id"], "experiment": data["config"]["experiment"],
-                        "release": data["config"]["release"], "created": data.get("finished_at")})
+                        "release": data["config"]["release"], "created": data.get("finished_at"),
+                        "tier": run_tier(data).label})
         return out
+
+    def visible_runs(self, clearance: Tier) -> list[dict[str, Any]]:
+        """The runs that may be named at this clearance: all but the restricted ones."""
+        return [r for r in self.list_runs() if clearance >= Tier.RESTRICTED or r["tier"] != Tier.RESTRICTED.label]

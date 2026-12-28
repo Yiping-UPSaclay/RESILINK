@@ -19,6 +19,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
+from resilink.hazards.naming import scenario_title
 from resilink.io.paths import resolve
 from resilink.objects.model import ONTOLOGY_FILE, ObjectType, load_ontology
 
@@ -73,11 +74,11 @@ def scoped_tier(t: ObjectType, release_id: str | None) -> str:
     return t.tier
 
 
-def _commune_of(pts: gpd.GeoSeries, areas: gpd.GeoDataFrame) -> pd.Series:
-    """The name of the commune each point lies in (None outside every commune, e.g. at sea)."""
-    communes = areas.loc[areas["level"] == "commune", ["name", areas.geometry.name]]
+def _commune_of(pts: gpd.GeoSeries, areas: gpd.GeoDataFrame) -> pd.DataFrame:
+    """Name and code of the commune each point lies in (None outside every commune, e.g. at sea)."""
+    communes = areas.loc[areas["level"] == "commune", ["name", "code", areas.geometry.name]]
     hit = gpd.sjoin(gpd.GeoDataFrame(geometry=pts), communes.to_crs(pts.crs), how="left", predicate="within")
-    return hit["name"][~hit.index.duplicated()].reindex(pts.index).astype(object)
+    return pd.DataFrame(hit.loc[~hit.index.duplicated(), ["name", "code"]]).reindex(pts.index).astype(object)
 
 
 def _kept(maxsize: int) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
@@ -106,11 +107,13 @@ def _release_table(release_id: str, table: str, data: str) -> pd.DataFrame:
         geom = df.geometry
         pts = geom.where(geom.geom_type.isin(["Point"]), geom.representative_point())
         pts = gpd.GeoSeries(pts, crs=df.crs)
-        if "commune" not in df.columns and rel.has("admin_areas"):
-            df["commune"] = _commune_of(pts, rel.read("admin_areas"))
+        if "commune" not in df.columns and table != "admin_areas" and rel.has("admin_areas"):
+            df[["commune", "commune_code"]] = _commune_of(pts, rel.read("admin_areas"))
         pts = pts.to_crs(4326)
         df = pd.DataFrame(df.drop(columns=df.geometry.name))
         df["lon"], df["lat"] = np.round(pts.x.to_numpy(), 6), np.round(pts.y.to_numpy(), 6)
+    if table == "hazard_scenarios":
+        df["name"] = [scenario_title(r) for r in df.to_dict("records")]
     return pd.DataFrame(df)
 
 
@@ -146,9 +149,10 @@ def _runs(root: Path | None) -> pd.DataFrame:
         rows.append({"run_id": r["run_id"], "experiment": r["experiment"], "release": r["release"],
                      "finished_at": m.get("finished_at"), "worlds": m.get("cascade_simulations"),
                      "elapsed_s": m.get("elapsed_s"), "maturity": m.get("maturity"), "outputs_tier": m.get("tier"),
-                     "code_commit": str((m.get("code") or {}).get("commit", ""))[:12]})
+                     "code_commit": str((m.get("code") or {}).get("commit", ""))[:12],
+                     "tier": "restricted" if r["tier"] == "restricted" else "public"})  # what a run is, not its results
     return _newest_first(pd.DataFrame(rows, columns=["run_id", "experiment", "release", "finished_at", "worlds",
-                                                     "elapsed_s", "maturity", "outputs_tier", "code_commit"]),
+                                                     "elapsed_s", "maturity", "outputs_tier", "code_commit", "tier"]),
                          "finished_at")
 
 
@@ -156,10 +160,10 @@ def _scores(root: Path | None) -> pd.DataFrame:
     from resilink.benchmarks import list_scores
 
     rows = [{"score_id": f"{s.benchmark}/{s.run_id}", "benchmark": s.benchmark, "release": s.release_id,
-             "run_id": s.run_id, "computed_at": s.computed_at, "observed": (s.truth or {}).get("observed")}
+             "run_id": s.run_id, "computed_at": s.computed_at, "observed": (s.truth or {}).get("observed"), "tier": s.tier}
             for s in list_scores(root)]
     return _newest_first(pd.DataFrame(rows, columns=["score_id", "benchmark", "release", "run_id", "computed_at",
-                                                     "observed"]), "computed_at")
+                                                     "observed", "tier"]), "computed_at")
 
 
 def _sources() -> pd.DataFrame:
@@ -292,8 +296,11 @@ def _release_frame(type_json: str, release_id: str, data: str, ontology_mtime: f
     """A release never changes, so its finished frame is kept; a changed ontology (class names) builds it again."""
     t = ObjectType.model_validate_json(type_json)
     df = _release_table(release_id, str(t.source.table), data)
-    if not len(df):
-        df = pd.DataFrame(columns=[t.key, *t.properties])
+    if not len(df):  # the release has no such table
+        df = pd.DataFrame(columns=list(dict.fromkeys([t.key, *t.properties])))
+    else:
+        for column, value in t.source.where.items():
+            df = df[df[column] == value]
     return _finish(df, t, scoped_tier(t, release_id))
 
 

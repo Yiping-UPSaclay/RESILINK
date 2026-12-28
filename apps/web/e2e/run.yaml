@@ -1,0 +1,8 @@
+# A small run on the synthetic territory, so the browser tests have results to show (a few seconds).
+schema: 2
+experiment: browser_tests
+release: synthetic-2026.11.0
+design: {sampler: nested_mc, outer: 3, inner: 6, seed: 7, workers: 1}
+components:
+  dependency: {model: proximity_softmax, params: {rules: configs/dependencies/synthetic_v1.yaml}}
+outputs: {keep_traces: 0, tier: internal}

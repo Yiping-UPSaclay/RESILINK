@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS kg_entities (kid VARCHAR PRIMARY KEY, kind VARCHAR, r
     text VARCHAR, attrs_json VARCHAR, tier VARCHAR);
 CREATE TABLE IF NOT EXISTS op_calls (call_id VARCHAR PRIMARY KEY, ts TIMESTAMP, principal VARCHAR,
     session_id VARCHAR, op VARCHAR, input_sha VARCHAR, output_sha VARCHAR, input_json VARCHAR, output_json VARCHAR);
+ALTER TABLE op_calls ADD COLUMN IF NOT EXISTS tier VARCHAR;
 CREATE TABLE IF NOT EXISTS proposals (proposal_id VARCHAR PRIMARY KEY, kind VARCHAR, title VARCHAR,
     payload_json VARCHAR, status VARCHAR, created_at TIMESTAMP, created_by VARCHAR, provenance_id VARCHAR,
     reviewer VARCHAR, decided_at TIMESTAMP, decision_note VARCHAR);
@@ -281,18 +282,29 @@ class KnowledgeStore:
             return con.execute(q + " ORDER BY e.quantity, e.evidence_id", args).df()
 
     # ---- op-call log (grounding targets, I1 / I6) -----------------------------------------------------
-    def record_call(self, op: str, inp: BaseModel, out: BaseModel, principal: str, session_id: str | None) -> str:
+    def record_call(self, op: str, inp: BaseModel, out: BaseModel, principal: str, session_id: str | None,
+                    tier: str = "restricted", keep_output: bool = True) -> str:
+        """Log a call. Without ``keep_output`` only the hash of the answer stays, so no number can cite the call."""
         in_json, out_json = canonical_json(inp), canonical_json(out)
+        kept = out_json if keep_output else "{}"
         call_id = "call-" + uuid.uuid4().hex[:12]
         with self._con() as con:
-            con.execute("INSERT INTO op_calls VALUES (?,?,?,?,?,?,?,?,?)", [
-                call_id, _now(), principal, session_id, op, stable_hash(in_json), stable_hash(out_json), in_json, out_json])
+            con.execute("INSERT INTO op_calls (call_id, ts, principal, session_id, op, input_sha, output_sha, input_json, "
+                        "output_json, tier) VALUES (?,?,?,?,?,?,?,?,?,?)", [
+                call_id, _now(), principal, session_id, op, stable_hash(in_json), stable_hash(out_json), in_json, kept, tier])
         return call_id
 
     def get_call(self, call_id: str) -> dict[str, Any] | None:
         with self._con() as con:
             row = con.execute("SELECT op, output_json FROM op_calls WHERE call_id = ?", [call_id]).fetchone()
         return None if row is None else {"op": row[0], "output": json.loads(row[1])}
+
+    def call_tier(self, call_id: str) -> str:
+        """The clearance of whoever made a call: its answer may hold anything that clearance shows. Calls recorded before
+        clearances were (2026-12-28) count as restricted."""
+        with self._con() as con:
+            row = con.execute("SELECT tier FROM op_calls WHERE call_id = ?", [call_id]).fetchone()
+        return "internal" if row is None else row[0] or "restricted"
 
     # ---- proposals (human gate, I2) ---------------------------------------------------------------------
     def add_proposal(self, kind: str, title: str, payload: dict[str, Any], created_by: str,

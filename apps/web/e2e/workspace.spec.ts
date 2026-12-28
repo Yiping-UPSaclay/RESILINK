@@ -134,3 +134,77 @@ test("ADR-0012: a source says how it differs from the approved one, and can be p
   await expect(title(page)).toContainText("ompressor");
   await expect(page.locator(".object-body")).not.toContainText("Relies on");
 });
+
+const showRun = async (page: Page, hash: string) => {
+  await open(page, hash);
+  await page.getByRole("button", { name: "Run: Show the results of a run" }).click();
+  await page.getByRole("listbox", { name: "Runs" }).getByText("browser_tests").click();
+  await expect(page.locator(".results-legend")).toBeVisible();
+};
+const pointAt = async (page: Page, dx: number, dy: number) => {
+  const box = (await page.locator(".map-canvas").boundingBox())!;
+  const [x, y] = [box.x + box.width / 2 + dx, box.y + box.height / 2 + dy];
+  await page.mouse.move(x - 12, y);
+  await page.mouse.move(x, y, { steps: 3 });
+  return [x, y] as const;
+};
+
+test("ADR-0013: a run's results colour the map; a place says its figures, and opens as the same commune", async ({ page }) => {
+  await showRun(page, "#release=synthetic-2026.11.0&type=commune");
+  await expect(page.getByRole("button", { name: "Scenario: River flood, 1,000 years" })).toBeVisible(); // the costliest first
+  await expect(page.locator(".results-legend")).toContainText("By 200 m square");
+  await page.waitForTimeout(800); // drawn
+  await pointAt(page, 40, 40);
+  await expect(page.locator(".hover-card")).toContainText("200 m square, Commune");
+
+  for (const _ of [1, 2, 3]) await page.locator(".maplibregl-ctrl-zoom-out").click({ delay: 50 });
+  await expect(page.locator(".results-legend")).toContainText("By commune");
+  await page.waitForTimeout(1200);
+  const [x, y] = await pointAt(page, 8, 8);
+  const card = page.locator(".hover-card");
+  const name = await card.locator("strong").innerText();
+  expect(name).toMatch(/^Commune SYN/);
+  const hours = await card.locator("dl > div", { hasText: "Hours without service" }).locator("dd").innerText();
+  await page.mouse.click(x, y);
+  await expect(title(page)).toHaveText(name);
+  await expect(page.locator(".by-system tr", { hasText: "Electricity" }).locator("td").nth(1)).toHaveText(hours);
+});
+
+test("ADR-0013: the scenario, the system and the measure are choices, and the address keeps them", async ({ page }) => {
+  await showRun(page, "#release=synthetic-2026.11.0&type=commune");
+  await page.getByRole("button", { name: /^Scenario:/ }).click();
+  await page.getByLabel("Find a scenario").fill("flood 100");
+  await expect(page.getByRole("listbox", { name: "Scenarios" }).getByRole("option")).toHaveCount(1); // not the 1,000 years
+  await page.getByRole("listbox", { name: "Scenarios" }).getByText("River flood, 100 years").click();
+  await page.getByRole("radio", { name: /Mobile telecom/ }).click();
+  await page.getByLabel("Measure").selectOption({ label: "Chance of disruption" });
+  await expect(page.locator(".results-legend")).toContainText("Mobile telecom: chance of more than 4 h");
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Scenario: River flood, 100 years" })).toBeVisible();
+  await expect(page.locator(".results-legend")).toContainText("Mobile telecom: chance of more than 4 h");
+
+  await page.getByRole("button", { name: /^Scenario:/ }).click();
+  await page.getByRole("listbox", { name: "Scenarios" }).getByText("An average year").click();
+  await expect(page.locator(".system.active")).toContainText("people-hours a year");
+  await expect(page.locator(".results-legend")).toContainText("in an average year"); // no chance for a year: the hours
+  await page.getByRole("button", { name: "Most affected" }).click();
+  const worst = page.locator(".affected tbody tr").first();
+  const name = await worst.locator("td").first().innerText();
+  await worst.click();
+  await expect(title(page)).toHaveText(name);
+});
+
+test("ADR-0013: a run opens like any object, shows its results, and they can be put away", async ({ page }) => {
+  await open(page, "#release=synthetic-2026.11.0&type=run");
+  await expect(page.locator(".results-legend")).toHaveCount(0);
+  await page.locator(".row").first().click();
+  await page.getByRole("button", { name: "Show results" }).click();
+  await expect(page.locator(".results-legend")).toBeVisible();
+  await page.locator(".rail").getByText("Hazards", { exact: true }).click();
+  await page.locator(".row").getByText("River flood, 10 years", { exact: true }).click();
+  await page.getByRole("button", { name: "Show results" }).click();
+  await expect(page.getByRole("button", { name: "Scenario: River flood, 10 years" })).toBeVisible();
+  await page.getByRole("button", { name: "Hide the results" }).click();
+  await expect(page.locator(".results-legend")).toHaveCount(0);
+  expect(page.url()).not.toContain("run=");
+});
