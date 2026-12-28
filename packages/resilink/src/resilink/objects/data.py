@@ -146,9 +146,10 @@ def _runs(root: Path | None) -> pd.DataFrame:
         rows.append({"run_id": r["run_id"], "experiment": r["experiment"], "release": r["release"],
                      "finished_at": m.get("finished_at"), "worlds": m.get("cascade_simulations"),
                      "elapsed_s": m.get("elapsed_s"), "maturity": m.get("maturity"), "outputs_tier": m.get("tier"),
-                     "code_commit": str((m.get("code") or {}).get("commit", ""))[:12]})
+                     "code_commit": str((m.get("code") or {}).get("commit", ""))[:12],
+                     "tier": "restricted" if r["tier"] == "restricted" else "public"})  # what a run is, not its results
     return _newest_first(pd.DataFrame(rows, columns=["run_id", "experiment", "release", "finished_at", "worlds",
-                                                     "elapsed_s", "maturity", "outputs_tier", "code_commit"]),
+                                                     "elapsed_s", "maturity", "outputs_tier", "code_commit", "tier"]),
                          "finished_at")
 
 
@@ -156,10 +157,10 @@ def _scores(root: Path | None) -> pd.DataFrame:
     from resilink.benchmarks import list_scores
 
     rows = [{"score_id": f"{s.benchmark}/{s.run_id}", "benchmark": s.benchmark, "release": s.release_id,
-             "run_id": s.run_id, "computed_at": s.computed_at, "observed": (s.truth or {}).get("observed")}
+             "run_id": s.run_id, "computed_at": s.computed_at, "observed": (s.truth or {}).get("observed"), "tier": s.tier}
             for s in list_scores(root)]
     return _newest_first(pd.DataFrame(rows, columns=["score_id", "benchmark", "release", "run_id", "computed_at",
-                                                     "observed"]), "computed_at")
+                                                     "observed", "tier"]), "computed_at")
 
 
 def _sources() -> pd.DataFrame:

@@ -30,12 +30,13 @@ import pandas as pd
 from pydantic import BaseModel, ConfigDict
 from scipy.stats import rankdata, spearmanr
 
+from resilink.domain.vocab import Tier
 from resilink.etl.staging import staging_dir
 from resilink.io import geoparquet as gpq
 from resilink.io.hashing import canonical_json
 from resilink.io.paths import data_root, load_yaml, repo_root
 from resilink.io.release import load_release
-from resilink.io.results import ResultsStore
+from resilink.io.results import ResultsStore, run_tier
 
 MIN_SITES_PER_COMMUNE = 5  # communes with fewer sites are left out of the commune correlation
 
@@ -84,6 +85,7 @@ class BenchmarkScore:
     truth: dict[str, Any]
     scenarios: dict[str, dict[str, Any]]
     path: Path
+    tier: str = "internal"
 
 
 def load_benchmark(benchmark_id: str) -> Benchmark:
@@ -182,13 +184,14 @@ def score_benchmark(benchmark: str | Benchmark, *, run_id: str | None = None,
         ranked = [s for s in scenarios if (scenarios[s]["all"].get("auc") or 0) > 0.5]  # better than chance only
         truth["best_auc_scenario"] = max(ranked, key=lambda s: scenarios[s]["all"]["auc"]) if ranked else None
     computed = datetime.now(UTC).isoformat(timespec="seconds")
+    tier = max(Tier.INTERNAL, run_tier(manifest)).label
     out = root / "benchmarks" / bm.id / f"{run_id}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     record = {"benchmark": bm.id, "event": bm.event.model_dump(mode="json"), "release_id": bm.release, "run_id": run_id,
-              "computed_at": computed, "tier": "internal", "truth": truth, "scenarios": scenarios}
+              "computed_at": computed, "tier": tier, "truth": truth, "scenarios": scenarios}
     out.write_text(canonical_json(record), encoding="utf-8")
     return BenchmarkScore(benchmark=bm.id, release_id=bm.release, run_id=run_id, computed_at=computed, truth=truth,
-                          scenarios=scenarios, path=out)
+                          scenarios=scenarios, path=out, tier=tier)
 
 
 def list_scores(root: Path | None = None) -> list[BenchmarkScore]:
@@ -198,5 +201,6 @@ def list_scores(root: Path | None = None) -> list[BenchmarkScore]:
     for p in sorted(base.glob("*/*.json")):
         r = json.loads(p.read_text(encoding="utf-8"))
         out.append(BenchmarkScore(benchmark=r["benchmark"], release_id=r["release_id"], run_id=r["run_id"],
-                                  computed_at=r["computed_at"], truth=r["truth"], scenarios=r["scenarios"], path=p))
+                                  computed_at=r["computed_at"], truth=r["truth"], scenarios=r["scenarios"], path=p,
+                                  tier=r.get("tier", "internal")))
     return sorted(out, key=lambda s: s.computed_at)

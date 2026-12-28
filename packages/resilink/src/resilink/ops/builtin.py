@@ -5,6 +5,7 @@ Descriptions state WHEN to call the op (they are the agent-facing tool descripti
 
 from __future__ import annotations
 
+import re
 from typing import Any, Literal
 
 import pandas as pd
@@ -28,7 +29,7 @@ from resilink.hazards.exposure import compute_exposure
 from resilink.io.hashing import stable_hash
 from resilink.io.paths import load_yaml
 from resilink.io.release import list_releases
-from resilink.io.results import ResultsStore
+from resilink.io.results import ResultsStore, run_tier
 from resilink.knowledge.corpus import quote_found
 from resilink.knowledge.evidence import RULES_FILE, convert, cross_checks, fit_prior, load_ledger
 from resilink.knowledge.evidence import check as check_knowledge
@@ -56,6 +57,17 @@ def _data(ctx: OpContext) -> str | None:
 
 def _store(ctx: OpContext) -> ResultsStore:
     return ResultsStore(ctx.data)
+
+
+def _run_results(ctx: OpContext, run_id: str) -> tuple[ResultsStore, dict[str, Any]]:
+    """The results of a run the caller may read, and its manifest."""
+    store = _store(ctx)
+    if not re.fullmatch(r"run-[0-9a-f]+", run_id) or not store.exists(run_id):
+        raise ValueError(f"no run {run_id!r}")
+    manifest = store.manifest(run_id)
+    if ctx.tier < (needed := run_tier(manifest)):
+        raise OpDenied(f"the results of {run_id} need '{needed.label}' clearance (principal has '{ctx.tier.label}')")
+    return store, manifest
 
 
 def _knowledge(ctx: OpContext) -> KnowledgeStore:
@@ -186,7 +198,7 @@ def benchmark_scores(inp: BenchmarkScoresIn, ctx: OpContext) -> BenchmarkScoresO
     real event, or which scenario an observed event resembles."""
     from resilink.benchmarks import list_scores
 
-    rows = [s for s in list_scores(ctx.data) if inp.benchmark in (None, s.benchmark)]
+    rows = [s for s in list_scores(ctx.data) if inp.benchmark in (None, s.benchmark) and Tier.parse(s.tier) <= ctx.tier]
     return BenchmarkScoresOut(scores=[BenchmarkScoreInfo(benchmark=s.benchmark, release_id=s.release_id,
                                                          run_id=s.run_id, computed_at=s.computed_at, truth=s.truth,
                                                          scenarios=s.scenarios) for s in rows])
@@ -734,7 +746,7 @@ class RunList(BaseModel):
 @op("experiments.list_runs", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
 def list_runs(inp: Empty, ctx: OpContext) -> RunList:
     """List completed runs (run_id, experiment, release). Call to find existing results before running anything."""
-    return RunList(runs=_store(ctx).list_runs())
+    return RunList(runs=_store(ctx).visible_runs(ctx.tier))
 
 
 class MetricsIn(BaseModel):
@@ -753,7 +765,7 @@ class MetricsOut(BaseModel):
 def metrics(inp: MetricsIn, ctx: OpContext) -> MetricsOut:
     """Risk metrics of a run (EAL, mean loss, VaR/CVaR 95 %, amplification ratio; values in people-hours with
     5/50/95 % epistemic bands). Call to answer any quantitative risk question; quote values exactly."""
-    df = _store(ctx).read(inp.run_id, "metrics")
+    df = _run_results(ctx, inp.run_id)[0].read(inp.run_id, "metrics")
     for col in ("metric", "scenario_id", "sector"):
         v = getattr(inp, col)
         if v is not None:
@@ -778,8 +790,8 @@ class TopAssetsOut(BaseModel):
 def top_assets(inp: TopAssetsIn, ctx: OpContext) -> TopAssetsOut:
     """Assets ranked by probability of being down (and mean downtime) in a scenario. Asset-level vulnerability:
     restricted tier for real territories. Call when the user asks which assets are most likely to fail."""
-    store = _store(ctx)
-    release_id = store.manifest(inp.run_id)["release_id"]
+    store, manifest = _run_results(ctx, inp.run_id)
+    release_id = manifest["release_id"]
     _require_tier(ctx, release_id, Tier.RESTRICTED, "asset-level vulnerability")
     ns = store.read(inp.run_id, "node_stats")
     ns = ns[ns["scenario_id"] == inp.scenario_id]
@@ -811,8 +823,8 @@ class ExplainOut(BaseModel):
 def trace_explain(inp: ExplainIn, ctx: OpContext) -> ExplainOut:
     """Deterministic causal chain explaining why an asset failed in a stored cascade sample
     (asset <- cause <- ... <- hazard damage). Call when the user asks WHY something failed; narrate the steps."""
-    store = _store(ctx)
-    release_id = store.manifest(inp.run_id)["release_id"]
+    store, manifest = _run_results(ctx, inp.run_id)
+    release_id = manifest["release_id"]
     _require_tier(ctx, release_id, Tier.RESTRICTED, "asset-level cascade explanation")
     tr = store.read(inp.run_id, "traces")
     dmg = store.read(inp.run_id, "trace_damage")
@@ -1124,7 +1136,7 @@ def views_render(inp: ViewIn, ctx: OpContext) -> ViewOut:
 
 
 def _require_tier_ref(ctx: OpContext, ref: ValueRef) -> None:
-    needed = Tier.parse(required_tier(ref, ctx.data))
+    needed = Tier.parse(required_tier(ref, ctx.data, _knowledge(ctx)))
     if ctx.tier < needed:
         raise OpDenied(f"view data {ref.table or ref.call_id} requires '{needed.label}' clearance")
 

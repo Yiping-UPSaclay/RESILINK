@@ -191,7 +191,28 @@ def test_ac4_restricted_links_stay_restricted(imported, a_file, release, net, ex
         run_experiment(experiment("leak", unlisted))
     with pytest.raises(OpDenied):
         call("experiments.submit", {"config": experiment("leak", component, "restricted").model_dump(mode="json", by_alias=True)}, ctx())
-    assert run_experiment(experiment("kept", component, "restricted")).manifest["tier"] == "restricted"
+    kept = run_experiment(experiment("kept", component, "restricted"))
+    assert kept.manifest["tier"] == "restricted"
+
+    # nor can anything that reads runs: it is neither named nor opened, and its numbers are not served
+    assert kept.run_id not in {r["run_id"] for r in call("experiments.list_runs", {}, ctx()).output.runs}
+    assert kept.run_id not in {o["id"] for o in call("objects.search", {"type": "run", "limit": 200}, ctx()).output.objects}
+    results = [("experiments.metrics", {}), ("experiments.top_assets", {"scenario_id": "flood_rp10"}),
+               ("experiments.trace_explain", {"scenario_id": "flood_rp10", "rid": S00})]
+    for name, payload in results:
+        with pytest.raises(OpDenied):
+            call(name, {"run_id": kept.run_id} | payload, ctx())
+    bars = {"title": "t", "charts": [{"kind": "bar", "title": "t", "x": "sector", "y": "value",
+                                      "data": {"run_id": kept.run_id, "table": "metrics"}}]}
+    with pytest.raises(OpDenied):
+        call("views.render", {"view": bars}, ctx())
+    top = make_context("human:test", tier=Tier.RESTRICTED, autonomy=SideEffect.READ)  # recorded
+    seen = call("experiments.metrics", {"run_id": kept.run_id}, top)
+    assert seen.output.rows
+    bars["charts"][0]["data"] = {"call_id": seen.call_id}  # the recorded answer is as restricted as the run
+    with pytest.raises(OpDenied):
+        call("views.render", {"view": bars}, ctx())
+    assert call("views.render", {"view": bars}, top).output.valid
 
 
 @pytest.mark.acceptance("ADR-0012/AC5")

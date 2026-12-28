@@ -14,7 +14,7 @@ from resilink.ops.registry import OpContext, SideEffect
 
 def knowledge_recorder(ks: KnowledgeStore) -> Callable[[str, BaseModel, BaseModel, OpContext], str]:
     def record(name: str, inp: BaseModel, out: BaseModel, ctx: OpContext) -> str:
-        return ks.record_call(name, inp, out, ctx.principal, ctx.session_id)
+        return ks.record_call(name, inp, out, ctx.principal, ctx.session_id, ctx.tier.label)
 
     return record
 

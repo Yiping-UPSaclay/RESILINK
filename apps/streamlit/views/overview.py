@@ -12,7 +12,7 @@ import shapely
 import streamlit as st
 
 from lib import style
-from lib.context import releases, request, runs_of
+from lib.context import get_context, releases, request, runs_of
 from lib.mapview import hazards_of
 from resilink.io.paths import data_root
 from resilink.io.release import load_release
@@ -35,14 +35,14 @@ def scored_releases() -> set[str]:
 
 
 @st.cache_data(ttl=60, show_spinner=False)
-def territories() -> pd.DataFrame:
+def territories(clearance: str) -> pd.DataFrame:
     rows = []
     scored = scored_releases()
     for rid in releases():
         if rid.startswith("synthetic-"):
             continue
         rel = load_release(rid)
-        runs = runs_of(rid)
+        runs = runs_of(rid, clearance)
         status = "scored" if rid in scored else "campaign" if runs else "release"
         name = rel.manifest.territory.get("name", rid)
         if rel.has("territory_extent"):
@@ -54,7 +54,7 @@ def territories() -> pd.DataFrame:
         columns=["release_id", "name", "kind", "status", "runs", "geometry"], geometry="geometry", crs=4326)
 
 
-t = territories()
+t = territories(get_context().clearance)
 left, right = st.columns([3, 1])
 with left:
     layers = []

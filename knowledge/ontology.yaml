@@ -127,6 +127,7 @@ object_types:
     search: [run_id, experiment, release]
     filters: [experiment, release, maturity]
     tier: public
+    row_tier: tier
   benchmark_score:
     label: Benchmark score
     description: A run scored against an observed event (proving ground).
@@ -137,6 +138,7 @@ object_types:
     search: [score_id, benchmark]
     filters: [benchmark, release]
     tier: internal
+    row_tier: tier
   source:
     label: Data source
     description: An open-data source of the register (configs/sources.yaml), fetched behind a drift gate.

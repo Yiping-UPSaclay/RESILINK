@@ -14,8 +14,9 @@ from typing import Any, Literal
 import pandas as pd
 from pydantic import BaseModel, Field
 
+from resilink.domain.vocab import Tier
 from resilink.io.paths import load_yaml
-from resilink.io.results import ResultsStore
+from resilink.io.results import ResultsStore, run_tier
 from resilink.knowledge.store import KnowledgeStore, ValueRef
 
 MAP_LAYERS = ("infrastructure_nodes", "infrastructure_edges", "population_grid", "flood_footprints", "communes")
@@ -74,15 +75,17 @@ def resolve(ref: ValueRef, data: Path | None = None, knowledge: KnowledgeStore |
     return df
 
 
-def required_tier(ref: ValueRef, data: Path | None = None) -> str:
-    if ref.table:
-        tier = load_yaml("configs/layers.yaml")["tables"].get(ref.table, {}).get("tier", "internal")
-        if ref.run_id:
-            release = ResultsStore(data).manifest(ref.run_id)["release_id"]
-            if release.startswith("synthetic-"):
-                return "public"
-        return tier
-    return "internal"
+def required_tier(ref: ValueRef, data: Path | None = None, knowledge: KnowledgeStore | None = None) -> str:
+    """The clearance a value needs: that of its run and of its table; for a recorded call, that of whoever made it."""
+    if ref.call_id:
+        ks = knowledge or KnowledgeStore(data / "knowledge" / "knowledge.duckdb" if data else None)
+        return ks.call_tier(ref.call_id)
+    tier = load_yaml("configs/layers.yaml")["tables"].get(ref.table, {}).get("tier", "internal") if ref.table else "internal"
+    if ref.run_id and ResultsStore(data).exists(ref.run_id):
+        manifest = ResultsStore(data).manifest(ref.run_id)
+        table = Tier.PUBLIC if manifest["release_id"].startswith("synthetic-") else Tier.parse(tier)
+        return max(table, run_tier(manifest)).label
+    return tier
 
 
 def validate_view(spec: ViewSpec, data: Path | None = None, knowledge: KnowledgeStore | None = None) -> tuple[list[str], dict[str, Any]]:

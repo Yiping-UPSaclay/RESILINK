@@ -25,7 +25,7 @@ if ctx.real_territory and not ctx.allows("internal"):
     st.warning("Assets and their dependencies are internal on real territories: raise your clearance to see them.")
     st.stop()
 store = ResultsStore()
-with_deps = [r["run_id"] for r in runs_of(ctx.release_id) if store.has_table(r["run_id"], "dependencies")]
+with_deps = [r["run_id"] for r in runs_of(ctx.release_id, ctx.clearance) if store.has_table(r["run_id"], "dependencies")]
 if not with_deps:
     st.info("No run with dependencies on this release yet: run an experiment on it (`uv run resilink run <config>`).")
     st.stop()

@@ -58,7 +58,7 @@ class ObjectType(BaseModel):
         for p in (self.class_property, self.place_property):
             if p and p not in self.properties:
                 raise ValueError(f"{p!r} titles the object but is not a property")
-        if self.row_tier and self.row_tier not in self.properties:
+        if self.row_tier not in (None, "tier", *self.properties):  # "tier": the column every object has
             raise ValueError(f"row_tier {self.row_tier!r} is not a property")
         return self
 
