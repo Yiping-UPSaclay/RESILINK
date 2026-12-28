@@ -9,7 +9,7 @@ import streamlit as st
 
 from lib import style
 from lib.context import get_context
-from lib.objects import clicked, open_object, run_op
+from lib.objects import CARD_TOOLTIP, clicked, hover_card, open_object, run_op
 
 LIMIT = 200
 
@@ -67,7 +67,8 @@ with left:
 if right is not None:
     with right:
         pts = pd.DataFrame([{"lon": o.get("lon"), "lat": o.get("lat"), "title": o["title"], "id": o["id"],
-                             "release": o.get("release"), "layer": o["summary"].get("layer")}
+                             "release": o.get("release"), "layer": o["summary"].get("layer"),
+                             **hover_card(t["label"], o["summary"])}
                             for o in res.objects]).dropna(subset=["lon", "lat"])
         if len(pts):
             pts["color"] = [[*style.SYSTEM_COLORS.get(str(x), style.COMMUNE_COLOR), 220] for x in pts["layer"]]
@@ -81,14 +82,14 @@ if right is not None:
                                         get_line_color=[20, 20, 20, 255], line_width_min_pixels=3,
                                         radius_min_pixels=11))
             ev_map = st.pydeck_chart(pdk.Deck(layers=layers, initial_view_state=view, map_style=None,
-                                              tooltip={"text": "{title}"}),
+                                              tooltip=CARD_TOOLTIP),
                                      on_select="rerun", selection_mode="single-object",
                                      key=f"explorer-map-{type_id}")
             hit = clicked(ev_map)
             if hit and hit.get("id") and st.button(f"Open {str(hit['title'])[:60]}", key="explorer-map-open",
                                                    type="primary"):
                 open_object(type_id, hit["id"], hit.get("release"))
-            st.caption(f"The {len(pts):,} objects listed, coloured by system. Click a point to open it; the row "
+            st.caption(f"The {len(pts):,} objects listed, coloured by system. Point at one for its main information, click to open it; the row "
                        "selected in the table is ringed.")
 facet = next((p for p in t["filters"] if base.facets.get(p)), None)
 if facet:

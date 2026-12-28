@@ -16,7 +16,7 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
-from resilink.objects.model import ObjectType
+from resilink.objects.model import ObjectType, load_ontology
 
 SYNTHETIC_PREFIX = "synthetic"
 
@@ -25,13 +25,31 @@ def _data(root: Path | None) -> str:
     return str(root) if root else ""
 
 
+def _titles(df: pd.DataFrame, t: ObjectType) -> pd.Series:
+    """A title people can read. The object's own name; a bare code ('13004_055') gets its class in front; without a
+    name, the class and the commune ('MV/LV substation, Arles'); the key only when nothing else is known."""
+    name = df[t.title].where(df[t.title].notna(), "").astype(str)
+    if not t.class_property or not len(df):
+        return name.where(name != "", df["id"]).astype(str)
+    if "operator" in df.columns:  # 'Orange' names the operator, not the exchange
+        name = name.where(name != df["operator"].where(df["operator"].notna(), "").astype(str), "")
+    onto = load_ontology()
+    label = df[t.class_property].map({c: onto.class_label(c) for c in df[t.class_property].dropna().unique()}).fillna("")
+    place = df[t.place_property].where(df[t.place_property].notna(), "").astype(str) if t.place_property else ""
+    unnamed = (label + ", " + place).str.strip(", ")
+    coded = (label + " " + name).str.strip()
+    is_word = name.str.contains(r"[^\W\d_]{3}", regex=True)
+    title = name.where(is_word, coded).where(name != "", unnamed)
+    return title.where(title != "", df["id"]).astype(str)
+
+
 def _finish(df: pd.DataFrame, t: ObjectType, tier: str) -> pd.DataFrame:
     df = df.copy()
     for p in t.properties:
         if p not in df.columns:
             df[p] = None
     df["id"] = df[t.key].astype(str)
-    df["title"] = df[t.title].where(df[t.title].notna() & (df[t.title].astype(str) != ""), df["id"]).astype(str)
+    df["title"] = _titles(df, t)
     if t.row_tier:
         df["tier"] = df[t.row_tier].fillna(tier).astype(str)
     else:
@@ -51,6 +69,13 @@ def scoped_tier(t: ObjectType, release_id: str | None) -> str:
     return t.tier
 
 
+def _commune_of(pts: gpd.GeoSeries, areas: gpd.GeoDataFrame) -> pd.Series:
+    """The name of the commune each point lies in (None outside every commune, e.g. at sea)."""
+    communes = areas.loc[areas["level"] == "commune", ["name", areas.geometry.name]]
+    hit = gpd.sjoin(gpd.GeoDataFrame(geometry=pts), communes.to_crs(pts.crs), how="left", predicate="within")
+    return hit["name"][~hit.index.duplicated()].reindex(pts.index).astype(object)
+
+
 @lru_cache(maxsize=16)
 def _release_table(release_id: str, table: str, data: str) -> pd.DataFrame:
     from resilink.experiments.runner import get_release
@@ -62,7 +87,10 @@ def _release_table(release_id: str, table: str, data: str) -> pd.DataFrame:
     if isinstance(df, gpd.GeoDataFrame) and df.geometry is not None and len(df):
         geom = df.geometry
         pts = geom.where(geom.geom_type.isin(["Point"]), geom.representative_point())
-        pts = gpd.GeoSeries(pts, crs=df.crs).to_crs(4326)
+        pts = gpd.GeoSeries(pts, crs=df.crs)
+        if "commune" not in df.columns and rel.has("admin_areas"):
+            df["commune"] = _commune_of(pts, rel.read("admin_areas"))
+        pts = pts.to_crs(4326)
         df = pd.DataFrame(df.drop(columns=df.geometry.name))
         df["lon"], df["lat"] = np.round(pts.x.to_numpy(), 6), np.round(pts.y.to_numpy(), 6)
     return pd.DataFrame(df)

@@ -306,6 +306,18 @@ def test_fire_weather_page_explains_when_nothing_is_staged(testland):
     assert any("No fire weather staged for testland" in i.value for i in at.info)
 
 
+def test_hover_card_gives_readable_plain_text():
+    """The card under the pointer: readable values, one line each, nothing for missing ones, no markup of its own."""
+    from lib.objects import CARD_TOOLTIP, hover_card
+
+    card = hover_card("Asset", {"layer": "elec", "class": "sub_mv_lv", "voltage_kv": 63.0, "operator": None,
+                                "is_source": True, "p": 0.42, "commune": "Arles\n" + "x" * 60})
+    labels, values = card["card_labels"].split("\n"), card["card_values"].split("\n")
+    assert labels == ["system", "class", "voltage", "supply source", "link probability", "commune"]
+    assert values[:5] == ["Electricity", "MV/LV substation", "63 kV", "yes", "42%"] and len(values[5]) <= 34
+    assert all("{" + k + "}" in CARD_TOOLTIP["html"] for k in card) and "<" not in "".join(card.values())
+
+
 def test_explorer_object_and_lineage_pages(small_run):
     """ADR-0010: the Explorer lists a set with counts and a map, the Object page shows an asset with its links and
     map, and the Lineage page draws a run's provenance."""
