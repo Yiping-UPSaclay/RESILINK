@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { Brief, LabObject } from "./api";
+import type { Brief, LabObject, Measure } from "./api";
 import { flow, type Place } from "./flow";
 import { emptyGraph, lineageAsGraph, openInGraph } from "./graph";
 import { formatValue, propertyLabel } from "./labels";
+import { classes, fill, measured, named, RAMP, range, rounded } from "./results";
 import { fromHash, toHash, useWorkspace, type Place as Address } from "./store";
 
 const brief = (id: string, p?: number): Brief => ({
@@ -74,7 +75,8 @@ describe("a dependency on the map", () => {
 describe("address", () => {
   it("brings back what was on screen", () => {
     const place: Address = { release: "r-1", type: "asset", query: "berre étang", view: "graph", links: "from_a_file",
-      filters: { class: ["mobile_site", "exchange"] }, selected: { type: "asset", id: "x:y:1", release: "r-1" } };
+      filters: { class: ["mobile_site", "exchange"] }, selected: { type: "asset", id: "x:y:1", release: "r-1" },
+      run: "run-1", scenario: "annual", system: "gas", measure: "people_hours" };
     expect(fromHash(toHash(place))).toEqual(place);
   });
   it("keeps objects outside releases free of one", () => {
@@ -96,6 +98,40 @@ describe("state", () => {
     s.explore({ query: "x", filters: { class: ["a"] } });
     s.explore({ type: "run" });
     expect(useWorkspace.getState()).toMatchObject({ type: "run", query: "", filters: {} });
+  });
+});
+
+describe("results", () => {
+  const chance: Measure = { id: "p_disruption", label: "Chance", unit: "", breaks: [0.01, 0.05, 0.2] };
+  const hours: Measure = { id: "mean_outage_h", label: "Hours", unit: "", breaks: [1 / 6, 1, 6] };
+  it("moves to the data a run was made on, and leaves it with the results hidden", () => {
+    const s = useWorkspace.getState();
+    s.setRelease("t-2");
+    s.showResults({ scenario: "annual", system: "gas" });
+    s.showRun("run-9", "t-1");
+    expect(useWorkspace.getState()).toMatchObject({ run: "run-9", release: "t-1", scenario: "", system: "gas" });
+    s.setRelease("t-2");
+    expect(useWorkspace.getState()).toMatchObject({ run: "", release: "t-2" });
+  });
+  it("has a legend entry for every colour on the map", () => {
+    expect(classes(chance)).toEqual(["under 1%", "1 to 5%", "5 to 20%", "20% or more"]);
+    expect(classes(hours)).toEqual(["under 10 min", "10 min to 1 h", "1 to 6 h", "6 h or more"]);
+    expect(fill(hours, false)).toEqual(["step", ["to-number", ["get", "mean_outage_h"]], RAMP.light[0], 1 / 6, RAMP.light[1], 1, RAMP.light[2], 6, RAMP.light[3]]);
+  });
+  it("finds a scenario by the words people see", () => {
+    expect(named("River flood, 1,000 years", "100")).toBe(false);
+    expect(named("River flood, 1,000 years", "1000 river")).toBe(true);
+    expect(named("Éguilles fire, 16 July 2017", "2017 eguilles")).toBe(true);
+  });
+  it("writes no more figures than a simulation can claim", () => {
+    expect(rounded(12345.6)).toBe("12,300");
+    expect(rounded(0.0321)).toBe("0.032");
+    expect(measured(chance, 0.004)).toBe("<1%");
+    expect(rounded(7_984_321)).toBe("7.98 million");
+    expect(measured(hours, null)).toBe("–");
+    expect([0, 0.0014, 0.41, 34.6].map((h) => measured(hours, h))).toEqual(["0", "<1 min", "25 min", "35 h"]);
+    expect(range({ value: 5, p05: 1.234, p95: 987.6 })).toBe("1.2 to 988");
+    expect(range({ value: 5e6, p05: 4.29e6, p95: 5.83e6 })).toBe("4.29 to 5.83 million");
   });
 });
 

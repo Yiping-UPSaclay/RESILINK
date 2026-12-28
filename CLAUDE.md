@@ -101,6 +101,10 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   is selected in `store.ts` (and in the address), names, icons and colours in `labels.ts`; no lab number is computed in
   the browser (I1). If data is missing, add a read op, not an endpoint. Cover it in `apps/web/e2e/`. The web API never
   exposes an op that writes.
+- **New measure or result on the map** (ADR-0013) → `resilink.experiments.places` (measures with fixed classes, results by
+  commune and 200 m square, the average year); the workspace's scenario bar offers it by itself. Results by place are
+  `internal` on a real territory, asset-level ones stay `restricted`. An op that returns shapes for drawing takes
+  `keep_output=False` (the call log keeps its hash only). Read a run in an op through `_run_results` (its clearance).
 - **Change to a Streamlit page** (until the workspace matches it) → a file in `apps/streamlit/views/`, registered in
   `Home.py` (`PAGES`, under its ADR-0009 section). Read the shared context with `lib.context.get_context()` (no own release/run selector), draw maps with
   `lib.mapview.map_view` and take colours and number formats from `lib.style`; add it to

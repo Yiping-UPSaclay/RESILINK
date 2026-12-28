@@ -123,7 +123,7 @@ class PositionsOut(BaseModel):
     lat: list[float]
 
 
-@op("objects.positions", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
+@op("objects.positions", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms", keep_output=False)
 def objects_positions(inp: PositionsIn, ctx: OpContext) -> PositionsOut:
     """Where the objects of a set are (WGS84), as columns for drawing a map: the same type, query and filters as
     objects.search. For drawing, not for reading: to answer questions about a set, use objects.search."""

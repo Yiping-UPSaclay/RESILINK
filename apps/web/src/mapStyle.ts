@@ -87,12 +87,13 @@ export function drawingLayers(t: Tileset): LayerSpecification[] {
   if (t.name === "hazard_wildfire")
     return [{ id: `t:${t.name}:fill`, type: "fill", ...at, paint: { "fill-color": color, "fill-opacity": 0.5 } }];
   const big = t.name === "elec_hv" || t.name === "gas_tx";
+  const line = big ? 0.9 : 0.6, dot = 0.85; // also kept as metadata: the networks fade while results are shown
   return [
-    { id: `t:${t.name}:line`, type: "line", ...at, filter: isLine, layout: { "line-cap": "round" }, paint: {
-      "line-color": color, "line-opacity": big ? 0.9 : 0.6,
+    { id: `t:${t.name}:line`, type: "line", ...at, filter: isLine, layout: { "line-cap": "round" }, metadata: { opacity: line }, paint: {
+      "line-color": color, "line-opacity": line,
       "line-width": big ? ["interpolate", ["linear"], ["zoom"], 7, 1, 13, 3] : ["interpolate", ["linear"], ["zoom"], 10, 0.4, 15, 2] } },
-    { id: `t:${t.name}:point`, type: "circle", ...at, filter: isPoint, paint: {
-      "circle-color": color, "circle-opacity": 0.85, "circle-stroke-color": "#ffffff", "circle-stroke-width": big ? 1 : 0.5,
+    { id: `t:${t.name}:point`, type: "circle", ...at, filter: isPoint, metadata: { opacity: dot }, paint: {
+      "circle-color": color, "circle-opacity": dot, "circle-stroke-color": "#ffffff", "circle-stroke-width": big ? 1 : 0.5,
       "circle-radius": big ? ["interpolate", ["linear"], ["zoom"], 7, 2.5, 13, 7] : ["interpolate", ["linear"], ["zoom"], 10, 1.6, 15, 5] } },
   ];
 }

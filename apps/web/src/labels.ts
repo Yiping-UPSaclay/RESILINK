@@ -16,6 +16,7 @@ export type Family = "infrastructure" | "knowledge" | "data";
 export const TYPES: Record<string, { icon: IconName; plural: string; family: Family; color: string }> = {
   asset: { icon: "office", plural: "Assets", family: "infrastructure", color: NEUTRAL },
   line: { icon: "flow-linear", plural: "Lines", family: "infrastructure", color: NEUTRAL },
+  commune: { icon: "map", plural: "Communes", family: "infrastructure", color: "#5f6b7c" },
   hazard_scenario: { icon: "warning-sign", plural: "Hazards", family: "infrastructure", color: "#2171b5" },
   run: { icon: "play", plural: "Runs", family: "data", color: "#7961db" },
   benchmark_score: { icon: "endorsed", plural: "Scores", family: "data", color: "#00998c" },
@@ -34,6 +35,11 @@ export const typeInfo = (type: string) =>
 
 const PROPERTY_LABELS: Record<string, string> = {
   layer: "System",
+  population: "Inhabitants",
+  census_date: "Counted on",
+  area_km2: "Area",
+  commune_code: "Commune code",
+  code: "INSEE code",
   class: "Kind",
   voltage_kv: "Voltage",
   is_source: "Supply source",
@@ -92,6 +98,7 @@ export function formatValue(name: string, value: Value | undefined, classLabels:
     if (name === "voltage_kv") return `${number(value, 1)} kV`;
     if (name === "return_period_y") return `${number(value)} years`;
     if (name === "area_ha") return `${number(value)} ha`;
+    if (name === "area_km2") return `${number(value, 1)} km²`;
     if (name === "p" || name === "aerial_share" || name === "confidence") return percent(value);
     if (name === "elapsed_s") return value >= 120 ? `${number(value / 60)} min` : `${number(value)} s`;
     if (name.endsWith("_m")) return value >= 1000 ? `${number(value / 1000, 1)} km` : `${number(value)} m`;

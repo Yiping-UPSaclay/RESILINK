@@ -8,6 +8,7 @@ import { MapView } from "./MapView";
 import { ObjectPanel } from "./ObjectPanel";
 import { useSession } from "./queries";
 import { Rail } from "./Rail";
+import { ScenarioBar } from "./ScenarioBar";
 import { fromHash, toHash, useWorkspace, type View } from "./store";
 import { TableView } from "./TableView";
 import { TopBar } from "./TopBar";
@@ -21,7 +22,7 @@ function useAddress(firstRelease: string | null | undefined) {
     const write = () => history.replaceState(null, "", toHash(useWorkspace.getState()));
     write();
     const stop = useWorkspace.subscribe(write);
-    const read = () => go({ filters: {}, query: "", selected: null, links: "", ...fromHash(location.hash) });
+    const read = () => go({ filters: {}, query: "", selected: null, links: "", run: "", scenario: "", ...fromHash(location.hash) });
     addEventListener("hashchange", read);
     return () => {
       stop();
@@ -85,6 +86,7 @@ export function App() {
                 {view === "graph" && <GraphView />}
                 {view === "table" && <TableView />}
               </div>
+              <ScenarioBar />
             </main>
           </Panel>
           <Separator className="separator" />

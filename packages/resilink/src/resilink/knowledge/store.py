@@ -283,13 +283,15 @@ class KnowledgeStore:
 
     # ---- op-call log (grounding targets, I1 / I6) -----------------------------------------------------
     def record_call(self, op: str, inp: BaseModel, out: BaseModel, principal: str, session_id: str | None,
-                    tier: str = "restricted") -> str:
+                    tier: str = "restricted", keep_output: bool = True) -> str:
+        """Log a call. Without ``keep_output`` only the hash of the answer stays, so no number can cite the call."""
         in_json, out_json = canonical_json(inp), canonical_json(out)
+        kept = out_json if keep_output else "{}"
         call_id = "call-" + uuid.uuid4().hex[:12]
         with self._con() as con:
             con.execute("INSERT INTO op_calls (call_id, ts, principal, session_id, op, input_sha, output_sha, input_json, "
                         "output_json, tier) VALUES (?,?,?,?,?,?,?,?,?,?)", [
-                call_id, _now(), principal, session_id, op, stable_hash(in_json), stable_hash(out_json), in_json, out_json, tier])
+                call_id, _now(), principal, session_id, op, stable_hash(in_json), stable_hash(out_json), in_json, kept, tier])
         return call_id
 
     def get_call(self, call_id: str) -> dict[str, Any] | None:

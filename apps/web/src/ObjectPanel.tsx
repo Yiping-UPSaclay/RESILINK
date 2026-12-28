@@ -3,7 +3,8 @@ import { useState } from "react";
 import type { Brief, DependencySource, LabObject, ObjectLink } from "./api";
 import { Difference, Known, useSourceInUse } from "./LinksFrom";
 import { formatValue, inOrder, percent, propertyLabel, SYSTEMS, typeInfo } from "./labels";
-import { useLinked, useObject, useOntology, useSources } from "./queries";
+import { useLinked, useObject, useOntology, usePlaceResults, useShown, useSources } from "./queries";
+import { measured } from "./results";
 import { refKey, useWorkspace, type Exploration, type View } from "./store";
 
 function Linked({ o }: { o: Brief }) {
@@ -90,6 +91,57 @@ function UseLinks({ source }: { source: DependencySource }) {
   );
 }
 
+/** What the chosen run says of a commune, for every system. */
+function ResultsHere({ code }: { code: string }) {
+  const { data, title, measures, error } = useShown();
+  return (
+    <Section compact collapsible title="Results here" icon="play">
+      <SectionCard padded={false}>
+        {!data && <p className="quiet pad">{error?.message ?? "Choose a run in the bar under the map to see what happens here in a flood or a fire."}</p>}
+        {data && measures && (
+          <>
+            <p className="quiet pad">{title}</p>
+            <HTMLTable compact className="properties by-system">
+              <thead><tr><th>System</th>{measures.map((m) => <th key={m.id} title={m.unit}>{m.label}</th>)}</tr></thead>
+              <tbody>{data.systems.map((s) => <SystemHere key={s} system={s} code={code} />)}</tbody>
+            </HTMLTable>
+          </>
+        )}
+      </SectionCard>
+    </Section>
+  );
+}
+
+function SystemHere({ system, code }: { system: string; code: string }) {
+  const { measures } = useShown();
+  const { data, error } = usePlaceResults(system, code);
+  const place = data?.places[0];
+  return (
+    <tr>
+      <th scope="row">{SYSTEMS[system]?.label ?? system}</th>
+      {measures?.map((m) => <td key={m.id} title={error?.message}>{error ? "–" : !data ? "…" : place ? measured(m, place[m.id]) : "0"}</td>)}
+    </tr>
+  );
+}
+
+/** Puts a run, or one of its scenarios, on the map. */
+function ShowResults({ obj }: { obj: LabObject }) {
+  const { run, showRun, showResults, setView } = useWorkspace();
+  const { data, id } = useShown();
+  if (obj.type === "run") {
+    const on = run === obj.id;
+    return <Button size="small" icon={on ? "tick" : "map"} active={on} text={on ? "Results shown" : "Show results"} onClick={() => {
+      if (!on) showRun(obj.id, String(obj.properties.release));
+      setView("map");
+    }} />;
+  }
+  if (!data?.scenarios.some((s) => s.scenario_id === obj.id) || data.release !== obj.release) return null;
+  return <Button size="small" icon={id === obj.id ? "tick" : "map"} active={id === obj.id} text={id === obj.id ? "Results shown" : "Show results"} onClick={() => {
+    showResults({ scenario: obj.id });
+    setView("map");
+  }} />;
+}
+
 export function ObjectPanel() {
   const { selected, past, future, back, forward, select, view, setView } = useWorkspace();
   const { data: obj, error, isPending } = useObject(selected);
@@ -131,6 +183,7 @@ export function ObjectPanel() {
                 }} />
             </Tooltip>
             <Button size="small" icon="graph" text="Connections" active={view === "graph"} onClick={() => setView("graph")} />
+            {(obj.type === "run" || obj.type === "hazard_scenario") && <ShowResults obj={obj} />}
             {source && <UseLinks source={source} />}
             <Button size="small" icon={copied ? "tick" : "link"} text={copied ? "Copied" : "Copy link"} onClick={() => {
               void navigator.clipboard.writeText(location.href).then(() => {
@@ -139,6 +192,7 @@ export function ObjectPanel() {
               });
             }} />
           </div>
+          {obj.type === "commune" && <ResultsHere code={obj.id} />}
           <Section compact collapsible title="Properties" icon="properties">
             <SectionCard padded={false}>
               <HTMLTable compact className="properties">

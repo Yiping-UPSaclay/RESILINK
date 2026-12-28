@@ -1776,7 +1776,8 @@ FastAPI's in-process `BackgroundTasks` are unsuitable for heavy work ✔, so job
 
 **Built (ADR-0011, UI3).** `uv run resilink-web` opens one screen: kinds of objects, explorer, map / graph / table,
 object panel, and a search across everything. One selection drives every panel, and the address holds the view. A
-**Links from** button says where the links between systems come from (ADR-0012).
+**Links from** button says where the links between systems come from (ADR-0012). The **scenario bar** under the map
+shows what a run says: a scenario or an average year, a system and a measure, by commune or 200 m square (ADR-0013).
 - `apps/api`: FastAPI on 127.0.0.1, read operations only, at most internal data; it also serves the PMTiles files.
 - `apps/web`: React, TypeScript, Vite, Blueprint, MapLibre, `pmtiles`, Cytoscape, TanStack Query. Browser tests in
   `apps/web/e2e/`.

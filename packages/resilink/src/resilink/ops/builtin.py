@@ -16,6 +16,7 @@ from resilink.domain.config import ExperimentConfig
 from resilink.domain.vocab import Tier
 from resilink.engine.compose import CompositionError, compose
 from resilink.etl.staging import list_staged
+from resilink.experiments import places
 from resilink.experiments.dependency_sources import DependencySource, get_source, links_tier, list_sources
 from resilink.experiments.runner import (
     OutputTierError,
@@ -745,8 +746,11 @@ class RunList(BaseModel):
 
 @op("experiments.list_runs", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
 def list_runs(inp: Empty, ctx: OpContext) -> RunList:
-    """List completed runs (run_id, experiment, release). Call to find existing results before running anything."""
-    return RunList(runs=_store(ctx).visible_runs(ctx.tier))
+    """List completed runs, newest first: experiment, release, hazards, number of scenarios and simulated worlds. Call to
+    find existing results before running anything."""
+    runs = _store(ctx).visible_runs(ctx.tier)
+    runs.sort(key=lambda r: str(r["created"] or ""), reverse=True)
+    return RunList(runs=[{**r, **places.describe_run(r["run_id"], str(ctx.data) if ctx.data else "")} for r in runs])
 
 
 class MetricsIn(BaseModel):
@@ -771,6 +775,99 @@ def metrics(inp: MetricsIn, ctx: OpContext) -> MetricsOut:
         if v is not None:
             df = df[df[col] == v]
     return MetricsOut(run_id=inp.run_id, rows=_records(df))
+
+
+class RunIn(BaseModel):
+    run_id: str
+
+
+class RunScenariosOut(BaseModel):
+    run_id: str
+    release: str
+    experiment: str
+    maturity: str | None
+    finished_at: str | None
+    worlds: int | None = Field(description="Simulated worlds, all scenarios")
+    systems: list[str]
+    unit: str
+    disruption_h: float = Field(description="An outage longer than this counts as a disruption (hours)")
+    costliest: str = Field(description="The scenario with the largest mean loss over all systems")
+    scenarios: list[dict[str, Any]] = Field(description="scenario_id, title, how often it happens, and loss: mean loss per "
+                                                        "system (and 'all') with its 5-95 % band")
+    year: dict[str, Any] | None = Field(description="Expected annual loss per system with its 5-95 % band; null when the "
+                                                    "scenarios do not add up to it")
+    measures: dict[str, list[dict[str, Any]]] = Field(description="What experiments.results_by_place gives for a "
+                                                                  "scenario and for a year: label, unit, map classes")
+
+
+def _territory_results(ctx: OpContext, run_id: str) -> dict[str, Any]:
+    manifest = _run_results(ctx, run_id)[1]
+    _require_tier(ctx, manifest["release_id"], Tier.INTERNAL, "results by place")
+    return manifest
+
+
+@op("experiments.run_scenarios", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
+def run_scenarios(inp: RunIn, ctx: OpContext) -> RunScenariosOut:
+    """The scenarios of a run by name ('River flood, 100 years', 'Martigues fire, 4 August 2020'), past events costliest
+    first, with their mean loss. Call when the user names a flood or a fire, to find its scenario_id in a run."""
+    _territory_results(ctx, inp.run_id)
+    return RunScenariosOut(**places.run_scenarios(inp.run_id, ctx.data))
+
+
+class PlaceResultsIn(BaseModel):
+    run_id: str
+    scenario_id: str = Field(places.YEAR, description="A scenario_id from experiments.run_scenarios, or 'annual' for an "
+                                                      "average year")
+    system: str = Field(description="elec | gas | telecom")
+    level: Literal["commune", "cell"] = Field("commune", description="Communes, or populated 200 m cells")
+    commune: str | None = Field(None, description="Only this commune (INSEE code)")
+    limit: int = Field(10, ge=1, le=200)
+
+
+class PlaceResultsOut(BaseModel):
+    run_id: str
+    scenario_id: str
+    system: str
+    level: str
+    affected: int = Field(description="How many places lose any service")
+    total_people_hours: float
+    places: list[dict[str, Any]] = Field(description="Worst first: name, people, p_disruption (chance of a disruption for a "
+                                                     "resident; null for a year), mean_outage_h (per resident), people_hours")
+
+
+@op("experiments.results_by_place", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
+def results_by_place(inp: PlaceResultsIn, ctx: OpContext) -> PlaceResultsOut:
+    """Which communes (or 200 m cells) lose service in a run, worst first, for one scenario or an average year. Call for
+    'where' questions: the most affected communes, or what a run says about one commune."""
+    _territory_results(ctx, inp.run_id)
+    found = places.results_by_place(inp.run_id, inp.scenario_id, inp.system, inp.level, inp.commune, ctx.data)
+    return PlaceResultsOut(run_id=inp.run_id, scenario_id=inp.scenario_id, system=inp.system, level=inp.level,
+                           affected=len(found.places), total_people_hours=found.total,
+                           places=_records(found.places, inp.limit))
+
+
+class ResultsMapIn(BaseModel):
+    run_id: str
+    scenario_id: str = places.YEAR
+    system: str = Field(description="elec | gas | telecom")
+    level: Literal["commune", "cell"] = "commune"
+
+
+class ResultsMapOut(BaseModel):
+    affected: int
+    bounds: list[float] | None = Field(description="West, south, east, north of the places with 95 % of the loss")
+    features: dict[str, Any] = Field(description="GeoJSON (WGS84); properties as in experiments.results_by_place")
+
+
+@op("experiments.results_map", side_effect=SideEffect.READ, min_tier="public", cost_hint="s", keep_output=False)
+def results_map(inp: ResultsMapIn, ctx: OpContext) -> ResultsMapOut:
+    """The same results as experiments.results_by_place with the outline of every affected place, for drawing a map. For
+    drawing, not for reading: to answer a question, use experiments.results_by_place."""
+    manifest = _territory_results(ctx, inp.run_id)
+    found = places.results_by_place(inp.run_id, inp.scenario_id, inp.system, inp.level, None, ctx.data)
+    where = (manifest["release_id"], inp.level, ctx.data)
+    return ResultsMapOut(affected=len(found.places), bounds=places.bounds(found, *where),
+                         features=places.outlined(found, *where))
 
 
 class TopAssetsIn(BaseModel):

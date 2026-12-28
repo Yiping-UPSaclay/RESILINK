@@ -22,7 +22,8 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   webServer: {
-    command: `uv run --no-sync resilink-web --no-browser --port ${port}`,
+    // a small run first, so there are results to show
+    command: `uv run --no-sync resilink run apps/web/e2e/run.yaml && uv run --no-sync resilink-web --no-browser --port ${port}`,
     cwd: "../..",
     url: `http://127.0.0.1:${port}/api/v1/session`,
     timeout: 90_000,

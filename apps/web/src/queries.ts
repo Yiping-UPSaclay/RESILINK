@@ -9,13 +9,18 @@ import {
   type Direction,
   type FindGroup,
   type LabObject,
+  type Level,
   type LineageGraph,
   type ObjectSet,
   type Ontology,
+  type PlaceResults,
   type Positions,
   type Ref,
+  type ResultsMap,
+  type Run,
+  type RunScenarios,
 } from "./api";
-import { useWorkspace } from "./store";
+import { useWorkspace, YEAR } from "./store";
 
 export const PAGE = 100;
 
@@ -131,6 +136,75 @@ export const useLineage = (ref: Ref | null, enabled: boolean) => {
         signal,
       ),
     enabled: enabled && !!ref && !!release,
+  });
+};
+
+/** The runs of this territory, whatever the release they were made on; newest first. */
+export const useRuns = () => {
+  const { clearance, release } = useWorkspace();
+  const territory = (r: string) => r.split("-")[0];
+  const { data, ...rest } = useQuery({
+    queryKey: ["runs", clearance],
+    queryFn: ({ signal }) => callOp<{ runs: Run[] }>("experiments.list_runs", {}, clearance, signal),
+  });
+  return { ...rest, data: data?.runs.filter((r) => territory(r.release) === territory(release)) };
+};
+
+export const useRunScenarios = () => {
+  const { clearance, run } = useWorkspace();
+  return useQuery({
+    queryKey: ["scenarios", clearance, run],
+    queryFn: ({ signal }) => callOp<RunScenarios>("experiments.run_scenarios", { run_id: run }, clearance, signal),
+    enabled: !!run,
+    staleTime: Infinity, // a run never changes
+  });
+};
+
+/** What is shown of the chosen run: the scenario, the system, the measure, each with its description. */
+export function useShown() {
+  const { run, scenario, system, measure } = useWorkspace();
+  const { data, error, isPending } = useRunScenarios();
+  if (!run || !data) return { run, data: undefined, error, isPending: !!run && isPending };
+  const yearly = scenario === YEAR && !!data.year;
+  const chosen = data.scenarios.find((s) => s.scenario_id === (scenario || data.costliest));
+  const about = data.measures[yearly ? "year" : "scenario"];
+  return {
+    run, data, isPending: false, yearly, chosen,
+    error: error ?? (yearly || chosen ? null : new Error(`This run has no scenario ${scenario}.`)),
+    id: yearly ? YEAR : (chosen?.scenario_id ?? ""),
+    title: yearly ? "An average year" : (chosen?.title ?? scenario),
+    loss: (yearly ? data.year : chosen?.loss) ?? {},
+    system: data.systems.includes(system) ? system : data.systems[0]!,
+    measures: about,
+    measure: about.find((m) => m.id === measure) ?? about.find((m) => m.id === "mean_outage_h")!,
+  };
+}
+
+export const useResultsMap = (level: Level) => {
+  const { clearance } = useWorkspace();
+  const { run, id, system } = useShown();
+  return useQuery({
+    queryKey: ["results", clearance, run, id, system, level],
+    queryFn: async ({ signal }) => ({
+      level, key: `${run}/${id}/${system}`,
+      ...(await callOp<ResultsMap>("experiments.results_map", { run_id: run, scenario_id: id, system, level }, clearance, signal)),
+    }),
+    enabled: !!id,
+    staleTime: Infinity,
+    placeholderData: (previous) => (previous?.key === `${run}/${id}/${system}` ? previous : undefined), // while zooming
+  });
+};
+
+export const usePlaceResults = (system: string | undefined, commune?: string, enabled = true) => {
+  const { clearance } = useWorkspace();
+  const { run, id } = useShown();
+  return useQuery({
+    queryKey: ["places", clearance, run, id, system, commune],
+    queryFn: ({ signal }) =>
+      callOp<PlaceResults>("experiments.results_by_place",
+        { run_id: run, scenario_id: id, system, commune: commune ?? null, limit: 10 }, clearance, signal),
+    enabled: enabled && !!id && !!system,
+    staleTime: Infinity,
   });
 };
 

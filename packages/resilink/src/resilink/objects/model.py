@@ -20,11 +20,14 @@ class SourceBinding(BaseModel):
     model_config = ConfigDict(extra="forbid")
     kind: SourceKind
     table: str | None = None  # release_table only
+    where: dict[str, str] = Field(default_factory=dict)  # release_table only: the rows that are this kind of thing
 
     @model_validator(mode="after")
     def _table(self) -> SourceBinding:
         if (self.kind == "release_table") != (self.table is not None):
             raise ValueError("a release_table binding names its table, and only it does")
+        if self.where and self.table is None:
+            raise ValueError("only a release_table binding chooses rows")
         return self
 
 

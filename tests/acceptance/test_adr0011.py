@@ -46,7 +46,7 @@ def test_ac1_the_web_api_gives_the_read_operations_and_only_them(client):
 
 @pytest.mark.acceptance("ADR-0011/AC2")
 def test_ac2_one_selection_shows_in_every_panel(browser):
-    mine = {t: s for t, s in browser.items() if not t.startswith(("AC3", "ADR-0012"))}
+    mine = {t: s for t, s in browser.items() if not t.startswith(("AC3", "ADR-"))}
     assert mine == dict.fromkeys(mine, "expected")
     assert any(t.startswith("AC2") for t in browser)
 
