@@ -30,6 +30,7 @@ from resilink.plugin_api import DependencyRealisation, NetworkView
 
 MODEL_ID = "proximity_softmax"
 MODEL_VERSION = "1.0.0"
+Mechanism = Literal["power_supply", "fuel", "scada", "backhaul", "service"]
 
 
 class BackupFit(BaseModel):
@@ -57,7 +58,7 @@ class DependencyRule(BaseModel):
     id: str
     dependent: str  # "<layer>.<class>"
     supporter: str
-    mechanism: Literal["power_supply", "fuel", "scada", "backhaul", "service"]
+    mechanism: Mechanism
     dep_type: Literal["physical", "cyber", "geographic", "logical"] = "physical"
     group_mode: Literal["exclusive", "independent"] = "exclusive"
     k: int = Field(1, ge=1, le=20)
@@ -72,8 +73,16 @@ class DependencyRule(BaseModel):
 
 
 class DependencyRules(BaseModel):
+    """A file of rules. The curated one is knowledge/dependency_rules.yaml; any other may be given to an experiment or
+    dropped in configs/dependencies/ or data/imports/dependencies/ to be offered in the workspace (ADR-0012), with a
+    title, who may see it and the releases it is for."""
+
     model_config = ConfigDict(extra="forbid")
     version: str
+    title: str = ""
+    description: str = ""
+    tier: Literal["public", "internal", "restricted"] | None = None
+    releases: list[str] = Field(default_factory=list)  # e.g. ["bdr-*"]; empty: any release
     rules: list[DependencyRule]
 
 
@@ -95,6 +104,11 @@ class DependencySet:
 
     def __len__(self) -> int:
         return len(self.dependent)
+
+    def only(self, keep: np.ndarray) -> DependencySet:
+        """The candidates where ``keep`` is true (whole groups: a group is one rule for one dependent)."""
+        return DependencySet(self.rules, self.dependent[keep], self.supporter[keep], self.distance[keep],
+                             self.group[keep], self.rule_idx[keep])
 
     def _rule_arr(self, attr: str) -> np.ndarray:
         values = np.array([getattr(r, attr) for r in self.rules.rules], dtype=float)

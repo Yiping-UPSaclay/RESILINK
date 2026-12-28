@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Explorer } from "./Explorer";
 import { GraphView } from "./GraphView";
+import { LinksFrom } from "./LinksFrom";
 import { MapView } from "./MapView";
 import { ObjectPanel } from "./ObjectPanel";
 import { useSession } from "./queries";
@@ -20,7 +21,7 @@ function useAddress(firstRelease: string | null | undefined) {
     const write = () => history.replaceState(null, "", toHash(useWorkspace.getState()));
     write();
     const stop = useWorkspace.subscribe(write);
-    const read = () => go({ filters: {}, query: "", selected: null, ...fromHash(location.hash) });
+    const read = () => go({ filters: {}, query: "", selected: null, links: "", ...fromHash(location.hash) });
     addEventListener("hashchange", read);
     return () => {
       stop();
@@ -73,6 +74,8 @@ export function App() {
                     { label: "Table", value: "table", icon: "th" },
                   ]}
                 />
+                <span className="grow" />
+                <LinksFrom />
               </div>
               <div className="stage-view">
                 {/* the map stays alive behind the other views: coming back does not load it again */}

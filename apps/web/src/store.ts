@@ -16,6 +16,7 @@ export interface Place extends Exploration {
   release: string;
   view: View;
   selected: Ref | null;
+  links: string; // the dependency source the links come from; empty: the approved one
 }
 
 interface Workspace extends Place {
@@ -32,6 +33,7 @@ interface Workspace extends Place {
   hover: (ref: Ref | null) => void;
   setView: (view: View) => void;
   setRelease: (release: string) => void;
+  setLinks: (links: string) => void;
   setClearance: (clearance: string) => void;
   toggleDark: () => void;
   go: (place: Partial<Place>) => void;
@@ -49,6 +51,7 @@ export function toHash(p: Place): string {
   q.set("type", p.type);
   if (p.query) q.set("q", p.query);
   if (p.view !== "map") q.set("view", p.view);
+  if (p.links) q.set("links", p.links);
   for (const [property, values] of Object.entries(p.filters)) for (const v of values) q.append(`f.${property}`, v);
   if (p.selected) {
     q.set("open", `${p.selected.type}:${p.selected.id}`);
@@ -67,6 +70,8 @@ export function fromHash(hash: string): Partial<Place> {
   if (q.has("q")) place.query = q.get("q") ?? "";
   const view = q.get("view");
   if (view === "graph" || view === "table" || view === "map") place.view = view;
+  const links = q.get("links");
+  if (links) place.links = links;
   const filters: Filters = {};
   for (const [k, v] of q) if (k.startsWith("f.")) (filters[k.slice(2)] ??= []).push(v);
   if (Object.keys(filters).length) place.filters = filters;
@@ -103,6 +108,7 @@ export const useWorkspace = create<Workspace>((set) => ({
   filters: {},
   view: "map",
   selected: null,
+  links: "",
   hovered: null,
   past: [],
   future: [],
@@ -142,8 +148,9 @@ export const useWorkspace = create<Workspace>((set) => ({
   hover: (hovered) => set((s) => (hovered === s.hovered || sameRef(hovered, s.hovered) ? {} : { hovered })),
   setView: (view) => set({ view }),
   setRelease: (release) =>
-    set((s) => ({ release, filters: {}, past: [], future: [], selected: s.selected?.release ? null : s.selected })),
-  setClearance: (clearance) => set({ clearance, selected: null, past: [], future: [] }),
+    set((s) => ({ release, filters: {}, links: "", past: [], future: [], selected: s.selected?.release ? null : s.selected })),
+  setLinks: (links) => set({ links }),
+  setClearance: (clearance) => set({ clearance, selected: null, links: "", past: [], future: [] }),
   toggleDark: () =>
     set((s) => {
       remember("resilink.dark", s.dark ? "0" : "1");

@@ -246,6 +246,20 @@ def _rules() -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def _dependency_sources(root: Path | None) -> pd.DataFrame:
+    """Files and installed models; the links of each run belong to the run."""
+    from resilink.experiments.dependency_sources import list_sources, rules_file
+    from resilink.io.paths import load_yaml
+    from resilink.knowledge.evidence import RULES_FILE
+
+    curated = [r["id"] for r in load_yaml(RULES_FILE)["rules"]]
+    return pd.DataFrame([{**{k: getattr(s, k) for k in ("id", "title", "kind", "tier", "description", "default", "model",
+                                                        "file", "problem")},
+                          "releases": list(s.releases),
+                          "rule_ids": curated if s.component and rules_file(s) == RULES_FILE else []}
+                         for s in list_sources(root, runs=False)])
+
+
 def _assumptions() -> pd.DataFrame:
     from resilink.io.paths import load_yaml
 
@@ -324,11 +338,12 @@ def frame(t: ObjectType, release_id: str | None, root: Path | None) -> pd.DataFr
         return _release_frame(t.model_dump_json(), release_id, _data(root), _ontology_mtime())
     readers = {"releases": lambda: _releases(root), "runs": lambda: _runs(root), "benchmark_scores": lambda: _scores(root),
                "data_sources": _sources, "documents": lambda: _documents(root), "evidence": lambda: _evidence(root),
-               "dependency_rules": _rules, "assumptions": _assumptions, "proposals": lambda: _proposals(root)}
+               "dependency_rules": _rules, "assumptions": _assumptions,
+               "dependency_sources": lambda: _dependency_sources(root), "proposals": lambda: _proposals(root)}
     return _finish(readers[kind](), t, t.tier)
 
 
-# ------------------------------------------------------------------------------- inferred dependencies (shared)
+# ------------------------------------------------------------------------------- dependencies (shared)
 @_kept(maxsize=4)
 def compiled_network(release_id: str, data: str) -> Any:
     """The compiled network of a release (cached; also used by the network ops)."""
@@ -338,18 +353,19 @@ def compiled_network(release_id: str, data: str) -> Any:
     return compile_network(get_release(release_id, Path(data) if data else None))
 
 
-@_kept(maxsize=4)
-def dependency_set(release_id: str, data: str) -> Any:
-    """Candidate dependency edges of a release under the curated rules (knowledge/dependency_rules.yaml)."""
-    from resilink.dependencies.model import infer_proximity_softmax, load_rules
-    from resilink.io.paths import resolve
-    from resilink.knowledge.evidence import RULES_FILE
-    from resilink.registry import system_catalog
+@_kept(maxsize=8)
+def _dependency_table(key: str, source_id: str, release_id: str, data: str) -> pd.DataFrame:
+    from resilink.experiments.dependency_sources import get_source, source_table
+    from resilink.experiments.runner import get_release
 
-    rules = load_rules(resolve(RULES_FILE))
-    return infer_proximity_softmax(compiled_network(release_id, data), rules, known_systems=system_catalog().systems)
+    root = Path(data) if data else None
+    return source_table(get_source(source_id, root), get_release(release_id, root), compiled_network(release_id, data), root)
 
 
-@_kept(maxsize=4)
-def dependency_frame(release_id: str, data: str) -> pd.DataFrame:
-    return dependency_set(release_id, data).to_frame(compiled_network(release_id, data))
+def dependency_frame(release_id: str, data: str, source_id: str | None = None) -> pd.DataFrame:
+    """The candidate links between systems of a release, from a dependency source (the default one if none is named).
+    Kept until the source changes: its files, its parameters or its model's code."""
+    from resilink.experiments.dependency_sources import get_source, source_key
+
+    source = get_source(source_id, Path(data) if data else None)
+    return _dependency_table(source_key(source), source.id, release_id, data)

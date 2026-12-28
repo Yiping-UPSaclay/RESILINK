@@ -5,7 +5,7 @@
 # knowledge/evidence/accepted/ (evidence_ids). A fitted backup names its evidence and weights (backup_h.fit, method
 # A-EVD-01); `resilink knowledge check` recomputes the numbers beside it. The synthetic territory keeps the 1.0.0
 # placeholders (configs/dependencies/synthetic_v1.yaml).
-version: "1.1.0"
+version: "1.2.0"
 rules:
   - id: R-TEL-01
     dependent: telecom.mobile_site
@@ -67,7 +67,20 @@ rules:
     backup_h: {family: fixed, value: 0.0}
     assumption_ids: [A-GAS-01]
     status: placeholder
-    rationale: Compressor drive may be electric or gas-turbine; open data does not say, hence p_exist = 0.5.
+    rationale: Compressor drive may be electric or gas-turbine; no open dataset says which, hence p_exist = 0.5. Where a document says it, knowledge/dependency_links.yaml settles the station.
+  - id: R-GAS-03
+    dependent: gas.compressor
+    supporter: elec.sub_mv_lv
+    mechanism: power_supply
+    dep_type: physical
+    group_mode: exclusive
+    k: 1
+    lambda_m: 500
+    max_distance_m: 5000
+    backup_h: {family: gamma, mean: 48.0, cv: 0.5}
+    assumption_ids: [A-GAS-05]
+    status: placeholder
+    rationale: Whatever drives its compressors, a station needs electricity for control, lubrication, ventilation and safety systems; stations keep batteries and an emergency generator.
   - id: R-GAS-02
     dependent: gas.lng_terminal
     supporter: elec.sub_primary

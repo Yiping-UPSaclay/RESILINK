@@ -67,3 +67,13 @@ documents:
     language: en
     sha256: ca381b5ce53e8481a9eda60549343083d841f8fac14a355ec738313fac643520
     note: "45 pages; per-operator tables redacted. UK mast backup from data the four operators gave in October 2024: about 20 % of sites have at least 1 h, 5 % at least 6 h (p. 4); some operators have at least 10-15 min at all sites (p. 18). Ofcom refuses automated downloads: save the PDF by hand as data/knowledge/corpus/ofcom.mobile-ran-power-resilience-2025.pdf."
+  - doc_id: dreal-paca.saint-martin-de-crau-2024
+    title: "Rapport de l'Inspection des installations classées - GRT GAZ SA, Saint-Martin-de-Crau - visite du 30 avril 2024"
+    publisher: DREAL Provence-Alpes-Côte d'Azur
+    published: "2024-10-21"
+    url: https://www.georisques.gouv.fr/webappReport/ws/installations/inspection/ukebvUD7MYQwtmB9uJL8DiU23dp0YmaA
+    licence: "Licence Ouverte / Etalab 2.0 (georisques.gouv.fr/mentions-legales)"
+    tier: public
+    language: fr
+    sha256: 4d13d34eb6eb766e20e2d8f70ce784d40299ef12944a492d3a463c1f3d169b96
+    note: "9 pages. The gas compressor station of Saint-Martin-de-Crau: three turbo-compressor sets driven by gas turbines, four boilers (pp. 2, 4, 5). Says nothing on its power supply."

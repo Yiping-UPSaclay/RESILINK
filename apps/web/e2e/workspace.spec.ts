@@ -71,15 +71,23 @@ test("filters narrow the set, and the address brings it back", async ({ page }) 
   await expect(page.locator(".panel-head").first()).not.toContainText("16");
 });
 
-test("every kind of object the lab knows can be listed and opened", async ({ page }) => {
+for (const [family, kinds] of Object.entries({
+  "infrastructure and data": ["Lines", "Hazards", "Releases", "Sources"],
+  knowledge: ["Rules", "Link sources", "Assumptions", "Evidence", "Documents"],
+}))
+  test(`every kind of object the lab knows can be listed and opened: ${family}`, async ({ page }) => {
+    await open(page);
+    for (const kind of kinds) {
+      await page.locator(".rail").getByText(kind, { exact: true }).click();
+      await expect(page.locator(".explorer h2")).toHaveText(kind);
+      const first = page.locator(".row").first();
+      await first.click();
+      await expect(title(page)).toHaveText(await first.locator(".row-title").innerText());
+    }
+  });
+
+test("a rule says who relies on whom", async ({ page }) => {
   await open(page);
-  for (const kind of ["Lines", "Hazards", "Releases", "Sources", "Rules", "Assumptions", "Evidence", "Documents"]) {
-    await page.locator(".rail").getByText(kind, { exact: true }).click();
-    await expect(page.locator(".explorer h2")).toHaveText(kind);
-    const first = page.locator(".row").first();
-    await first.click();
-    await expect(title(page)).toHaveText(await first.locator(".row-title").innerText());
-  }
   await page.locator(".rail").getByText("Rules", { exact: true }).click();
   await page.locator(".row").first().click();
   await expect(title(page)).toContainText("relies on");
@@ -95,4 +103,34 @@ test("a lower clearance hides what others may not see", async ({ page }) => {
   await page.locator(".rail").getByText("Scores", { exact: true }).click();
   await expect(page.locator(".explorer")).toContainText("clearance");
   problems = problems.filter((p) => !p.includes("403")); // the refusal itself
+});
+
+test("ADR-0012: the links come from the chosen source, in every panel", async ({ page }) => {
+  await open(page, "#release=synthetic-2026.11.0&type=asset&open=asset:gas.compressor:syn:C1");
+  const reliesOn = page.locator(".object-body .bp6-section", { hasText: "Relies on" }).first();
+  await expect(reliesOn.locator(".bp6-tag").first()).toHaveText("2"); // its compressors, and its auxiliaries
+  await expect(page.locator(".flow-legend")).toContainText("From: Approved links and rules");
+
+  await page.getByRole("button", { name: /Links from/ }).click();
+  await page.locator(".links-menu").getByText("Synthetic territory rules", { exact: true }).click(); // knows no auxiliaries
+  await expect(reliesOn.locator(".bp6-tag").first()).toHaveText("1");
+  await expect(page.locator(".flow-legend")).toContainText("From: Synthetic territory rules");
+  expect(page.url()).toContain("links=synthetic_v1");
+  await page.reload();
+  await expect(reliesOn.locator(".bp6-tag").first()).toHaveText("1");
+});
+
+test("ADR-0012: a source says how it differs from the approved one, and can be put in use", async ({ page }) => {
+  await open(page, "#release=synthetic-2026.11.0&type=asset&open=asset:gas.compressor:syn:C1");
+  await expect(page.locator(".object-body")).toContainText("Relies on");
+  await page.locator(".rail").getByText("Link sources", { exact: true }).hover();
+  await expect(page.locator(".bp6-tooltip")).toBeVisible(); // it lies over the list, and must not stop a click there
+  await page.locator(".rail").getByText("Link sources", { exact: true }).click();
+  await page.locator(".row").getByText("No dependencies", { exact: true }).click();
+  await expect(page.locator(".difference")).toContainText("Only among the approved");
+  await page.getByRole("button", { name: "Use these links" }).click();
+  await expect(page.getByRole("button", { name: "Links in use" })).toBeVisible();
+  await page.getByRole("button", { name: "Previous object" }).click();
+  await expect(title(page)).toContainText("ompressor");
+  await expect(page.locator(".object-body")).not.toContainText("Relies on");
 });

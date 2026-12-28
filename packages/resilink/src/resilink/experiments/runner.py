@@ -18,6 +18,7 @@ import numpy as np
 
 from resilink import __version__
 from resilink.domain.config import ExperimentConfig
+from resilink.domain.vocab import Tier
 from resilink.engine.compose import Composition, compose, instantiate
 from resilink.io.hashing import stable_hash
 from resilink.io.paths import git_state
@@ -93,11 +94,26 @@ def estimate(cfg: ExperimentConfig, store: ResultsStore | None = None) -> dict[s
     return {"cascade_simulations": n, "estimated_seconds": round(seconds, 1)}
 
 
+class OutputTierError(ValueError):
+    """The results would be marked less sensitive than what they are computed from."""
+
+
+def check_tier(cfg: ExperimentConfig, data: Path | None = None) -> None:
+    """Results are at least as sensitive as the links they come from (invariant I4)."""
+    from resilink.experiments.dependency_sources import links_tier
+
+    needed = links_tier(cfg, data)
+    if Tier.parse(cfg.outputs.tier) < needed:
+        raise OutputTierError(f"the dependency links of this experiment are {needed.label}: set outputs.tier to "
+                              f"{needed.label} (it is {cfg.outputs.tier})")
+
+
 def run_experiment(
     cfg: ExperimentConfig, *, store: ResultsStore | None = None, data: Path | None = None, force: bool = False
 ) -> RunResult:
     store = store or ResultsStore(data)
     release = get_release(cfg.release, data)
+    check_tier(cfg, data)
     composition = compose(cfg)
     run_id = compute_run_id(cfg, release, composition)
     if store.exists(run_id) and not force:

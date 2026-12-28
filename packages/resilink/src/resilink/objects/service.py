@@ -16,6 +16,7 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 
+from resilink.experiments.dependency_sources import get_source
 from resilink.objects.data import dependency_frame, fold, frame, matches
 from resilink.objects.model import LinkType, ObjectType, Ontology, load_ontology
 
@@ -65,15 +66,16 @@ def as_text(s: pd.Series) -> pd.Series:
 
 def _link_values(df: pd.DataFrame) -> list[str]:
     """What a link itself carries, beside the object at its other end (a dependency's probability, rule, distance)."""
-    return [c for c in ("p", "rule_id", "mechanism", "distance_m", "role") if c in df.columns]
+    return [c for c in ("p", "basis", "rule_id", "mechanism", "distance_m", "role") if c in df.columns]
 
 
 class ObjectService:
     def __init__(self, root: Path | None = None, clearance: str = "public", ontology: Ontology | None = None,
-                 context_release: str | None = None) -> None:
+                 context_release: str | None = None, dependencies: str | None = None) -> None:
         self.root = root
         self.clearance = clearance
         self.context_release = context_release  # for links from an unscoped object to release-scoped ones
+        self.dependencies = dependencies  # the dependency source of the links between systems; None: the default
         self.onto = ontology or load_ontology()
         self._frames: dict[tuple[str, str | None], pd.DataFrame] = {}
 
@@ -258,10 +260,14 @@ class ObjectService:
         if not ref.release:
             raise ValueError("dependencies are inferred within a release: give one")
         assets = self.frame("asset", ref.release)
-        dep = dependency_frame(ref.release, str(self.root) if self.root else "")
+        source = get_source(self.dependencies, self.root)
+        if TIERS[self.clearance] < TIERS[source.tier]:
+            raise ObjectAccessDenied(f"the links of '{source.id}' need '{source.tier}' clearance (you have '{self.clearance}')")
+        dep = dependency_frame(ref.release, str(self.root) if self.root else "", source.id)
         mine, other = ("dependent_rid", "supporter_rid") if direction == "forward" else ("supporter_rid", "dependent_rid")
         sel = dep[dep[mine] == ref.id].sort_values("p", ascending=False)
-        edges = sel[[other, "p", "rule_id", "mechanism", "distance_m"]].rename(columns={other: "id"})
+        values = [c for c in ("p", "basis", "rule_id", "mechanism", "distance_m") if c in sel.columns]
+        edges = sel[[other, *values]].rename(columns={other: "id"})
         return edges.merge(assets, on="id", how="inner")
 
     def _rules_of_class(self, ref: Ref, rec: dict[str, Any], direction: Direction) -> pd.DataFrame:

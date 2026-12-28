@@ -1,0 +1,6 @@
+# The approved rules for every asset, without the links stated in documents: shows what those links change.
+title: Approved rules alone
+description: What the approved rules infer from distance, without the links stated in documents.
+model: proximity_softmax
+params:
+  rules: knowledge/dependency_rules.yaml

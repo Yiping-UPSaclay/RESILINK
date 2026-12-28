@@ -11,6 +11,7 @@ import tempfile
 from pathlib import Path
 from typing import Annotated
 
+import pandas as pd
 import typer
 
 from resilink.domain.vocab import Tier
@@ -45,6 +46,67 @@ app.add_typer(bench_app, name="benchmark")
 tiles_app = typer.Typer(no_args_is_help=True, help="Vector tiles of a release (PMTiles, served by Martin)")
 app.add_typer(tiles_app, name="tiles")
 app.add_typer(plugins_app, name="plugins")
+
+
+deps_app = typer.Typer(no_args_is_help=True, help="Dependency sources: where the links between systems come from (ADR-0012)")
+app.add_typer(deps_app, name="dependencies")
+
+
+def _describe_links(table: pd.DataFrame) -> str:
+    known = int((table["basis"] == "known").sum()) if "basis" in table.columns else 0
+    return (f"{len(table):,} links for {table['dependent_rid'].nunique():,} assets, "
+            f"{known:,} of them known and {len(table) - known:,} inferred")
+
+
+@deps_app.command("list")
+def dependencies_list(release: str = "") -> None:
+    """Show every dependency source: approved, imported, installed models, and past runs."""
+    from resilink.experiments.dependency_sources import list_sources
+
+    for s in list_sources(release_id=release or None):
+        typer.echo(f"{'*' if s.default else ' '} {s.id:<34} {s.kind:<16} {s.tier:<10} {s.title}")
+        if s.problem:
+            typer.echo(f"      cannot be used: {s.problem}")
+
+
+@deps_app.command("check")
+def dependencies_check(source_id: str, release: str) -> None:
+    """Build the links of a source on a release and say what it gives."""
+    from resilink.experiments.dependency_sources import get_source, source_table
+    from resilink.experiments.runner import get_release
+    from resilink.network.compiled import compile_network
+
+    try:
+        rel = get_release(release)
+        table = source_table(get_source(source_id), rel, compile_network(rel))
+    except (ValueError, FileNotFoundError) as exc:
+        typer.echo(f"not usable: {exc}")
+        raise typer.Exit(1) from None
+    typer.echo(_describe_links(table))
+
+
+@deps_app.command("import")
+def dependencies_import(path: Path, release: Annotated[str, typer.Option(help="The release to check the file on")],
+                        title: Annotated[str, typer.Option(help="Its name in the workspace")],
+                        tier: Annotated[str, typer.Option(help="public, internal or restricted")] = "restricted",
+                        description: str = "", name: Annotated[str, typer.Option(help="Its id (default: the file name)")] = "",
+                        only_these: Annotated[bool, typer.Option(help="Do not let the approved rules cover the other assets")] = False,
+                        replace: Annotated[bool, typer.Option(help="Replace the imported source of the same name")] = False) -> None:
+    """Import a rules file, or a list of links (CSV, Parquet, YAML), as a dependency source kept on this computer.
+    It is checked on a release first; nothing is kept if it fails."""
+    from resilink.experiments.dependency_sources import import_source
+    from resilink.experiments.runner import get_release
+    from resilink.network.compiled import compile_network
+
+    try:
+        rel = get_release(release)
+        source, table = import_source(path, rel, compile_network(rel), title=title, tier=Tier.parse(tier).label,
+                                      description=description, with_rules=not only_these, name=name or None,
+                                      replace_existing=replace)
+    except (ValueError, KeyError, FileNotFoundError) as exc:
+        typer.echo(f"not imported: {exc}")
+        raise typer.Exit(1) from None
+    typer.echo(f"imported as {source.id} ({source.tier}): {_describe_links(table)}")
 
 
 @plugins_app.command("list")

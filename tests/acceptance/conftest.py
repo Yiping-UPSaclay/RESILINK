@@ -10,10 +10,13 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
+WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 _OUTCOMES: dict[str, dict[str, str]] = {}
 
 
@@ -47,3 +50,26 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     if out and _OUTCOMES:
         Path(out).parent.mkdir(parents=True, exist_ok=True)
         Path(out).write_text(json.dumps(_OUTCOMES, indent=2, sort_keys=True), encoding="utf-8")
+
+
+@pytest.fixture(scope="session")
+def browser(tmp_path_factory) -> dict[str, str]:
+    """The outcome of every browser test of the workspace, by title (run once for all the criteria that need it)."""
+    nodejs = Path(os.environ.get("PROGRAMFILES", "C:/Program Files")) / "nodejs"
+    path = os.environ["PATH"] + os.pathsep + str(nodejs)
+    npx = shutil.which("npx", path=path)
+    if npx is None or not (WEB / "node_modules" / "@playwright").is_dir():
+        pytest.skip("the workspace's packages are not installed (npm ci in apps/web)")
+    tmp = tmp_path_factory.mktemp("workspace")
+    env = os.environ | {"PATH": path, "RESILINK_E2E_DATA": str(tmp / "data"), "PLAYWRIGHT_JSON_OUTPUT_NAME": str(tmp / "e2e.json")}
+    done = subprocess.run([npx, "playwright", "test", "--reporter=json"], cwd=WEB, env=env, capture_output=True,
+                          text=True, encoding="utf-8", errors="replace", timeout=180)
+    out = tmp / "e2e.json"
+    assert out.exists(), f"the browser tests did not run: {done.stdout[-800:]}{done.stderr[-800:]}"
+    report = json.loads(out.read_text(encoding="utf-8"))
+    assert not report["errors"], report["errors"]
+    specs = [spec for suite in report["suites"] for spec in suite["specs"]]
+    for spec in specs:  # shown by pytest beside the criterion that fails
+        for error in (e for r in spec["tests"][0]["results"] for e in r.get("errors", [])):
+            print(f"{spec['title']}: {error.get('message', '')[:1500]}")
+    return {spec["title"]: spec["tests"][0]["status"] for spec in specs}

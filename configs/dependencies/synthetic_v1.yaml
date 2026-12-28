@@ -3,6 +3,9 @@
 # guard ADR-0008/AC2), so they do not move when evidence changes the real rules in knowledge/dependency_rules.yaml.
 # Never cite these numbers as knowledge; the real territory's experiments use knowledge/dependency_rules.yaml.
 version: "1.0.0"
+title: Synthetic territory rules
+description: The placeholder rules of the synthetic territory, kept as they were in Sprint 0.
+releases: ["synthetic-*"]
 rules:
   - id: R-TEL-01
     dependent: telecom.mobile_site

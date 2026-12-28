@@ -179,6 +179,17 @@ object_types:
     search: [id, dependent, supporter, mechanism]
     filters: [mechanism, status, dependent, supporter]
     tier: public
+  dependency_source:
+    label: Dependency source
+    description: Where the links between systems come from - approved rules, a file of known links, or a model (ADR-0012).
+    source: {kind: dependency_sources}
+    key: id
+    title: title
+    properties: [title, kind, description, model, file, releases, default, problem, tier, rule_ids]
+    search: [id, title, description, model]
+    filters: [kind, model, tier]
+    tier: public
+    row_tier: tier
   assumption:
     label: Assumption
     description: An assumption of the register, graded A (validated), B (evidence-backed) or C (placeholder).
@@ -211,6 +222,7 @@ link_types:
   release_sources: {from: release, to: source, keys: sources, label: built from, reverse_label: releases built from it, lineage: true}
   run_release: {from: run, to: release, key: release, label: release, reverse_label: runs, lineage: true}
   score_run: {from: benchmark_score, to: run, key: run_id, label: run scored, reverse_label: scores, lineage: true}
+  source_rules: {from: dependency_source, to: rule, keys: rule_ids, label: rules used, reverse_label: dependency sources using it}
   rule_assumptions: {from: rule, to: assumption, keys: assumption_ids, label: assumptions, reverse_label: rules}
   rule_evidence: {from: rule, to: evidence, keys: evidence_ids, label: evidence, reverse_label: rules citing it, lineage: true}
   assumption_evidence: {from: assumption, to: evidence, keys: evidence_ids, label: evidence, reverse_label: assumptions citing it, lineage: true}

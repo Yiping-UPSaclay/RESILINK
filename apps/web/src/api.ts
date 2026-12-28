@@ -14,6 +14,7 @@ export interface Brief extends Ref {
   lon?: number | null;
   lat?: number | null;
   p?: number | null;
+  basis?: "known" | "rule" | null;
   rule_id?: string | null;
   mechanism?: string | null;
   distance_m?: number | null;
@@ -90,6 +91,23 @@ export interface LineageGraph {
   root: string;
   nodes: { node: string; type: string; id: string | null; release: string | null; title: string; label: string; side: string }[];
   edges: { from: string; to: string; label: string }[];
+}
+
+/** Where the links between systems can come from (ADR-0012). */
+export interface DependencySource {
+  id: string;
+  title: string;
+  kind: "rules" | "links" | "links and rules" | "model" | "run";
+  description: string;
+  default: boolean;
+  model: string;
+  tier: string;
+  problem: string | null;
+}
+
+export interface DependencyComparison {
+  total: { same: number; changed: number; only_a: number; only_b: number };
+  other_first_choice: number;
 }
 
 export interface FindGroup {

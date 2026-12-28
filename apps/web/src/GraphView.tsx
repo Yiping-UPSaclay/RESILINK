@@ -36,7 +36,7 @@ const stylesheet = (dark: boolean): StylesheetJson => {
 
 /** What the selected object is connected to. Double-click a node to open its own connections too. */
 export function GraphView() {
-  const { selected, hovered, hover, clearance, release, dark } = useWorkspace();
+  const { selected, hovered, hover, clearance, release, links, dark } = useWorkspace();
   const { data: onto } = useOntology();
   const { data: obj } = useObject(selected);
   const [mode, setMode] = useState<"connections" | "lineage">("connections");
@@ -47,6 +47,7 @@ export function GraphView() {
   const cy = useRef<Core | null>(null);
   const client = useQueryClient();
 
+  useEffect(() => setOpened([]), [links]); // another source of links: a graph is never a mix of two
   // A selection made elsewhere starts a new graph; one made in the graph stays in it.
   useEffect(() => {
     if (!obj) return;
@@ -60,16 +61,17 @@ export function GraphView() {
   const expand = useCallback(async (ref: Ref) => {
     const at = ref.release ?? release;
     const found = await client.fetchQuery({
-      queryKey: ["object", clearance, ref.type, ref.id, at],
-      queryFn: () => callOp<LabObject>("objects.get", { type: ref.type, id: ref.id, release: at }, clearance),
+      queryKey: ["object", clearance, ref.type, ref.id, at, links],
+      queryFn: () =>
+        callOp<LabObject>("objects.get", { type: ref.type, id: ref.id, release: at, dependencies: links || null }, clearance),
     });
     setOpened((now) => (now.some((o) => refKey(o) === refKey(found)) ? now : [...now, found]));
-  }, [client, clearance, release]);
+  }, [client, clearance, release, links]);
 
   let graph: Graph = emptyGraph();
   if (mode === "lineage") graph = lineage.data ? lineageAsGraph(lineage.data) : graph;
   else if (onto) for (const o of opened) graph = openInGraph(graph, o, onto.links, onto.class_labels, families);
-  const shape = `${mode}|${[...graph.nodes.keys()].join()}|${graph.edges.size}`;
+  const shape = `${mode}|${links}|${[...graph.nodes.keys()].join()}|${graph.edges.size}`;
   const latest = useRef(graph);
   latest.current = graph;
 

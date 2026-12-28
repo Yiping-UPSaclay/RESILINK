@@ -24,9 +24,10 @@ components:
       skip_edge_classes: [backhaul_logical]   # logical links: no flood damages them
   fragility: {model: lognormal_library, params: {library: configs/fragility/v1.yaml}}
   dependency:
-    model: proximity_softmax
+    model: known_links                                         # the approved source (configs/dependencies/approved.yaml)
     version: "==1.0.0"
     params:
+      links: knowledge/dependency_links.yaml                   # stated in documents; they replace what the rules infer
       rules: knowledge/dependency_rules.yaml
       lambda_scale: {prior: lognormal, median: 1.0, gsd: 1.5}   # A-DEP-03 epistemic spread
       backup_scale: {prior: lognormal, median: 1.0, gsd: 1.4}   # A-TEL-01..03 epistemic spread

@@ -140,3 +140,17 @@ button:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outli
 .chance b { position: relative; display: block; text-align: right; padding-right: 5px; font-size: 11px; line-height: 16px; font-weight: 600; }
 .start { display: flex; flex-direction: column; gap: 8px; padding: 16px 14px; }
 .start h2 { font-size: 16px; }
+
+.links-menu { max-width: 380px; max-height: 70vh; overflow-y: auto; }
+.runs-menu .bp6-menu { max-height: 50vh; overflow-y: auto; }
+.links-menu .plain { list-style: none; margin: 0; padding: 0; }
+.links-menu li.pad { font-size: 12px; line-height: 1.6; }
+.source-title, .source-about { display: block; }
+.source-about { color: var(--quiet); font-size: 11.5px; line-height: 1.4; }
+.links-menu .bp6-selected .source-about { color: inherit; opacity: 0.85; }
+.known { color: #1c6e42; flex: none; }
+.bp6-dark .known { color: #72ca9b; }
+.difference td { text-align: right; font-variant-numeric: tabular-nums; }
+.difference th { width: 75% !important; }
+/* a description never stands between the pointer and what lies under it */
+.bp6-tooltip, .bp6-popover-transition-container:has(> .bp6-tooltip) { pointer-events: none; }

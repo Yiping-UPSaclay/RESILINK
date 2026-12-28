@@ -33,6 +33,7 @@ from resilink.io.paths import load_yaml, repo_root
 
 LEDGER_DIR = "knowledge/evidence/accepted"
 RULES_FILE = "knowledge/dependency_rules.yaml"
+LINKS_FILE = "knowledge/dependency_links.yaml"
 FIT_METHOD = "interval_mixture@1"
 FIT_DECIMALS = 3  # numbers written in the rules are rounded to this many decimals
 
@@ -262,10 +263,12 @@ _EVIDENCE_ID = re.compile(r"\bev-[0-9a-f]{10}\b")
 
 
 def check(rules: dict[str, Any] | None = None, ledger: dict[str, LedgerFile] | None = None,
-          store: Any = None, assumptions: list[dict[str, Any]] | None = None) -> CheckReport:
+          store: Any = None, assumptions: list[dict[str, Any]] | None = None,
+          links: dict[str, Any] | None = None) -> CheckReport:
     """Rules, assumptions and the evidence ledger agree: cited evidence exists, evidence-backed rules cite some, each
     rule's fitted backup equals what its evidence and weights give, and (with a knowledge ``store`` holding the
-    corpus) every quote is on its page. ``rules`` is the parsed rules file (knowledge/dependency_rules.yaml); its
+    corpus) every quote is on its page, those of the curated links (knowledge/dependency_links.yaml) too.
+    ``rules`` is the parsed rules file (knowledge/dependency_rules.yaml); its
     schema is the dependency model's, checked when the model loads it; ``assumptions`` the parsed register's list
     (knowledge/assumptions.yaml when omitted)."""
     rep = CheckReport()
@@ -316,6 +319,16 @@ def check(rules: dict[str, Any] | None = None, ledger: dict[str, LedgerFile] | N
                     rep.quotes_checked += 1
                 else:
                     rep.problems.append(f"{e.evidence_id} ({q}): the quote is not on page {e.page} of {e.doc_id}")
+        for x in (links or load_yaml(LINKS_FILE))["links"]:
+            src = x.get("source") or {}
+            if not src:
+                rep.problems.append(f"{LINKS_FILE}: the link of {x['dependent']} names no document")
+            elif (pg := store.page(src["doc_id"], src["page"])) is None:
+                rep.quotes_skipped.append(src["doc_id"])
+            elif quote_found(src["quote"], pg["text"]):
+                rep.quotes_checked += 1
+            else:
+                rep.problems.append(f"{LINKS_FILE}: the quote on {x['dependent']} is not on page {src['page']} of {src['doc_id']}")
         rep.quotes_skipped = sorted(set(rep.quotes_skipped))
     return rep
 

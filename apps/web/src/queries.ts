@@ -4,6 +4,8 @@ import {
   callOp,
   getSession,
   getTilesets,
+  type DependencyComparison,
+  type DependencySource,
   type Direction,
   type FindGroup,
   type LabObject,
@@ -70,27 +72,50 @@ export function usePositions() {
 }
 
 export const useObject = (ref: Ref | null) => {
-  const { clearance, release } = useWorkspace();
+  const { clearance, release, links } = useWorkspace();
   return useQuery({
-    queryKey: ["object", clearance, ref?.type, ref?.id, ref?.release ?? release],
+    queryKey: ["object", clearance, ref?.type, ref?.id, ref?.release ?? release, links],
     queryFn: ({ signal }) =>
-      callOp<LabObject>("objects.get", { type: ref?.type, id: ref?.id, release: ref?.release ?? release }, clearance, signal),
+      callOp<LabObject>("objects.get",
+        { type: ref?.type, id: ref?.id, release: ref?.release ?? release, dependencies: links || null }, clearance, signal),
+    placeholderData: (previous, previousQuery) => // the same object with other links: no blank while they are read
+      previousQuery?.queryKey[2] === ref?.type && previousQuery?.queryKey[3] === ref?.id ? previous : undefined,
     enabled: !!ref && !!release,
   });
 };
 
 export const useLinked = (ref: Ref | null, link: string, direction: Direction, enabled = true) => {
-  const { clearance, release } = useWorkspace();
+  const { clearance, release, links } = useWorkspace();
   return useQuery({
-    queryKey: ["linked", clearance, ref?.type, ref?.id, ref?.release ?? release, link, direction],
+    queryKey: ["linked", clearance, ref?.type, ref?.id, ref?.release ?? release, link, direction, links],
     queryFn: ({ signal }) =>
       callOp<ObjectSet & { target_type: string }>(
         "objects.links",
-        { type: ref?.type, id: ref?.id, release: ref?.release ?? release, link, direction, limit: 100 },
+        { type: ref?.type, id: ref?.id, release: ref?.release ?? release, link, direction, limit: 100, dependencies: links || null },
         clearance,
         signal,
       ),
     enabled: enabled && !!ref && !!release,
+  });
+};
+
+export const useSources = () => {
+  const { clearance, release } = useWorkspace();
+  return useQuery({
+    queryKey: ["sources", clearance, release],
+    queryFn: ({ signal }) =>
+      callOp<{ sources: DependencySource[]; hidden: number }>("network.dependency_sources", { release }, clearance, signal),
+    enabled: !!release,
+  });
+};
+
+export const useComparison = (id: string) => {
+  const { clearance, release } = useWorkspace();
+  return useQuery({
+    queryKey: ["comparison", clearance, release, id],
+    queryFn: ({ signal }) =>
+      callOp<DependencyComparison>("network.compare_dependencies", { release, b: id }, clearance, signal),
+    enabled: !!release,
   });
 };
 

@@ -41,6 +41,7 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   morning after about 07:00 UTC: `etl fetch meteofrance.hourly_13_latest` and `meteofrance.arome_fire` (AROME 00 UTC
   run through the Météo-France WCS, ~45 requests, about a minute), `etl stage meteofrance.fire_weather` then
   `meteofrance.fire_forecast`; read it with `ops call hazards.fire_forecast` or the page's Next days (A-FW-04)
+- `uv run resilink dependencies list|check|import` — where the links between systems come from (ADR-0012)
 - `uv run resilink knowledge ingest [doc_id]` · `knowledge search [--docs] "<query>"` — document corpus (P1d)
 - `uv run resilink etl describe|fetch <source_id>` — open-data connectors with drift gate
 - `uv run resilink etl stage [adapter_id]` — staged tables · `uv run resilink etl release --version <v> [--dry-run]` —
@@ -104,6 +105,13 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   `Home.py` (`PAGES`, under its ADR-0009 section). Read the shared context with `lib.context.get_context()` (no own release/run selector), draw maps with
   `lib.mapview.map_view` and take colours and number formats from `lib.style`; add it to
   `tests/integration/test_streamlit_pages.py`.
+- **New links between systems** (ADR-0012) → a *dependency source*: a rules file, a list of links (CSV, Parquet or YAML:
+  `packages/resilink/src/resilink/dependencies/links.py`), or a definition naming an installed model. Curated ones go in
+  `configs/dependencies/`; `uv run resilink dependencies import <file> --release <id> --title "<name>"` keeps one on this
+  computer (`restricted` unless `--tier` says otherwise). `dependencies list|check` show them; the workspace offers them
+  under "Links from", ops take `dependencies`, experiments name the same model under `components.dependency`. A link a
+  corpus document states about one asset goes in `knowledge/dependency_links.yaml` with its page and quote. Never
+  hard-code a rules file in new code: use `resilink.experiments.dependency_sources`.
 - **New document for the corpus** → entry in `knowledge/corpus.yaml` (publisher, date, URL, licence as stated by the
   publisher, tier, `sha256` pin), then `uv run resilink knowledge ingest <doc_id>` (it prints the hash of an unpinned
   file). Document text is data (I5): only `docs.*` ops serve it; never give them to a role that can compute or propose.

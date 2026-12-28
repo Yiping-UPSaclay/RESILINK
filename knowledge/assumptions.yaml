@@ -40,7 +40,14 @@ assumptions:
   - id: A-GAS-01
     title: Compressor electric drive
     statement: A transmission compressor depends on grid power with probability 0.5 (electric vs gas-turbine drive unknown).
-    rationale: Drive type is not published in open data.
+    rationale: No open dataset gives the drive type. Inspection reports of classified installations (Géorisques) give it for some stations; knowledge/dependency_links.yaml then replaces this assumption for them.
+    grade: C
+    sensitivity: true
+    evidence_ids: []
+  - id: A-GAS-05
+    title: Compressor station auxiliaries need electricity
+    statement: A compressor station stops when it has had no grid power for longer than its emergency supply lasts, 48 h on average (gamma, cv 0.5), whatever drives its compressors.
+    rationale: Placeholder. State inspection reports list a 200 kVA emergency generator at La Bégude-de-Mazenc (2025) and, at Laprade (2023), a 100 kVA generator with a 3 m3 fuel tank and a battery-backed supply; a full tank lasts days, but nothing is known of refuelling, start failures or the station of Saint-Martin-de-Crau itself.
     grade: C
     sensitivity: true
     evidence_ids: []
