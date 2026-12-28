@@ -90,8 +90,14 @@ button:focus-visible, tr:focus-visible { outline: 2px solid var(--accent); outli
 .layers h3 { font-size: 13px; margin: 0 0 8px; }
 .layers section { margin-bottom: 14px; }
 .map-view.dark .maplibregl-ctrl-group { filter: invert(0.88) hue-rotate(180deg); }
+.map-view.dark .maplibregl-ctrl-attrib, .map-view.dark .maplibregl-ctrl-scale { background-color: var(--surface); color: var(--quiet); border-color: var(--quiet); }
+.map-view.dark .maplibregl-ctrl-attrib a { color: inherit; }
 .map-view .hint { bottom: auto; top: 11px; }
 .hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); margin: 0; padding: 5px 12px; border-radius: 4px; background: var(--surface); color: var(--quiet); box-shadow: 0 1px 4px rgba(17, 20, 24, 0.3); font-size: 12px; pointer-events: none; width: max-content; max-width: 80%; }
+.flow-legend { position: absolute; left: 10px; bottom: 40px; max-width: 250px; padding: 8px 10px; border-radius: 4px; background: var(--surface); box-shadow: 0 1px 4px rgba(17, 20, 24, 0.3); font-size: 12px; pointer-events: none; }
+.flow-legend > div { display: flex; align-items: center; gap: 8px; }
+.flow-legend svg { flex: none; }
+.flow-legend p { margin: 5px 0 0; font-size: 11.5px; line-height: 1.4; }
 .maplibregl-ctrl-attrib { font-size: 10.5px; max-width: 420px; }
 .hover-card { position: absolute; z-index: 5; top: 0; left: 0; display: flex; flex-direction: column; gap: 2px; min-width: 190px; max-width: 320px; padding: 10px 12px; border-radius: 4px; background: var(--surface); pointer-events: none; font-size: 12px; }
 .hover-card strong { font-size: 13px; }

@@ -20,6 +20,7 @@ export interface GraphEdge {
   to: string;
   label: string;
   weight: number;
+  colors?: [string, string]; // a dependency: from the supporting system's colour to that of the one relying on it
 }
 
 export interface Graph {
@@ -57,11 +58,16 @@ export function openInGraph(
   });
   for (const link of obj.links) {
     if (!link.count || !families.has(typeInfo(link.target_type).family)) continue;
-    const name = links.find((l) => l.id === link.link)?.label ?? link.label;
+    // A dependency goes the way the service does, as on the map: from what supports to what relies on it
+    const depends = link.link === "relies_on";
+    const known = links.find((l) => l.id === link.link);
+    const name = (depends ? known?.reverse_label : known?.label) ?? link.label;
     const connect = (other: string, label: string, weight: number) => {
-      const [from, to] = link.direction === "forward" ? [root, other] : [other, root];
+      const [from, to] = (link.direction === "forward") !== depends ? [root, other] : [other, root];
       const key = `${link.link}|${from}|${to}`;
-      edges.set(key, { key, from, to, label, weight });
+      const edge: GraphEdge = { key, from, to, label, weight };
+      if (depends) edge.colors = [nodes.get(from)!.color, nodes.get(to)!.color];
+      edges.set(key, edge);
     };
     for (const item of link.sample) {
       const key = refKey(item);

@@ -29,6 +29,8 @@ const stylesheet = (dark: boolean): StylesheetJson => {
       width: "mapData(weight, 0, 1, 1, 7)", "line-color": line, "target-arrow-color": line, "target-arrow-shape": "triangle",
       "arrow-scale": 0.8, "curve-style": "bezier", label: "data(label)", "font-size": 9, color: dark ? "#abb3bf" : "#5f6b7c",
       "text-background-color": back, "text-background-opacity": 0.9, "text-background-padding": "2px" } },
+    { selector: "edge[colors]", style: { "line-fill": "linear-gradient",
+      "line-gradient-stop-colors": "data(colors)", "line-gradient-stop-positions": "15% 85%", "target-arrow-color": "data(end)" } },
   ] as StylesheetJson;
 };
 
@@ -111,7 +113,8 @@ export function GraphView() {
       }
       for (const e of g.edges.values())
         if (c.getElementById(e.key).empty())
-          c.add({ group: "edges", data: { id: e.key, source: e.from, target: e.to, label: e.label, weight: e.weight } });
+          c.add({ group: "edges", data: { id: e.key, source: e.from, target: e.to, label: e.label, weight: e.weight,
+            ...(e.colors && { colors: e.colors, end: e.colors[1] }) } });
     });
     if (g.nodes.size)
       c.layout({ name: "dagre", rankDir: "LR", nodeSep: 62, rankSep: 170, padding: 40, fit: true, animate: true,

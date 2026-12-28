@@ -26,6 +26,8 @@ test("AC2: one selection, followed by every panel", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(title(page)).toHaveText("Mobile site S00");
 
+  await expect(page.locator(".flow-legend")).toContainText("Electricity supports mobile telecom"); // drawn on the map
+
   await page.getByRole("button", { name: "Connections" }).click();
   await expect.poll(async () => Number(await page.locator(".graph-canvas").getAttribute("data-nodes"))).toBeGreaterThan(3);
 

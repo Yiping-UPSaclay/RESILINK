@@ -33,6 +33,9 @@ sensitivity, interventions) would otherwise be built twice, so the application c
      icon choices are RESILINK's.
    - MapLibre draws the map and Cytoscape the graph. deck.gl waits until a view needs it (cascade replay, dense
      arcs).
+   - A dependency is drawn the same way on the map and in the graph: from the asset that supports to the one that
+     relies on it, from the colour of the first system to that of the second, with an arrow at the end, thicker when
+     more likely. On the map it is a curve, to tell it from mapped lines. Blue means selected, nothing else.
    - It holds no lab logic and computes no lab number (I1). It shows what the operations return.
    - It draws every object type from the ontology, so a new type needs no new screen (ADR-0010).
 3. **`apps/api`** is a FastAPI projection of the Operation Registry, started by `uv run resilink-web`.

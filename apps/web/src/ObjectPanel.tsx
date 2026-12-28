@@ -103,7 +103,7 @@ export function ObjectPanel() {
             </div>
           </div>
           <div className="actions">
-            <Tooltip content={place ? "Centre the map on it" : "It has no position"} placement="bottom">
+            <Tooltip content={place ? "Show it on the map with what it is linked to" : "It has no position"} placement="bottom">
               <Button size="small" icon="map-marker" text="Map" disabled={!place} active={view === "map" && place}
                 onClick={() => {
                   setView("map");
