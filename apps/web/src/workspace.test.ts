@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { Brief, LabObject, Measure } from "./api";
+import type { Brief, LabObject, Measure, Positions, Ref, Tileset } from "./api";
 import { flow, type Place } from "./flow";
 import { emptyGraph, lineageAsGraph, openInGraph } from "./graph";
+import { depth, DEPTHS, floodOf, hazardsShown, often, OFTEN, WATER } from "./hazards";
 import { formatValue, propertyLabel } from "./labels";
+import { height, layerOf } from "./mapStyle";
 import { classes, fill, measured, named, RAMP, range, rounded } from "./results";
 import { fromHash, toHash, useWorkspace, type Place as Address } from "./store";
 
@@ -135,12 +137,47 @@ describe("results", () => {
   });
 });
 
+describe("hazards on the map", () => {
+  const tiles = ["wildfire_zones", "hazard_flood_tri_river_rp10", "hazard_flood_tri_river_rp1000", "hazard_flood_tri_sea_rp100cc", "hazard_wildfire", "elec_hv"]
+    .map((name) => ({ name, zooms: [8, 14] }) as unknown as Tileset);
+  const listed = (...ids: string[]) => ({ type: "hazard_scenario", ids }) as unknown as Positions;
+  const open = (id: string): Ref => ({ type: "hazard_scenario", id, release: "r" });
+
+  it("draws the fires and floods that are listed, and no others", () => {
+    expect(hazardsShown(tiles, listed("effis_1", "effis_2"), null, false)).toEqual({ floods: [], fires: ["effis_1", "effis_2"] });
+    expect(hazardsShown(tiles, listed("tri_river_rp10", "tri_sea_rp100cc"), null, false).floods)
+      .toEqual(["hazard_flood_tri_river_rp10", "hazard_flood_tri_sea_rp100cc"]);
+    expect(hazardsShown(tiles, undefined, null, false)).toEqual({ floods: [], fires: [] });
+    expect(hazardsShown(tiles, { ...listed("effis_1"), type: "asset" }, null, false).fires).toEqual([]);
+  });
+  it("draws the one that is open wherever it was opened from; an open flood takes the place of the others", () => {
+    expect(hazardsShown(tiles, undefined, open("effis_1"), false).fires).toEqual(["effis_1"]);
+    expect(hazardsShown(tiles, listed("tri_river_rp10", "tri_river_rp1000", "effis_1"), open("tri_river_rp10"), false))
+      .toEqual({ floods: ["hazard_flood_tri_river_rp10"], fires: ["effis_1"] });
+  });
+  it("leaves the floods out while results are shown", () => {
+    expect(hazardsShown(tiles, listed("tri_river_rp10", "effis_1"), null, true)).toEqual({ floods: [], fires: ["effis_1"] });
+  });
+  it("lays frequent floods over rare ones, darker, with a legend entry for every colour", () => {
+    const [ten, thousand, future] = [1, 2, 3].map((i) => floodOf(tiles[i]!.name)!);
+    expect([ten, future, thousand].map((f) => OFTEN[f!.often])).toEqual(["Once in 10 years", "Once in 100 years, future climate", "Once in 1,000 years"]);
+    expect([...tiles].sort((a, b) => height(a.name) - height(b.name)).map((t) => t.name)).toEqual(["wildfire_zones", "hazard_flood_tri_river_rp1000",
+      "hazard_flood_tri_sea_rp100cc", "hazard_flood_tri_river_rp10", "hazard_wildfire", "elec_hv"]);
+    expect(often(ten!, false)).toBe(WATER.light[3]);
+    expect((depth(false) as unknown[]).filter((v) => String(v).startsWith("#"))).toHaveLength(DEPTHS.length);
+    expect(layerOf(tiles[3]!).label).toBe("Sea flood, 100 years, future climate");
+  });
+});
+
 describe("labels", () => {
   it("shows values as people read them", () => {
     expect(formatValue("voltage_kv", 63)).toBe("63 kV");
     expect(formatValue("length_m", 1308.4)).toBe("1.3 km");
     expect(formatValue("in_core", true)).toBe("Yes");
     expect(formatValue("operator", null)).toBe("");
-    expect(propertyLabel("fire_start")).toBe("Fire start");
+    expect(propertyLabel("code_commit")).toBe("Code commit");
+    expect(propertyLabel("set_id")).toBe("Hazard map");
+    expect(formatValue("season", 2017)).toBe("2017"); // a year, not 2,017
+    expect(formatValue("hazard", "wildfire")).toBe("Wildfire");
   });
 });

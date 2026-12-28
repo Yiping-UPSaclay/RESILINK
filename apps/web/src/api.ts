@@ -53,10 +53,13 @@ export interface ObjectSet {
   facets: Record<string, { value: string; count: number }[]>;
 }
 
+export type Bounds = [west: number, south: number, east: number, north: number];
+
 export interface Positions {
+  type: string;
   total: number;
   shown: number;
-  bounds: [number, number, number, number] | null;
+  bounds: Bounds | null;
   ids: string[];
   titles: string[];
   groups: string[];
@@ -84,7 +87,7 @@ export interface LabObject extends Ref {
   tier: string;
   description: string;
   properties: Record<string, Value>;
-  geometry: { lon: number | null; lat: number | null } | null;
+  geometry: { lon: number | null; lat: number | null; bounds?: Bounds } | null; // bounds: what the lab knows the shape of
   links: ObjectLink[];
 }
 

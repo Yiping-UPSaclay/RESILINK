@@ -71,6 +71,34 @@ test("filters narrow the set, and the address brings it back", async ({ page }) 
   await expect(page.locator(".panel-head").first()).not.toContainText("16");
 });
 
+test("AC5: choosing in a list leaves its other choices there, and several can be chosen", async ({ page }) => {
+  await open(page);
+  const system = page.locator(".filter", { has: page.getByRole("button", { name: /^System/ }) });
+  const choice = (name: string) => system.locator(".bp6-control", { hasText: name });
+  const total = async () => Number((await page.locator(".panel-head .quiet").first().innerText()).replace(/\D/g, ""));
+  const [power, gas] = [await choice("Electricity").locator(".count").innerText(), await choice("Gas").locator(".count").innerText()].map(Number);
+  await choice("Electricity").click();
+  await expect.poll(total).toBe(power);
+  await expect(choice("Gas").locator(".count")).toHaveText(String(gas)); // what it would add
+  await expect(choice("Mobile telecom")).toBeVisible();
+  await choice("Gas").click();
+  await expect.poll(total).toBe(power! + gas!);
+});
+
+test("AC5: hazards are on the map, and lead to who loses service", async ({ page }) => {
+  await open(page, "#release=synthetic-2026.11.0&type=hazard_scenario&q=rp1000");
+  await expect(page.locator(".row")).toHaveCount(1);
+  await expect(page.locator(".hint")).toHaveCount(0); // not 'no position'
+  await page.waitForTimeout(1200); // the map moves to it
+  const [x, y] = await pointAt(page, 0, 0);
+  await expect(page.locator(".hover-card")).toContainText("River flood, 1,000 years");
+  await page.mouse.click(x, y);
+  await expect(title(page)).toHaveText("River flood, 1,000 years");
+  await page.getByRole("button", { name: "Show results" }).click(); // no run was chosen before
+  await expect(page.locator(".results-legend")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Scenario: River flood, 1,000 years" })).toBeVisible();
+});
+
 for (const [family, kinds] of Object.entries({
   "infrastructure and data": ["Lines", "Hazards", "Releases", "Sources"],
   knowledge: ["Rules", "Link sources", "Assumptions", "Evidence", "Documents"],

@@ -31,6 +31,14 @@ class SourceBinding(BaseModel):
         return self
 
 
+class Shapes(BaseModel):
+    """Another table of the release that holds the shapes of the objects, several rows each."""
+
+    model_config = ConfigDict(extra="forbid")
+    table: str
+    key: str  # its column naming the object
+
+
 class ObjectType(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = ""
@@ -46,6 +54,7 @@ class ObjectType(BaseModel):
     search: list[str] = Field(default_factory=list)
     filters: list[str] = Field(default_factory=list)
     geometry: bool = False
+    shapes: Shapes | None = None  # where the objects are, when their own table does not say
     tier: Literal["public", "internal", "restricted"] = "public"
     row_tier: str | None = None
 
@@ -61,6 +70,8 @@ class ObjectType(BaseModel):
         for p in (self.class_property, self.place_property):
             if p and p not in self.properties:
                 raise ValueError(f"{p!r} titles the object but is not a property")
+        if self.shapes and not (self.geometry and self.source.table):
+            raise ValueError("only the geographic objects of a release have shapes in another table")
         if self.row_tier not in (None, "tier", *self.properties):  # "tier": the column every object has
             raise ValueError(f"row_tier {self.row_tier!r} is not a property")
         return self

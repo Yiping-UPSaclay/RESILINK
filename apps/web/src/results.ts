@@ -1,6 +1,7 @@
 // How results are written and coloured. The numbers and the class limits come from the lab (experiments.* operations).
 import type { ExpressionSpecification } from "maplibre-gl";
 import type { Band, Measure, Run } from "./api";
+import { HAZARDS } from "./labels";
 
 /** One hue, the runs' violet, from little to much. Blue means selected and floods; orange and pink are systems. */
 export const RAMP = {
@@ -10,12 +11,10 @@ export const RAMP = {
 
 export const OPACITY = 0.72; // on the map; the legend shows the same
 
-const HAZARDS: Record<string, string> = { flood: "Floods", wildfire: "Wildfires" };
-
 const day = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
 export const runTitle = (r: Pick<Run, "hazards" | "experiment">) =>
-  r.hazards.map((h) => HAZARDS[h] ?? h).join(" and ") || r.experiment;
+  r.hazards.map((h) => HAZARDS[h]?.plural ?? h).join(" and ") || r.experiment;
 export const runDate = (r: { created: string | null }) => day(r.created);
 
 /** Whether a title has all these words, in any order, accents and thousands commas aside: '100' is not '1,000'. */

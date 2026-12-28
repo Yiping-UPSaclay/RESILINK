@@ -1,17 +1,18 @@
 import { Button, Checkbox, Classes, Icon, PopoverNext, Radio, RadioGroup, Tag } from "@blueprintjs/core";
 import {
   addProtocol, AttributionControl, LngLatBounds, Map as LibreMap, NavigationControl, ScaleControl, setWorkerUrl,
-  type GeoJSONSource, type LngLatBoundsLike, type MapGeoJSONFeature,
+  type GeoJSONSource, type MapGeoJSONFeature,
 } from "maplibre-gl";
 import type * as GeoJSON from "geojson";
 import workerUrl from "maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url";
 import { Protocol } from "pmtiles";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Level, Measure, Ref } from "./api";
+import type { Bounds, Level, Measure, Ref } from "./api";
 import { addFlowLayers, addPair, flow, RIMS, systemColor, systemLabel, type Place } from "./flow";
 import { useSourceInUse } from "./LinksFrom";
-import { formatValue, inOrder, propertyLabel, SYSTEMS, typeInfo } from "./labels";
-import { baseStyle, drawingLayers, layerOf, planPaint, type Basemap } from "./mapStyle";
+import { across, BURNT, depth, DEPTHS, FIRES, floodOf, hazardsShown, often, OFTEN, WATER, type FloodMap } from "./hazards";
+import { formatValue, HAZARDS, inOrder, propertyLabel, SYSTEMS, typeInfo } from "./labels";
+import { baseStyle, drawingLayers, height, layerOf, planPaint, type Basemap } from "./mapStyle";
 import { useLinked, useObject, useOntology, usePositions, useResultsMap, useShown, useTilesets } from "./queries";
 import { classes, fill, measured, OPACITY, RAMP } from "./results";
 import { refKey, sameRef, useWorkspace } from "./store";
@@ -28,6 +29,14 @@ const point = (lon: number, lat: number, properties: Record<string, unknown> = {
 });
 const setData = (map: LibreMap, source: string, data: GeoJSON.FeatureCollection) =>
   (map.getSource(source) as GeoJSONSource | undefined)?.setData(data);
+
+const WIDE = 0.3; // degrees: a flood map is no point, it covers part of the territory
+const wide = (b: Bounds | undefined) => !!b && b[2] - b[0] > WIDE;
+/** Moves the map to an extent, no farther out than what is drawn there needs. */
+function fit(map: LibreMap, [west, south, east, north]: Bounds, { least = 0, maxZoom = 14, duration = 700 } = {}) {
+  const camera = map.cameraForBounds([[west, south], [east, north]], { padding: 60, maxZoom });
+  if (camera) map.easeTo({ ...camera, zoom: Math.max(camera.zoom ?? 0, least), duration });
+}
 
 /** The object a drawn feature stands for. */
 function refOf(f: MapGeoJSONFeature, release: string): Ref | null {
@@ -115,6 +124,27 @@ function ResultsLegend({ measure, system, level, dark, burnt }: { measure: Measu
   );
 }
 
+/** What the blue and brown surfaces mean. */
+function HazardLegend({ floods, fires, dark }: { floods: { label: string; flood: FloodMap }[]; fires: boolean; dark: boolean }) {
+  const water = WATER[dark ? "dark" : "light"];
+  const one = floods.length === 1 ? floods[0] : undefined;
+  const steps = one ? DEPTHS.map((label, i) => [label, i] as const)
+    : [3, 2, 1, 0].filter((i) => floods.some((f) => f.flood.often === i)).map((i) => [OFTEN[i]!, i] as const);
+  return (
+    <div className="results-legend hazards" role="note" aria-label="Hazards on the map">
+      {floods.length > 0 && (
+        <>
+          <b>{one ? one.label : "Floods, by how often"}</b>
+          {one && <p className="quiet">Water depth</p>}
+          {steps.map(([label, i]) => <div key={label} className="step"><i style={{ background: water[i], opacity: 0.75 }} /> {label}</div>)}
+          {!one && <p className="quiet">Open one to see its depth.</p>}
+        </>
+      )}
+      {fires && <div className="step"><i style={{ background: BURNT[dark ? "dark" : "light"], opacity: 0.75 }} /> <span>{floods.length ? "Burnt by a past fire" : <b>Burnt by a past fire</b>}</span></div>}
+    </div>
+  );
+}
+
 function FlowSample({ from, to }: { from: string; to: string }) {
   const id = `flow-${from}-${to}`;
   return (
@@ -135,13 +165,14 @@ export function MapView({ basemap }: { basemap: string }) {
   const box = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<LibreMap | null>(null);
   const [zoom, setZoom] = useState(8);
+  const [drawing, setDrawing] = useState(false);
   const [base, setBase] = useState<Basemap>("plan");
   const [chosen, setChosen] = useState<Record<string, boolean>>({});
   const [over, setOver] = useState<{ x: number; y: number; ref: Ref; quick: string; place?: Record<string, unknown> } | null>(null);
   const { release, type, query, filters, selected, hovered, dark, view } = useWorkspace();
   const { data: onto } = useOntology();
   const { data: tilesets } = useTilesets();
-  const { data: set } = usePositions();
+  const { data: set, isPlaceholderData: outdated } = usePositions();
   const { data: obj } = useObject(selected);
   const isAsset = selected?.type === "asset";
   const reliesOn = useLinked(selected, "relies_on", "forward", isAsset);
@@ -151,7 +182,18 @@ export function MapView({ basemap }: { basemap: string }) {
   const level: Level = zoom >= CELLS_FROM ? "cell" : "commune";
   const { data: results, isFetching: reading } = useResultsMap(level);
   const layers = useMemo(() => (tilesets ?? []).map(layerOf), [tilesets]);
-  const isOn = (id: string, on: boolean) => chosen[id] ?? on;
+  const resultsShown = !!shown.run && !shown.error;
+  const exploringHazards = type === "hazard_scenario";
+  const hazards = useMemo(() => hazardsShown(tilesets ?? [], exploringHazards ? set : undefined, selected, resultsShown),
+    [tilesets, exploringHazards, set, selected, resultsShown]);
+  const isOn = (id: string, on: boolean) => chosen[id] ?? (on || hazards.floods.includes(id) || (id === FIRES && hazards.fires.length > 0));
+  const onDark = dark && base !== "photo";
+  const floods = layers.flatMap((l) => {
+    const flood = floodOf(l.id);
+    return flood && isOn(l.id, l.on) ? [{ id: l.id, label: l.label, minzoom: l.minzoom, flood }] : [];
+  });
+  const burnt = layers.some((l) => l.id === FIRES && isOn(l.id, l.on));
+  const drawnFloods = floods.map((f) => f.id).join();
 
   useEffect(() => {
     if (!box.current) return;
@@ -164,13 +206,15 @@ export function MapView({ basemap }: { basemap: string }) {
     m.addControl(new AttributionControl({ compact: true }), "bottom-right");
     m.on("zoomend", () => setZoom(m.getZoom()));
     m.on("zoom", () => setZoom((now) => (Math.abs(m.getZoom() - now) > 0.5 ? m.getZoom() : now))); // the links keep to the edges of the circles
+    m.on("sourcedataloading", (e) => String(e.sourceId).startsWith("t:hazard") && setDrawing(true));
+    m.on("idle", () => setDrawing(false));
     m.on("load", () => {
       for (const id of ["results", "set", "links-ends", "linked", "hovered", "selected"]) m.addSource(id, { type: "geojson", data: none });
       m.addLayer({ id: "results", type: "fill", source: "results", paint: { "fill-opacity": OPACITY } });
       m.addLayer({ id: "results-edge", type: "line", source: "results", maxzoom: CELLS_FROM, paint: { "line-color": "#ffffff", "line-width": 0.6 } });
       m.addLayer({ id: "results-chosen", type: "line", source: "results", filter: ["==", ["get", "id"], ""], paint: { "line-color": "#2d72d2", "line-width": 3 } });
       m.addSource("links", { type: "geojson", data: none, lineMetrics: true }); // measured, for the gradient
-      const systems = ["match", ["get", "group"], ...Object.entries(SYSTEMS).flatMap(([k, v]) => [k, v.color]), "#738091"];
+      const systems = ["match", ["get", "group"], ...Object.entries({ ...SYSTEMS, ...HAZARDS }).flatMap(([k, v]) => [k, v.color]), "#738091"];
       m.addLayer({ id: "set", type: "circle", source: "set", paint: {
         "circle-color": systems as never, "circle-stroke-color": "#ffffff", "circle-stroke-width": 1.2,
         "circle-radius": ["interpolate", ["linear"], ["zoom"], 7, 3, 12, 5.5, 16, 8] } });
@@ -196,20 +240,20 @@ export function MapView({ basemap }: { basemap: string }) {
   useEffect(() => {
     if (!map || !tilesets) return;
     const clearance = useWorkspace.getState().clearance;
-    const depth = (n: string) => (/^(hazard|wildfire)/.test(n) ? 0 : n === "admin" ? 1 : 2);
-    for (const t of [...tilesets].sort((a, b) => depth(a.name) - depth(b.name))) {
+    for (const t of [...tilesets].sort((a, b) => height(a.name) - height(b.name))) {
       map.addSource(`t:${t.name}`, {
         type: "vector", attribution: t.attribution,
         url: `pmtiles://${location.origin}/tiles/${encodeURIComponent(release)}/${encodeURIComponent(t.name)}.pmtiles?clearance=${clearance}`,
       });
       for (const l of drawingLayers(t)) // results lie over the hazards and under the networks
-        map.addLayer({ ...l, layout: { ...l.layout, visibility: layerOf(t).on ? "visible" : "none" } } as typeof l, depth(t.name) ? "set" : "results");
+        map.addLayer({ ...l, layout: { ...l.layout, visibility: layerOf(t).on ? "visible" : "none" } } as typeof l, height(t.name) >= 3 ? "set" : "results");
       if (t.name === "admin")
         map.addLayer({ id: "t:admin:chosen", type: "line", source: "t:admin", "source-layer": "admin", filter: ["==", ["get", "code"], ""],
           paint: { "line-color": "#2d72d2", "line-width": 3 } }, "set");
-      if (t.name === "hazard_wildfire")
-        map.addLayer({ id: "t:hazard_wildfire:event", type: "line", source: "t:hazard_wildfire", "source-layer": "hazard_wildfire",
-          filter: ["==", ["get", "scenario_id"], ""], paint: { "line-color": layerOf(t).color, "line-width": 2.2 } }, "set");
+      if (t.name === FIRES)
+        for (const [part, color, width] of [["event", BURNT.light, 2.2], ["chosen", "#2d72d2", 3]] as const)
+          map.addLayer({ id: `t:${FIRES}:${part}`, type: "line", source: `t:${FIRES}`, "source-layer": FIRES,
+            filter: ["==", ["get", "scenario_id"], ""], paint: { "line-color": color, "line-width": width } }, "set");
     }
     return () => {
       if (!map.style) return; // the map itself is gone
@@ -226,6 +270,21 @@ export function MapView({ basemap }: { basemap: string }) {
         if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", isOn(l.id, l.on) ? "visible" : "none");
       }
   }); // after every change: tilesets, choices
+  useEffect(() => { // what is asked for in the list or opened is drawn, even if it was unticked before
+    if (hazards.floods.length || hazards.fires.length)
+      setChosen((now) => Object.fromEntries(Object.entries(now).filter(([id, on]) => on || !(id === FIRES || floodOf(id)))));
+  }, [hazards]);
+  useEffect(() => {
+    if (!map) return;
+    const ids = drawnFloods ? drawnFloods.split(",") : [];
+    for (const id of ids)
+      if (map.getLayer(`t:${id}:fill`)) map.setPaintProperty(`t:${id}:fill`, "fill-color", ids.length === 1 ? depth(onDark) : often(floodOf(id)!, onDark));
+    if (map.getLayer(`t:${FIRES}:fill`)) {
+      map.setPaintProperty(`t:${FIRES}:fill`, "fill-color", BURNT[onDark ? "dark" : "light"]);
+      map.setPaintProperty(`t:${FIRES}:event`, "line-color", BURNT[onDark ? "dark" : "light"]);
+      map.setFilter(`t:${FIRES}:fill`, hazards.fires.length ? ["in", ["get", "scenario_id"], ["literal", hazards.fires]] : null);
+    }
+  }, [map, tilesets, drawnFloods, onDark, hazards]);
 
   useEffect(() => {
     if (!map) return;
@@ -249,10 +308,14 @@ export function MapView({ basemap }: { basemap: string }) {
     map.setPaintProperty("results-edge", "line-color", dark && base !== "photo" ? "#1c2127" : "#ffffff");
   }, [map, measure, dark, base]);
   useEffect(() => {
-    if (map?.getLayer("t:hazard_wildfire:event")) map.setFilter("t:hazard_wildfire:event", ["==", ["get", "scenario_id"], event ?? ""]);
+    if (map?.getLayer(`t:${FIRES}:event`)) map.setFilter(`t:${FIRES}:event`, ["==", ["get", "scenario_id"], event ?? ""]);
   }, [map, tilesets, event]);
-  const showing = !!drawn;
-  useEffect(() => { // the networks step back, so that the results read first
+  const hazard = selected?.type === "hazard_scenario" ? selected.id : "";
+  useEffect(() => {
+    if (map?.getLayer(`t:${FIRES}:chosen`)) map.setFilter(`t:${FIRES}:chosen`, ["==", ["get", "scenario_id"], hazard]);
+  }, [map, tilesets, hazard]);
+  const showing = !!drawn || hazards.floods.length > 0 || hazards.fires.length > 0;
+  useEffect(() => { // the networks step back, so that the results or the hazards read first
     if (!map) return;
     for (const l of map.getStyle().layers) {
       const full = l.id.startsWith("t:") && (l.type === "line" || l.type === "circle") && l.metadata as { opacity?: number } | undefined;
@@ -281,24 +344,26 @@ export function MapView({ basemap }: { basemap: string }) {
   useEffect(() => {
     if (!map) return;
     if (!geographic || !set) return void setData(map, "set", none);
+    if (outdated) return; // the set before: its place is not the one to go to
     const narrowed = query !== "" || Object.keys(filters).length > 0;
-    const everything = !narrowed && (tilesets?.length ?? 0) > 0; // the networks below already show all of it
-    setData(map, "set", everything ? none : collection(set.ids.map((id, i) =>
-      point(set.lon[i]!, set.lat[i]!, { id, type, title: set.titles[i], group: set.groups[i] }))));
+    const everything = !narrowed && !exploringHazards && (tilesets?.length ?? 0) > 0; // the networks below already show all of it
+    const asShape = new Set((tilesets ?? []).map((t) => floodOf(t.name)?.scenario));
+    setData(map, "set", everything ? none : collection(set.ids.flatMap((id, i) => asShape.has(id) ? [] : [
+      point(set.lon[i]!, set.lat[i]!, { id, type, title: set.titles[i], group: set.groups[i] })])));
     const key = JSON.stringify([release, type, query, filters]);
     if (framed.current === key || !set.bounds) return;
     const first = framed.current === "";
     framed.current = key;
     if (first && useWorkspace.getState().selected) return;
-    const [west, south, east, north] = set.bounds;
-    const bounds: LngLatBoundsLike = [[west, south], [east, north]];
-    map.fitBounds(bounds, { padding: 50, maxZoom: 14, duration: first ? 0 : 600 });
-  }, [map, set, geographic, tilesets, type, query, filters, release]);
+    const least = Math.max(0, ...(exploringHazards ? tilesets ?? [] : []).map((t) => (set.ids.includes(floodOf(t.name)?.scenario ?? "") ? t.zooms[0] : 0)));
+    fit(map, set.bounds, { least, duration: first ? 0 : 600 });
+  }, [map, set, outdated, geographic, exploringHazards, tilesets, type, query, filters, release]);
 
   // the selected object, and what it relies on or supports
   const here = obj && sameRef(obj, selected) && obj.geometry?.lon != null && obj.geometry.lat != null
     ? ([obj.geometry.lon, obj.geometry.lat] as [number, number]) : null;
   const lon = here?.[0], lat = here?.[1];
+  const extent = here ? obj?.geometry?.bounds : undefined;
   const system = String(obj?.properties.layer ?? "other");
   const flows = useMemo(() => {
     if (!isAsset || lon == null || lat == null) return [];
@@ -313,10 +378,11 @@ export function MapView({ basemap }: { basemap: string }) {
   const pairs = [...new Map(flows.map((f) => [`${f.from}>${f.to}`, f])).values()];
   useEffect(() => {
     if (!map) return;
-    const outlined = !!commune && !!map.getSource("t:admin"); // a commune is shown by its border
+    const outlined = (!!commune && !!map.getSource("t:admin")) // a commune is shown by its border, a fire by its own once seen
+      || (!!extent && (wide(extent) || (!!map.getSource(`t:${FIRES}`) && across(extent, zoom) > 40)));
     setData(map, "selected", lon != null && lat != null && !outlined ? collection([point(lon, lat)]) : none);
     setData(map, "linked", collection(flows.map(({ object: o, at }) => point(...at, { id: o.id, type: o.type, title: o.title, group: o.summary.layer }))));
-  }, [map, lon, lat, flows, commune, tilesets]);
+  }, [map, lon, lat, flows, commune, tilesets, extent, zoom]);
   useEffect(() => {
     if (!map) return;
     const curves: Feature[] = [], ends: Feature[] = [];
@@ -335,12 +401,19 @@ export function MapView({ basemap }: { basemap: string }) {
 
   useEffect(() => {
     if (!map || lon == null || lat == null) return;
+    if (extent) {
+      const view = map.getBounds(), [west, south, east, north] = extent;
+      const apart = west > view.getEast() || east < view.getWest() || south > view.getNorth() || north < view.getSouth();
+      if (apart || across(extent, map.getZoom()) < 40) fit(map, extent, { least: wide(extent) ? 8 : 0, maxZoom: 13 });
+      return;
+    }
     const inView = map.getBounds().contains([lon, lat]);
     if (!inView || (!commune && map.getZoom() < 9)) map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), commune ? 10 : 12.5), duration: 700 });
-  }, [map, lon, lat, commune]);
+  }, [map, lon, lat, commune, extent]);
   useEffect(() => {
     if (!map || lon == null || lat == null) return;
     const centre = () => {
+      if (extent) return fit(map, extent, { least: wide(extent) ? 8 : 0, maxZoom: 13 });
       if (!flows.length) return void map.easeTo({ center: [lon, lat], zoom: Math.max(map.getZoom(), commune ? 11 : 14), duration: 700 });
       const around = new LngLatBounds([lon, lat], [lon, lat]); // with what it relies on and supports, so the links show
       for (const { object: o } of flows) around.extend([o.lon!, o.lat!]);
@@ -348,23 +421,23 @@ export function MapView({ basemap }: { basemap: string }) {
     };
     addEventListener("resilink:centre", centre);
     return () => removeEventListener("resilink:centre", centre);
-  }, [map, lon, lat, flows, commune]);
+  }, [map, lon, lat, flows, commune, extent]);
 
   // what the pointer is on in another panel
   const { data: other } = useObject(hovered && !over && view === "map" ? hovered : null);
   useEffect(() => {
     if (!map) return;
     const g = other && sameRef(other, hovered) ? other.geometry : null;
-    setData(map, "hovered", g?.lon != null && g.lat != null ? collection([point(g.lon, g.lat)]) : none);
+    setData(map, "hovered", g?.lon != null && g.lat != null && !wide(g.bounds) ? collection([point(g.lon, g.lat)]) : none);
   }, [map, other, hovered]);
 
   useEffect(() => {
     if (!map) return;
     const pick = (x: number, y: number) => {
       const found = map.queryRenderedFeatures([[x - 4, y - 4], [x + 4, y + 4]], {
-        layers: map.getStyle().layers.map((l) => l.id).filter((id) => id === "set" || id === "linked" || id === "results" || (id.startsWith("t:") && !id.startsWith("t:admin") && id !== "t:hazard_wildfire:event")),
+        layers: map.getStyle().layers.map((l) => l.id).filter((id) => id === "set" || id === "linked" || id === "results" || (id.startsWith("t:") && !id.startsWith("t:admin") && !id.endsWith(":event") && !id.endsWith(":chosen"))),
       });
-      const rank = (f: MapGeoJSONFeature) => (f.source === "results" ? 3.5 : f.source === "linked" ? 0 : f.source === "set" ? 1 : f.geometry.type === "Point" ? 2 : f.geometry.type.endsWith("LineString") ? 3 : 4);
+      const rank = (f: MapGeoJSONFeature) => (f.source === "results" ? 3.5 : f.source === "linked" ? 0 : f.source === "set" ? 1 : f.geometry.type === "Point" ? 2 : f.geometry.type.endsWith("LineString") ? 3 : exploringHazards ? 2.5 : 4);
       for (const f of found.sort((a, b) => rank(a) - rank(b))) {
         const ref = refOf(f, release);
         if (ref) return { ref, place: f.source === "results" ? f.properties : undefined, quick: String(f.properties.title ?? f.properties.name ?? "") || (onto?.class_labels[String(f.properties.class)] ?? typeInfo(ref.type).plural) };
@@ -396,12 +469,21 @@ export function MapView({ basemap }: { basemap: string }) {
       map.off("mouseout", leave);
       map.off("movestart", leave);
     };
-  }, [map, release, onto]);
+  }, [map, release, onto, exploringHazards]);
 
   const source = useSourceInUse();
-  const waiting = layers.filter((l) => isOn(l.id, l.on) && l.minzoom > zoom && l.group === "Networks");
+  const waiting = layers.filter((l) => isOn(l.id, l.on) && l.minzoom > zoom && (exploringHazards ? floodOf(l.id) : l.group === "Networks"));
   const narrowed = query !== "" || Object.keys(filters).length > 0;
   const sampled = geographic && narrowed && set && set.shown < set.total;
+  const hidden = resultsShown && (exploringHazards || !!hazard) && hazardsShown(tilesets ?? [], exploringHazards ? set : undefined, selected, false).floods.length > 0;
+  const hints = [
+    waiting.length > 0 && `Zoom in for ${exploringHazards ? "the flood maps" : waiting.map((l) => l.label).join(" · ")}`,
+    sampled && `${set.shown.toLocaleString("en-GB")} of ${set.total.toLocaleString("en-GB")} are drawn as points`,
+    drawing && floods.length > 0 && "Drawing the flood maps…",
+    hidden && "Hide the results to see the flood maps",
+    !geographic && `${typeInfo(type).plural} have no position: the table and graph show them`,
+    shown.run && reading && !drawn && "Reading the results…",
+  ].filter(Boolean);
   return (
     <div className={`map-view${dark ? " dark" : ""}`} data-ready={map ? "yes" : "no"}>
       <div ref={box} className="map-canvas" />
@@ -427,16 +509,11 @@ export function MapView({ basemap }: { basemap: string }) {
       }>
         <Button className="layers-button" icon="layers" text="Layers" size="small" />
       </PopoverNext>
-      {(waiting.length > 0 || sampled) && (
-        <p className="hint">
-          {waiting.length > 0 && <><Icon icon="zoom-in" size={12} /> Zoom in for {waiting.map((l) => l.label).join(" · ")} </>}
-          {sampled && `${set.shown.toLocaleString("en-GB")} of ${set.total.toLocaleString("en-GB")} are drawn as points.`}
-        </p>
-      )}
-      {!geographic && <p className="hint">{typeInfo(type).plural} have no position. The table and graph show them.</p>}
+      {hints.length > 0 && <p className="hint">{waiting.length > 0 && <Icon icon="zoom-in" size={12} />} {hints.join(". ")}</p>}
       <div className="legends">
       {measure && drawn && <ResultsLegend measure={measure} system={ofSystem} level={drawn.level} dark={dark && base !== "photo"}
-        burnt={shown.chosen?.hazard === "wildfire" && !shown.yearly ? layers.find((l) => l.id === "hazard_wildfire")?.color : undefined} />}
+        burnt={shown.chosen?.hazard === "wildfire" && !shown.yearly && !burnt ? BURNT[onDark ? "dark" : "light"] : undefined} />}
+      {(floods.length > 0 || burnt) && <HazardLegend floods={floods} fires={burnt} dark={onDark} />}
       {pairs.length > 0 && (
         <div className="flow-legend" role="note">
           {pairs.map(({ from, to }) => (
@@ -446,7 +523,6 @@ export function MapView({ basemap }: { basemap: string }) {
         </div>
       )}
       </div>
-      {shown.run && reading && !drawn && <p className="hint">Reading the results…</p>}
       {over && (over.place && measures
         ? <PlaceCard at={over} place={over.place} measures={measures} about={`${systemLabel(ofSystem)}, ${scenario}`} />
         : <HoverCard key={refKey(over.ref)} at={over} target={over.ref} quick={over.quick} />)}

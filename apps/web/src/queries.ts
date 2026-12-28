@@ -150,8 +150,8 @@ export const useRuns = () => {
   return { ...rest, data: data?.runs.filter((r) => territory(r.release) === territory(release)) };
 };
 
-export const useRunScenarios = () => {
-  const { clearance, run } = useWorkspace();
+export const useScenariosOf = (run: string) => {
+  const { clearance } = useWorkspace();
   return useQuery({
     queryKey: ["scenarios", clearance, run],
     queryFn: ({ signal }) => callOp<RunScenarios>("experiments.run_scenarios", { run_id: run }, clearance, signal),
@@ -163,7 +163,7 @@ export const useRunScenarios = () => {
 /** What is shown of the chosen run: the scenario, the system, the measure, each with its description. */
 export function useShown() {
   const { run, scenario, system, measure } = useWorkspace();
-  const { data, error, isPending } = useRunScenarios();
+  const { data, error, isPending } = useScenariosOf(run);
   if (!run || !data) return { run, data: undefined, error, isPending: !!run && isPending };
   const yearly = scenario === YEAR && !!data.year;
   const chosen = data.scenarios.find((s) => s.scenario_id === (scenario || data.costliest));
@@ -178,6 +178,20 @@ export function useShown() {
     measures: about,
     measure: about.find((m) => m.id === measure) ?? about.find((m) => m.id === "mean_outage_h")!,
   };
+}
+
+/** The run that says what a flood or a fire does: the one on screen, else the newest that simulated it, on the same data
+ * if there is one. */
+export function useRunOf(hazard: LabObject | null) {
+  const { run, data } = useShown();
+  const { data: runs, isPending } = useRuns();
+  const has = (d: RunScenarios | undefined) => !!hazard && !!d?.scenarios.some((s) => s.scenario_id === hazard.id);
+  const here = has(data) && data?.release === hazard?.release;
+  const such = here ? [] : (runs ?? []).filter((r) => r.hazards.includes(String(hazard?.properties.hazard)));
+  const newest = such.find((r) => r.release === hazard?.release) ?? such[0];
+  const other = useScenariosOf(newest?.run_id ?? "");
+  const found = here ? data : has(other.data) ? other.data : undefined;
+  return { run: here ? run : (found?.run_id ?? ""), release: found?.release ?? "", isPending: !here && (isPending || (!!newest && other.isPending)) };
 }
 
 export const useResultsMap = (level: Level) => {
