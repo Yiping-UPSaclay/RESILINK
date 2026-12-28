@@ -45,7 +45,10 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - `uv run resilink etl describe|fetch <source_id>` — open-data connectors with drift gate
 - `uv run resilink etl stage [adapter_id]` — staged tables · `uv run resilink etl release --version <v> [--dry-run]` —
   build a release from staging, run its QA gates, publish only if all pass (report in `data/qa/<release>.json`)
-- `uv run streamlit run apps/streamlit/Home.py` — UI · `uv run resilink-mcp` — MCP server (stdio; never serves
+- `uv run resilink-web` — the workspace (ADR-0011) on http://127.0.0.1:8600: builds `apps/web` when its sources changed
+  (Node.js LTS; in Git Bash `export PATH="/c/Program Files/nodejs:$PATH"`), then serves it with the read ops. In
+  `apps/web`: `npm run check` (types), `npm test` (vitest), `npm run e2e` (real browser, synthetic release)
+- `uv run streamlit run apps/streamlit/Home.py` — the Streamlit pages the workspace does not have yet · `uv run resilink-mcp` — MCP server (stdio; never serves
   restricted data)
 - Map tiles (P1c, Docker Desktop): `uv run resilink tiles build <release_id>` (tippecanoe in its container ->
   `data/tiles/<release>__<name>.pmtiles`), then `docker compose -f docker/compose.yaml --profile tiles up -d`
@@ -93,8 +96,12 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   `lineage: true` for provenance), plus a reader in `resilink.objects.data` if the binding is new. The Explorer, Object
   and Lineage pages and the `objects.*` / `lineage.graph` ops show it with no new page; acceptance in
   `tests/acceptance/test_adr0010.py`.
-- **New UI page** → a file in `apps/streamlit/views/`, registered in `Home.py` (`PAGES`, under its ADR-0009 section).
-  Read the shared context with `lib.context.get_context()` (no own release/run selector), draw maps with
+- **New screen** → in the workspace (`apps/web/src/`, ADR-0011): data only through `callOp` (`api.ts`, `queries.ts`), what
+  is selected in `store.ts` (and in the address), names, icons and colours in `labels.ts`; no lab number is computed in
+  the browser (I1). If data is missing, add a read op, not an endpoint. Cover it in `apps/web/e2e/`. The web API never
+  exposes an op that writes.
+- **Change to a Streamlit page** (until the workspace matches it) → a file in `apps/streamlit/views/`, registered in
+  `Home.py` (`PAGES`, under its ADR-0009 section). Read the shared context with `lib.context.get_context()` (no own release/run selector), draw maps with
   `lib.mapview.map_view` and take colours and number formats from `lib.style`; add it to
   `tests/integration/test_streamlit_pages.py`.
 - **New document for the corpus** → entry in `knowledge/corpus.yaml` (publisher, date, URL, licence as stated by the

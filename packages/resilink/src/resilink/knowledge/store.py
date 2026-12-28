@@ -8,10 +8,12 @@ re-indexed here for search; proposals are the human-approval queue (invariant I2
 from __future__ import annotations
 
 import json
+import threading
 import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
@@ -89,22 +91,51 @@ def _connect(path: Path, attempts: int = 8, first_wait_s: float = 0.05) -> duckd
     raise AssertionError("unreachable")
 
 
+@dataclass
+class _Shared:
+    con: duckdb.DuckDBPyConnection
+    users: int = 0
+
+
+_LOCK, _SCHEMA_LOCK = threading.Lock(), threading.Lock()
+_OPEN: dict[str, _Shared] = {}  # by file: the connection this process has open now
+_READY: set[str] = set()  # files whose tables this process has checked
+
+
 class KnowledgeStore:
     def __init__(self, path: Path | None = None) -> None:
         self.path = path or (data_root() / "knowledge" / "knowledge.duckdb")
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        with self._con() as con:
-            con.execute(_SCHEMA)
-            for col in _DOCUMENT_COLUMNS:  # added in P1d; older stores get them here
-                con.execute(f"ALTER TABLE documents ADD COLUMN IF NOT EXISTS {col} VARCHAR")
+        key = str(self.path.resolve())
+        with _SCHEMA_LOCK:  # once per process and file: two threads changing tables at once would conflict
+            if key in _READY and self.path.exists():
+                return
+            with self._con() as con:
+                con.execute(_SCHEMA)
+                for col in _DOCUMENT_COLUMNS:  # added in P1d; older stores get them here
+                    con.execute(f"ALTER TABLE documents ADD COLUMN IF NOT EXISTS {col} VARCHAR")
+            _READY.add(key)
 
     @contextmanager
     def _con(self) -> Iterator[duckdb.DuckDBPyConnection]:
-        con = _connect(self.path)
+        """A connection for one call. Calls at the same moment in this process share the open file: opening it while
+        another thread closes it fails. The last one closes it, so other processes get their turn."""
+        key = str(self.path.resolve())
+        with _LOCK:
+            shared = _OPEN.get(key)
+            if shared is None:
+                shared = _OPEN[key] = _Shared(_connect(self.path))
+            shared.users += 1
+            con = shared.con.cursor()
         try:
             yield con
         finally:
             con.close()
+            with _LOCK:
+                shared.users -= 1
+                if shared.users == 0:
+                    del _OPEN[key]
+                    shared.con.close()
 
     # ---- curated knowledge -> searchable entities ---------------------------------------------------
     def refresh_curated(self) -> int:

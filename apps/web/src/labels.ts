@@ -1,0 +1,100 @@
+// How things are named and coloured on screen. Colours are those of the Streamlit lab (apps/streamlit/lib/style.py):
+// Okabe-Ito, colour-blind safe.
+import type { IconName } from "@blueprintjs/icons";
+import type { Ontology, Value } from "./api";
+
+export const SYSTEMS: Record<string, { label: string; color: string }> = {
+  elec: { label: "Electricity", color: "#e69f00" },
+  gas: { label: "Gas", color: "#0072b2" },
+  telecom: { label: "Mobile telecom", color: "#cc79a7" },
+  facility: { label: "Facilities", color: "#787878" },
+};
+export const NEUTRAL = "#738091";
+
+export type Family = "infrastructure" | "knowledge" | "data";
+
+export const TYPES: Record<string, { icon: IconName; plural: string; family: Family; color: string }> = {
+  asset: { icon: "office", plural: "Assets", family: "infrastructure", color: NEUTRAL },
+  line: { icon: "flow-linear", plural: "Lines", family: "infrastructure", color: NEUTRAL },
+  hazard_scenario: { icon: "warning-sign", plural: "Hazards", family: "infrastructure", color: "#2171b5" },
+  run: { icon: "play", plural: "Runs", family: "data", color: "#7961db" },
+  benchmark_score: { icon: "endorsed", plural: "Scores", family: "data", color: "#00998c" },
+  release: { icon: "box", plural: "Releases", family: "data", color: "#9881f3" },
+  source: { icon: "database", plural: "Sources", family: "data", color: "#147eb3" },
+  rule: { icon: "function", plural: "Rules", family: "knowledge", color: "#b04fb0" },
+  assumption: { icon: "help", plural: "Assumptions", family: "knowledge", color: "#946638" },
+  evidence: { icon: "citation", plural: "Evidence", family: "knowledge", color: "#29a634" },
+  document: { icon: "document", plural: "Documents", family: "knowledge", color: "#1c6e42" },
+  proposal: { icon: "inbox", plural: "Proposals", family: "knowledge", color: "#db2c6f" },
+};
+
+export const typeInfo = (type: string) =>
+  TYPES[type] ?? { icon: "cube" as IconName, plural: type, family: "data" as Family, color: NEUTRAL };
+
+const PROPERTY_LABELS: Record<string, string> = {
+  layer: "System",
+  class: "Kind",
+  voltage_kv: "Voltage",
+  is_source: "Supply source",
+  in_core: "In the study area",
+  primary_source: "Data source",
+  pos_uncertainty_m: "Position accuracy",
+  length_m: "Length",
+  aerial_share: "Overhead share",
+  src_rid: "From",
+  dst_rid: "To",
+  return_period_y: "Return period",
+  annual_rate: "Yearly rate",
+  area_ha: "Burnt area",
+  elapsed_s: "Computing time",
+  distance_m: "Distance",
+  rule_id: "Rule",
+  p: "Link probability",
+  qa_status: "Quality checks",
+  sources_count: "Number of sources",
+  outputs_tier: "Results clearance",
+  docs_url: "Documentation",
+  doc_id: "Document",
+};
+
+export function propertyLabel(name: string): string {
+  const known = PROPERTY_LABELS[name];
+  if (known) return known;
+  const text = name.replaceAll("_", " ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/** Properties in the order the ontology gives them: what matters first. */
+export function inOrder(properties: Record<string, Value>, onto: Ontology | undefined, type: string): [string, Value][] {
+  const order = onto?.types.find((t) => t.id === type)?.properties ?? [];
+  const at = (k: string) => (order.includes(k) ? order.indexOf(k) : order.length);
+  return Object.entries(properties).sort(([a], [b]) => at(a) - at(b));
+}
+
+const number = (v: number, digits = 0) => v.toLocaleString("en-GB", { maximumFractionDigits: digits });
+
+export function percent(p: number): string {
+  return p > 0 && p < 0.01 ? "<1%" : `${Math.round(p * 100)}%`;
+}
+
+/** A property's value as people read it. Empty for a missing value. */
+export function formatValue(name: string, value: Value | undefined, classLabels: Record<string, string> = {}): string {
+  if (value === null || value === undefined || value === "") return "";
+  if (Array.isArray(value)) return value.join(", ");
+  if (typeof value === "boolean" || value === "True" || value === "False")
+    return value === true || value === "True" ? "Yes" : "No";
+  if (name === "layer") return SYSTEMS[String(value)]?.label ?? String(value);
+  if (name === "class") return classLabels[String(value)] ?? String(value).replaceAll("_", " ");
+  if (typeof value === "number") {
+    if (name === "voltage_kv") return `${number(value, 1)} kV`;
+    if (name === "return_period_y") return `${number(value)} years`;
+    if (name === "area_ha") return `${number(value)} ha`;
+    if (name === "p" || name === "aerial_share" || name === "confidence") return percent(value);
+    if (name === "elapsed_s") return value >= 120 ? `${number(value / 60)} min` : `${number(value)} s`;
+    if (name.endsWith("_m")) return value >= 1000 ? `${number(value / 1000, 1)} km` : `${number(value)} m`;
+    return number(value, 4);
+  }
+  if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:/.test(value))
+    return new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
+  return name === "status" || name === "maturity" ? value.replaceAll("_", " ") : value;
+}

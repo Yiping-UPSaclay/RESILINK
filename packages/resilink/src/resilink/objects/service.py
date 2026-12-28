@@ -16,8 +16,8 @@ from typing import Any, Literal
 import numpy as np
 import pandas as pd
 
-from resilink.objects.data import dependency_frame, frame
-from resilink.objects.model import LinkType, Ontology, load_ontology
+from resilink.objects.data import dependency_frame, fold, frame, matches
+from resilink.objects.model import LinkType, ObjectType, Ontology, load_ontology
 
 TIERS = {"public": 0, "internal": 1, "restricted": 2}
 SUMMARY_PROPERTIES = 6
@@ -61,6 +61,11 @@ def as_text(s: pd.Series) -> pd.Series:
     if s.dtype == object:  # lists, mixed values: one by one
         return s.map(lambda x: "" if clean(x) is None else str(clean(x)))
     return s.astype(str).where(s.notna(), "")
+
+
+def _link_values(df: pd.DataFrame) -> list[str]:
+    """What a link itself carries, beside the object at its other end (a dependency's probability, rule, distance)."""
+    return [c for c in ("p", "rule_id", "mechanism", "distance_m", "role") if c in df.columns]
 
 
 class ObjectService:
@@ -111,24 +116,62 @@ class ObjectService:
     def search(self, type_id: str, release: str | None = None, query: str = "",
                filters: dict[str, list[str]] | None = None, limit: int = 50, offset: int = 0,
                with_geometry: bool = False) -> dict[str, Any]:
-        t = self.onto.type(type_id)
-        df = self.frame(type_id, release)
-        if query:
-            cols = [c for c in (["id", *t.search] if t.search else ["id", "title"]) if c in df.columns]
-            hit = np.zeros(len(df), dtype=bool)
-            for c in cols:
-                hit |= as_text(df[c]).str.contains(query, case=False, regex=False).to_numpy()
-            df = df[hit]
-        for prop, values in (filters or {}).items():
-            if prop not in t.filters:
-                raise ValueError(f"{t.label} objects are filtered on {t.filters}, not {prop!r}")
-            if values:
-                df = df[as_text(df[prop]).isin([str(v) for v in values])]
+        t, df = self._select(type_id, release, query, filters)
         facets = {p: [{"value": v, "count": int(n)} for v, n in as_text(df[p]).value_counts().head(15).items()]
                   for p in t.filters}
         page = df.iloc[offset:offset + limit]
         return {"type": type_id, "release": release if t.scope == "release" else None, "total": len(df),
                 "objects": self._brief(type_id, page, release, geometry=with_geometry), "facets": facets}
+
+    def _select(self, type_id: str, release: str | None, query: str,
+                filters: dict[str, list[str]] | None) -> tuple[ObjectType, pd.DataFrame]:
+        """The objects of a type that match every word of the query and every filter."""
+        t = self.onto.type(type_id)
+        df = self.frame(type_id, release)
+        if query.strip():
+            df = df[matches(df, t, query, None if t.row_tier else release, self.root)]
+        for prop, values in (filters or {}).items():
+            if prop not in t.filters:
+                raise ValueError(f"{t.label} objects are filtered on {t.filters}, not {prop!r}")
+            if values:
+                df = df[as_text(df[prop]).isin([str(v) for v in values])]
+        return t, df
+
+    def positions(self, type_id: str, release: str | None = None, query: str = "",
+                  filters: dict[str, list[str]] | None = None, limit: int = 5000) -> dict[str, Any]:
+        """Where the objects of a set are, for a map: columns of the same length, and the bounds of the set
+        (of the study area when nothing narrows it: networks reach far beyond it).
+        Above ``limit`` objects, an even sample of the set: the first ones would all lie in one corner."""
+        t, df = self._select(type_id, release, query, filters)
+        if not t.geometry:
+            raise ValueError(f"{t.label} objects have no position")
+        placed = df[df["lon"].notna() & df["lat"].notna()] if "lon" in df.columns else df.iloc[:0]
+        page = placed.iloc[np.linspace(0, len(placed) - 1, limit).astype(int)] if len(placed) > limit else placed
+        core = placed[placed["in_core"].eq(True)] if "in_core" in placed and not query and not filters else placed
+        framed = core if len(core) else placed
+        bounds = [float(f(framed[c])) for f, c in ((min, "lon"), (min, "lat"), (max, "lon"), (max, "lat"))] if len(framed) else None
+        group = as_text(page["layer"]).tolist() if "layer" in page.columns else [""] * len(page)
+        return {"type": type_id, "release": release, "total": len(df), "shown": len(page), "bounds": bounds,
+                "ids": page["id"].tolist(), "titles": page["title"].tolist(), "groups": group,
+                "lon": page["lon"].tolist() if len(page) else [], "lat": page["lat"].tolist() if len(page) else []}
+
+    def find(self, query: str, release: str | None = None, per_type: int = 5) -> list[dict[str, Any]]:
+        """The best matches of every type at once. Types above the clearance, or needing a release, are left out."""
+        groups = []
+        words = fold(query)
+        for t in self.onto.types.values():
+            try:
+                _, df = self._select(t.id, release, query, None)
+            except (ObjectAccessDenied, ValueError):
+                continue
+            if not len(df) or not words.strip():
+                continue
+            title = df["title"].head(20_000).map(fold)
+            rank = np.where(title == words, 0, np.where(title.str.startswith(words), 1, 2))
+            best = df.head(20_000).iloc[np.argsort(rank, kind="stable")[:per_type]]
+            groups.append({"type": t.id, "label": t.label, "total": len(df),
+                           "objects": self._brief(t.id, best, release)})
+        return groups
 
     # ---------------------------------------------------------------------------------------------- one object
     def row(self, ref: Ref) -> dict[str, Any]:
@@ -153,7 +196,7 @@ class ObjectService:
             try:
                 tgt_type, tgt_release, df = self._resolve(lt, direction, ref, rec)
                 entry.update(count=len(df), release=tgt_release,
-                             sample=self._brief(tgt_type, df.head(sample), tgt_release))
+                             sample=self._brief(tgt_type, df.head(sample), tgt_release, _link_values(df)))
             except ObjectAccessDenied as exc:
                 entry.update(count=None, hidden=str(exc), sample=[])
             except ValueError as exc:  # a link into release-scoped objects with no release in context
@@ -172,11 +215,11 @@ class ObjectService:
         if (direction == "forward" and lt.source != ref.type) or (direction == "reverse" and lt.target != ref.type):
             raise ValueError(f"link {link_id} {direction} does not start from a {t.label.lower()}")
         tgt_type, tgt_release, df = self._resolve(lt, direction, ref, self.row(ref))
-        extra = [c for c in ("p", "rule_id", "mechanism", "distance_m", "role") if c in df.columns]
         return {"link": link_id, "direction": direction,
                 "label": lt.label if direction == "forward" else lt.reverse_label, "target_type": tgt_type,
                 "release": tgt_release, "total": len(df),
-                "objects": self._brief(tgt_type, df.iloc[offset:offset + limit], tgt_release, extra, geometry=True)}
+                "objects": self._brief(tgt_type, df.iloc[offset:offset + limit], tgt_release, _link_values(df),
+                                       geometry=True)}
 
     # ---------------------------------------------------------------------------------------------- link resolution
     def _resolve(self, lt: LinkType, direction: Direction, ref: Ref,

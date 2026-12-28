@@ -30,6 +30,7 @@ class TypesIn(BaseModel):
 class TypesOut(BaseModel):
     types: list[dict[str, Any]]
     links: list[dict[str, Any]]
+    class_labels: dict[str, str] = Field(default_factory=dict, description="Readable names of asset and line classes")
 
 
 @op("objects.types", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
@@ -44,13 +45,14 @@ def object_types(inp: TypesIn, ctx: OpContext) -> TypesOut:
               "geometry": t.geometry} for t in onto.types.values()]
     links = [{"id": lt.id, "from": lt.source, "to": lt.target, "label": lt.label, "reverse_label": lt.reverse_label,
               "lineage": lt.lineage} for lt in onto.links.values()]
-    return TypesOut(types=types, links=links)
+    return TypesOut(types=types, links=links, class_labels=onto.class_labels)
 
 
 class SearchObjectsIn(BaseModel):
     type: str = Field(description="An object type id from objects.types, e.g. asset, rule, run, evidence")
     release: str | None = Field(None, description="The release, for release-scoped types (asset, line, hazard_scenario)")
-    query: str = Field("", description="Text matched against the type's search properties (case-insensitive)")
+    query: str = Field("", description="Words that must all appear in the key, title or search properties, in any "
+                                       "order; case and accents do not matter")
     filters: dict[str, list[str]] = Field(default_factory=dict,
                                           description="property -> accepted values (as text); properties from the "
                                                       "type's filters")
@@ -77,6 +79,53 @@ def objects_search(inp: SearchObjectsIn, ctx: OpContext) -> ObjectSetOut:
     out = _guard(lambda: svc.search(inp.type, inp.release, inp.query, inp.filters, inp.limit, inp.offset,
                                     inp.with_geometry))
     return ObjectSetOut(**out)
+
+
+class FindIn(BaseModel):
+    query: str = Field(min_length=1, description="Words to look for, e.g. 'mobile marseille' or a run id")
+    release: str | None = Field(None, description="Also search this release's assets, lines and hazard scenarios")
+    per_type: int = Field(5, ge=1, le=20)
+
+
+class FindOut(BaseModel):
+    groups: list[dict[str, Any]] = Field(description="Per object type: its label, how many match, the best matches")
+
+
+@op("objects.find", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
+def objects_find(inp: FindIn, ctx: OpContext) -> FindOut:
+    """Search every kind of object at once by words, and get the best matches per type. Call when the user names
+    something without saying what it is ('Marseille', 'R-TEL-01', 'Ofcom'); use objects.search to work with one type
+    and its filters."""
+    return FindOut(groups=_guard(lambda: _service(ctx, inp.release).find(inp.query, inp.release, inp.per_type)))
+
+
+class PositionsIn(BaseModel):
+    type: str
+    release: str | None = None
+    query: str = ""
+    filters: dict[str, list[str]] = Field(default_factory=dict)
+    limit: int = Field(500, ge=1, le=5000)
+
+
+class PositionsOut(BaseModel):
+    type: str
+    release: str | None
+    total: int
+    shown: int = Field(description="Objects given: all of them, or an even sample above the limit")
+    bounds: list[float] | None = Field(description="West, south, east, north of the set; of the study area when nothing narrows it")
+    ids: list[str]
+    titles: list[str]
+    groups: list[str]
+    lon: list[float]
+    lat: list[float]
+
+
+@op("objects.positions", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
+def objects_positions(inp: PositionsIn, ctx: OpContext) -> PositionsOut:
+    """Where the objects of a set are (WGS84), as columns for drawing a map: the same type, query and filters as
+    objects.search. For drawing, not for reading: to answer questions about a set, use objects.search."""
+    return PositionsOut(**_guard(lambda: _service(ctx, inp.release).positions(
+        inp.type, inp.release, inp.query, inp.filters, inp.limit)))
 
 
 class GetObjectIn(BaseModel):
