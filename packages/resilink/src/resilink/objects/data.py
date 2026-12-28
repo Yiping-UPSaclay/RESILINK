@@ -8,7 +8,10 @@ cached per release; the others are small and read each time, so a change in git 
 from __future__ import annotations
 
 import json
-from functools import lru_cache
+import threading
+import unicodedata
+from collections.abc import Callable
+from functools import lru_cache, wraps
 from pathlib import Path
 from typing import Any
 
@@ -16,7 +19,8 @@ import geopandas as gpd
 import numpy as np
 import pandas as pd
 
-from resilink.objects.model import ObjectType, load_ontology
+from resilink.io.paths import resolve
+from resilink.objects.model import ONTOLOGY_FILE, ObjectType, load_ontology
 
 SYNTHETIC_PREFIX = "synthetic"
 
@@ -76,7 +80,21 @@ def _commune_of(pts: gpd.GeoSeries, areas: gpd.GeoDataFrame) -> pd.Series:
     return hit["name"][~hit.index.duplicated()].reindex(pts.index).astype(object)
 
 
-@lru_cache(maxsize=16)
+def _kept(maxsize: int) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+    """``lru_cache`` that builds a value once: requests arriving meanwhile wait for it instead of building it again."""
+    def wrap(build: Callable[..., Any]) -> Callable[..., Any]:
+        cached, lock = lru_cache(maxsize=maxsize)(build), threading.Lock()
+
+        @wraps(build)
+        def get(*args: Any) -> Any:
+            with lock:
+                return cached(*args)
+
+        return get
+    return wrap
+
+
+@_kept(maxsize=16)
 def _release_table(release_id: str, table: str, data: str) -> pd.DataFrame:
     from resilink.experiments.runner import get_release
 
@@ -114,6 +132,10 @@ def _releases(root: Path | None) -> pd.DataFrame:
                                        "qa_status", "sources", "sources_count", "code_commit"])
 
 
+def _newest_first(df: pd.DataFrame, when: str) -> pd.DataFrame:
+    return df.sort_values(when, ascending=False, na_position="last", kind="stable", ignore_index=True)
+
+
 def _runs(root: Path | None) -> pd.DataFrame:
     from resilink.io.results import ResultsStore
 
@@ -125,8 +147,9 @@ def _runs(root: Path | None) -> pd.DataFrame:
                      "finished_at": m.get("finished_at"), "worlds": m.get("cascade_simulations"),
                      "elapsed_s": m.get("elapsed_s"), "maturity": m.get("maturity"), "outputs_tier": m.get("tier"),
                      "code_commit": str((m.get("code") or {}).get("commit", ""))[:12]})
-    return pd.DataFrame(rows, columns=["run_id", "experiment", "release", "finished_at", "worlds", "elapsed_s",
-                                       "maturity", "outputs_tier", "code_commit"])
+    return _newest_first(pd.DataFrame(rows, columns=["run_id", "experiment", "release", "finished_at", "worlds",
+                                                     "elapsed_s", "maturity", "outputs_tier", "code_commit"]),
+                         "finished_at")
 
 
 def _scores(root: Path | None) -> pd.DataFrame:
@@ -135,7 +158,8 @@ def _scores(root: Path | None) -> pd.DataFrame:
     rows = [{"score_id": f"{s.benchmark}/{s.run_id}", "benchmark": s.benchmark, "release": s.release_id,
              "run_id": s.run_id, "computed_at": s.computed_at, "observed": (s.truth or {}).get("observed")}
             for s in list_scores(root)]
-    return pd.DataFrame(rows, columns=["score_id", "benchmark", "release", "run_id", "computed_at", "observed"])
+    return _newest_first(pd.DataFrame(rows, columns=["score_id", "benchmark", "release", "run_id", "computed_at",
+                                                     "observed"]), "computed_at")
 
 
 def _sources() -> pd.DataFrame:
@@ -208,11 +232,15 @@ def _rules() -> pd.DataFrame:
     from resilink.io.paths import load_yaml
     from resilink.knowledge.evidence import RULES_FILE
 
+    def name(qualified: str) -> str:  # 'telecom.mobile_site' -> 'Mobile site'
+        return load_ontology().class_label(str(qualified).split(".", 1)[-1])
+
     rows = []
     for r in load_yaml(RULES_FILE)["rules"]:
         rows.append({**{k: r.get(k) for k in ("id", "dependent", "supporter", "mechanism", "dep_type", "group_mode",
                                               "k", "lambda_m", "max_distance_m", "status", "rationale")},
-                     "statement": f"{r['dependent']} relies on {r['supporter']} ({r['mechanism']})",
+                     "statement": f"{name(r['dependent'])} relies on {name(r['supporter'])} "
+                                  f"({str(r['mechanism']).replace('_', ' ')})",
                      "backup": _backup(r.get("backup_h") or {}), "evidence_ids": list(r.get("evidence_ids", [])),
                      "assumption_ids": list(r.get("assumption_ids", []))})
     return pd.DataFrame(rows)
@@ -238,7 +266,53 @@ def _proposals(root: Path | None) -> pd.DataFrame:
                          for k, p in zip(df["kind"], df["payload_json"], strict=True)]
     for c in ("created_at", "decided_at"):
         df[c] = df[c].astype(str).replace({"NaT": None, "None": None})
-    return df[cols]
+    return _newest_first(df[cols], "created_at")
+
+
+def _ontology_mtime() -> float:
+    return resolve(ONTOLOGY_FILE).stat().st_mtime
+
+
+@_kept(maxsize=16)
+def _release_frame(type_json: str, release_id: str, data: str, ontology_mtime: float) -> pd.DataFrame:
+    """A release never changes, so its finished frame is kept; a changed ontology (class names) builds it again."""
+    t = ObjectType.model_validate_json(type_json)
+    df = _release_table(release_id, str(t.source.table), data)
+    if not len(df):
+        df = pd.DataFrame(columns=[t.key, *t.properties])
+    return _finish(df, t, scoped_tier(t, release_id))
+
+
+def fold(text: str) -> str:
+    """Lower case without accents, so 'etang' finds "Berre-l'Étang"."""
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).lower()
+
+
+def _search_text(df: pd.DataFrame, t: ObjectType) -> pd.Series:
+    """One folded text per object: its key, its title and its search properties."""
+    cols = [c for c in dict.fromkeys(["id", "title", *t.search]) if c in df.columns]
+    text = pd.Series("", index=df.index, dtype=object)
+    for c in cols:
+        text = text + " " + df[c].where(df[c].notna(), "").astype(str)
+    distinct = {x: fold(x) for x in text.unique()}
+    return text.map(distinct)
+
+
+@_kept(maxsize=16)
+def _release_search_text(type_json: str, release_id: str, data: str, ontology_mtime: float) -> pd.Series:
+    return _search_text(_release_frame(type_json, release_id, data, ontology_mtime), ObjectType.model_validate_json(type_json))
+
+
+def matches(df: pd.DataFrame, t: ObjectType, query: str, release_id: str | None, root: Path | None) -> np.ndarray:
+    """Which objects match a query: every word appears in the key, the title or a search property, in any order."""
+    if t.scope == "release" and release_id:
+        text = _release_search_text(t.model_dump_json(), release_id, _data(root), _ontology_mtime())
+    else:
+        text = _search_text(df, t)
+    hit = np.ones(len(df), dtype=bool)
+    for word in fold(query).split():
+        hit &= text.str.contains(word, regex=False).to_numpy(dtype=bool)
+    return hit
 
 
 def frame(t: ObjectType, release_id: str | None, root: Path | None) -> pd.DataFrame:
@@ -247,10 +321,7 @@ def frame(t: ObjectType, release_id: str | None, root: Path | None) -> pd.DataFr
     if t.scope == "release":
         if not release_id:
             raise ValueError(f"{t.label} objects live inside a release: give a release")
-        df = _release_table(release_id, str(t.source.table), _data(root))
-        if not len(df):
-            return _finish(pd.DataFrame(columns=[t.key, *t.properties]), t, scoped_tier(t, release_id))
-        return _finish(df, t, scoped_tier(t, release_id))
+        return _release_frame(t.model_dump_json(), release_id, _data(root), _ontology_mtime())
     readers = {"releases": lambda: _releases(root), "runs": lambda: _runs(root), "benchmark_scores": lambda: _scores(root),
                "data_sources": _sources, "documents": lambda: _documents(root), "evidence": lambda: _evidence(root),
                "dependency_rules": _rules, "assumptions": _assumptions, "proposals": lambda: _proposals(root)}
@@ -258,7 +329,7 @@ def frame(t: ObjectType, release_id: str | None, root: Path | None) -> pd.DataFr
 
 
 # ------------------------------------------------------------------------------- inferred dependencies (shared)
-@lru_cache(maxsize=4)
+@_kept(maxsize=4)
 def compiled_network(release_id: str, data: str) -> Any:
     """The compiled network of a release (cached; also used by the network ops)."""
     from resilink.experiments.runner import get_release
@@ -267,7 +338,7 @@ def compiled_network(release_id: str, data: str) -> Any:
     return compile_network(get_release(release_id, Path(data) if data else None))
 
 
-@lru_cache(maxsize=4)
+@_kept(maxsize=4)
 def dependency_set(release_id: str, data: str) -> Any:
     """Candidate dependency edges of a release under the curated rules (knowledge/dependency_rules.yaml)."""
     from resilink.dependencies.model import infer_proximity_softmax, load_rules
@@ -279,6 +350,6 @@ def dependency_set(release_id: str, data: str) -> Any:
     return infer_proximity_softmax(compiled_network(release_id, data), rules, known_systems=system_catalog().systems)
 
 
-@lru_cache(maxsize=4)
+@_kept(maxsize=4)
 def dependency_frame(release_id: str, data: str) -> pd.DataFrame:
     return dependency_set(release_id, data).to_frame(compiled_network(release_id, data))

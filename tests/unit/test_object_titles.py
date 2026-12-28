@@ -4,17 +4,24 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import duckdb
 import geopandas as gpd
 import pandas as pd
 import pytest
+from pydantic import BaseModel
 from shapely.geometry import Point, box
 
 from resilink.knowledge import store as store_mod
 from resilink.knowledge.store import KnowledgeStore
 from resilink.objects import load_ontology
-from resilink.objects.data import _commune_of, _titles
+from resilink.objects.data import _commune_of, _kept, _titles
+
+
+class _Empty(BaseModel):
+    pass
 
 
 def test_titles_use_the_name_then_the_class_and_commune_then_the_key():
@@ -72,3 +79,29 @@ def test_the_store_opens_once_another_process_lets_go(tmp_path):
     finally:
         other.wait(timeout=30)
         other.stdout.close()
+
+
+def test_calls_at_the_same_moment_all_get_recorded(tmp_path):
+    path = tmp_path / "k.duckdb"
+
+    def one(i: int) -> str:
+        return KnowledgeStore(path).record_call("op", _Empty(), _Empty(), "human:test", None)
+
+    with ThreadPoolExecutor(12) as pool:
+        ids = list(pool.map(one, range(120)))
+    assert len(set(ids)) == 120 and all(KnowledgeStore(path).get_call(i) for i in ids[::20])
+    assert not store_mod._OPEN, "nothing stays open: other processes get their turn"
+
+
+def test_a_table_asked_for_twice_at_once_is_built_once():
+    built = []
+
+    @_kept(maxsize=4)
+    def build(key: str) -> str:
+        built.append(key)
+        time.sleep(0.05)
+        return key.upper()
+
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(build, ["a"] * 8)) == ["A"] * 8
+    assert built == ["a"]

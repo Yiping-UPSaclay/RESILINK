@@ -31,3 +31,8 @@ Thumbs.db
 
 # streamlit
 .streamlit/secrets.toml
+
+# workspace pages (apps/web)
+node_modules/
+test-results/
+playwright-report/

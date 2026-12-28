@@ -1,0 +1,132 @@
+// The lab's answers, cached: a release never changes, so what was read once shows at once.
+import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  callOp,
+  getSession,
+  getTilesets,
+  type Direction,
+  type FindGroup,
+  type LabObject,
+  type LineageGraph,
+  type ObjectSet,
+  type Ontology,
+  type Positions,
+  type Ref,
+} from "./api";
+import { useWorkspace } from "./store";
+
+export const PAGE = 100;
+
+export const useSession = () => useQuery({ queryKey: ["session"], queryFn: getSession, staleTime: Infinity });
+
+export const useOntology = () =>
+  useQuery({
+    queryKey: ["types"],
+    queryFn: ({ signal }) => callOp<Ontology>("objects.types", {}, "public", signal),
+    staleTime: Infinity,
+  });
+
+export const useReleases = () =>
+  useQuery({
+    queryKey: ["releases"],
+    queryFn: ({ signal }) =>
+      callOp<{ releases: { release_id: string; territory: string }[] }>("catalog.list_releases", {}, "public", signal),
+  });
+
+const scopeOf = (onto: Ontology | undefined, type: string) => onto?.types.find((t) => t.id === type);
+
+export function useObjectSet() {
+  const { type, query, filters, release, clearance } = useWorkspace();
+  const { data: onto } = useOntology();
+  const scoped = scopeOf(onto, type)?.scope === "release";
+  return useInfiniteQuery({
+    queryKey: ["set", clearance, scoped ? release : null, type, query, filters],
+    queryFn: ({ pageParam, signal }) =>
+      callOp<ObjectSet>(
+        "objects.search",
+        { type, release: scoped ? release : null, query, filters, limit: PAGE, offset: pageParam, with_geometry: true },
+        clearance,
+        signal,
+      ),
+    initialPageParam: 0,
+    getNextPageParam: (last, pages) => (pages.length * PAGE < last.total ? pages.length * PAGE : undefined),
+    enabled: !!onto && !!release,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[3] === type ? previous : undefined, // keep the list while typing, not across types
+  });
+}
+
+export function usePositions() {
+  const { type, query, filters, release, clearance } = useWorkspace();
+  const { data: onto } = useOntology();
+  const geographic = scopeOf(onto, type)?.geometry ?? false;
+  return useQuery({
+    queryKey: ["positions", clearance, release, type, query, filters],
+    queryFn: ({ signal }) =>
+      callOp<Positions>("objects.positions", { type, release, query, filters, limit: 5000 }, clearance, signal),
+    enabled: geographic && !!release,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export const useObject = (ref: Ref | null) => {
+  const { clearance, release } = useWorkspace();
+  return useQuery({
+    queryKey: ["object", clearance, ref?.type, ref?.id, ref?.release ?? release],
+    queryFn: ({ signal }) =>
+      callOp<LabObject>("objects.get", { type: ref?.type, id: ref?.id, release: ref?.release ?? release }, clearance, signal),
+    enabled: !!ref && !!release,
+  });
+};
+
+export const useLinked = (ref: Ref | null, link: string, direction: Direction, enabled = true) => {
+  const { clearance, release } = useWorkspace();
+  return useQuery({
+    queryKey: ["linked", clearance, ref?.type, ref?.id, ref?.release ?? release, link, direction],
+    queryFn: ({ signal }) =>
+      callOp<ObjectSet & { target_type: string }>(
+        "objects.links",
+        { type: ref?.type, id: ref?.id, release: ref?.release ?? release, link, direction, limit: 100 },
+        clearance,
+        signal,
+      ),
+    enabled: enabled && !!ref && !!release,
+  });
+};
+
+export const useLineage = (ref: Ref | null, enabled: boolean) => {
+  const { clearance, release } = useWorkspace();
+  return useQuery({
+    queryKey: ["lineage", clearance, ref?.type, ref?.id, ref?.release ?? release],
+    queryFn: ({ signal }) =>
+      callOp<LineageGraph>(
+        "lineage.graph",
+        { type: ref?.type, id: ref?.id, release: ref?.release ?? release, depth: 3 },
+        clearance,
+        signal,
+      ),
+    enabled: enabled && !!ref && !!release,
+  });
+};
+
+export const useFind = (text: string) => {
+  const { clearance, release } = useWorkspace();
+  const words = text.trim();
+  return useQuery({
+    queryKey: ["find", clearance, release, words],
+    queryFn: ({ signal }) =>
+      callOp<{ groups: FindGroup[] }>("objects.find", { query: words, release, per_type: 4 }, clearance, signal),
+    enabled: words.length >= 2 && !!release,
+    placeholderData: keepPreviousData,
+  });
+};
+
+export const useTilesets = () => {
+  const { clearance, release } = useWorkspace();
+  return useQuery({
+    queryKey: ["tiles", clearance, release],
+    queryFn: () => getTilesets(release, clearance),
+    enabled: !!release,
+    staleTime: Infinity,
+  });
+};

@@ -23,14 +23,15 @@ uv sync --all-packages                 # Python 3.12 environment from uv.lock
 uv run pytest -q                       # ~50 tests, ~30 s, offline
 uv run resilink demo                   # synthetic flood experiment: EAL + amplification ratios
 uv run resilink ops list               # the typed operations shared by humans, agents and MCP clients
-uv run streamlit run apps/streamlit/Home.py
+uv run resilink-web                    # the workspace in your browser (needs Node.js LTS to build its pages once)
+uv run streamlit run apps/streamlit/Home.py  # the other pages: fire weather, Copilot, Review queue
 ```
 AI features need `ANTHROPIC_API_KEY` (see `.env.example`); without it the UI shows the Ops console.
 Use the lab from Claude Code via MCP: `claude mcp add resilink -- uv run resilink-mcp`.
 
 ## Repository layout
 `packages/resilink` (deterministic core) · `packages/resilink-ai` (AI gateway, grounding, roles) ·
-`apps/mcp` · `apps/streamlit` · `configs/` · `knowledge/` (curated, git-approved) · `prompts/` · `evals/` ·
+`apps/mcp` · `apps/api` and `apps/web` (workspace) · `apps/streamlit` · `configs/` · `knowledge/` (curated, git-approved) · `prompts/` · `evals/` ·
 `tests/` · `docs/`.
 
 ## Data & licences

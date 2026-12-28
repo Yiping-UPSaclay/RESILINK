@@ -213,8 +213,9 @@ Each invariant is enforced by code, a test or an eval.
 | **`resilink-ai`** (separate package) | AI Gateway, agent roles, tool projection, grounding checker, ViewSpec models, retrieval orchestration, evals runner | Write canonical data directly (I2) | **[E]** |
 | `apps/mcp` | MCP server projection of the registry (stdio in P0, Streamable HTTP + OAuth in P3) | Bypass policy | [E] |
 | `apps/streamlit` | Copilot chat, Review queue, canonical views | Contain analytics code | [E] |
-| `apps/api` · `apps/worker` | REST projection, Copilot sessions (SSE), job queue (runs, agents, ETL) | Run heavy compute in-process | [D] |
-| `apps/web` | React agentic canvas (chat + MapLibre/deck.gl + Vega-Lite views + approvals) | Query DuckDB directly | [D] |
+| `apps/api` | Local web API of the workspace: read operations over HTTP, map tiles (ADR-0011). Later: Copilot sessions (SSE), accounts | Hold lab logic; serve operations that write | [E] · [D] P3 |
+| `apps/worker` | Job queue (runs, agents, ETL) | Run heavy compute in the web process | [D] |
+| `apps/web` | The workspace in React (ADR-0011): explorer, map, graph, table, object panel. Later: Copilot, approvals, charts | Compute lab numbers; query DuckDB directly | [E] |
 | `apps/builder` | Claude Agent SDK coding agent that drafts adapters/plugins as PRs in a sandbox | Push to the main branch | [D] |
 
 ### 1.5 Capability plane: the Operation Registry [E]
@@ -1673,8 +1674,10 @@ MCP clients. Three pages sit on top:
 
 The other pages link into them; a map's asset card opens the asset's object page. The object on screen travels with
 each Copilot question. We borrow the interaction model Palantir documents for Foundry (ontology, explorer, object
-views, lineage), not its look or product names. The React canvas (P4) keeps the same ops and shows these pages as
-panels; it may use Blueprint (Apache-2.0).
+views, lineage), not its look or product names.
+
+Since decision D-UI3 (ADR-0011, 2026-12-28) these pages have a successor, the **workspace** (§9.3): one linked screen in
+React. New screens are built there. The Streamlit pages stay until the workspace matches them.
 
 ```
 apps/streamlit/Home.py      # router: page config, st.navigation by section, context bar (clearance, release, run),
@@ -1767,7 +1770,16 @@ FastAPI's in-process `BackgroundTasks` are unsuitable for heavy work ✔, so job
 - Results go to the results store (atomic rename), never to Valkey.
 - Agent jobs carry `session_id` and budget, and stop when the budget is exhausted.
 
-### 9.3 React agentic canvas
+### 9.3 The workspace (React)
+
+**Built (ADR-0011, UI3).** `uv run resilink-web` opens one screen: kinds of objects, explorer, map / graph / table,
+object panel, and a search across everything. One selection drives every panel, and the address holds the view.
+- `apps/api`: FastAPI on 127.0.0.1, read operations only, at most internal data; it also serves the PMTiles files.
+- `apps/web`: React, TypeScript, Vite, Blueprint, MapLibre, `pmtiles`, Cytoscape, TanStack Query. Browser tests in
+  `apps/web/e2e/`.
+
+**Next.** UI4 (Copilot panel, actions, Review queue, fire weather) and the P2b screens. The plan below stays the
+target for the rest.
 
 - **Stack** (exact versions pinned at implementation):
   - Vite + React + TypeScript
@@ -1960,7 +1972,7 @@ gantt
 | D11 | FastAPI + RQ + Valkey | D (P3) | FastAPI guidance ✔ | > 10 concurrent users → Celery |
 | D12 | DuckLake 1.0 for the multi-writer knowledge store | D/O | Time travel ✔ | Trigger T1 |
 | D13 | PostGIS | O | §3.4 | T1–T5 |
-| D14 | React + react-map-gl/maplibre + deck.gl 9.4 MapLibreOverlay + Vega-Lite | D (P4) | ✔ | — |
+| D14 | React + MapLibre + Blueprint + Cytoscape (ADR-0011); deck.gl and Vega-Lite when a view needs them | **E** (UI3) | ✔ | — |
 | D15 | TiTiler/COG | O | — | Hazard resolution < 200 m |
 | D16 | `scipy.optimize.milp` (HiGHS) | D (P4) | No extra dependency | Scale → Pyomo |
 | **D17** | **Operation Registry as the single contract; MCP, REST, CLI, UI and agent tools generated from it** | **E** | AI-native core; capability parity (I7) | — |

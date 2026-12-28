@@ -1,0 +1,31 @@
+import { defineConfig } from "@playwright/test";
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+// The real pages on a real server, over the synthetic territory in a data folder of its own (never ./data).
+const data = (process.env.RESILINK_E2E_DATA ??= mkdtempSync(join(tmpdir(), "resilink-e2e-")));
+const port = 8611;
+
+export default defineConfig({
+  testDir: "e2e",
+  timeout: 40_000,
+  expect: { timeout: 10_000 }, // maps are drawn by the processor here, three at a time
+  fullyParallel: true,
+  workers: 3,
+  reporter: "line",
+  use: {
+    baseURL: `http://127.0.0.1:${port}`,
+    viewport: { width: 1500, height: 900 },
+    channel: process.env.CI ? undefined : "chrome", // CI installs Playwright's own; a person's computer has Chrome
+    launchOptions: { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] },
+    screenshot: "only-on-failure",
+  },
+  webServer: {
+    command: `uv run --no-sync resilink-web --no-browser --port ${port}`,
+    cwd: "../..",
+    url: `http://127.0.0.1:${port}/api/v1/session`,
+    timeout: 90_000,
+    env: { RESILINK_DATA: data, RESILINK_AI: "off", RESILINK_DOTENV: "off" },
+  },
+});

@@ -11,6 +11,7 @@ package = false
 
 [tool.uv.workspace]
 members = ["packages/*", "apps/*"]
+exclude = ["apps/web"]  # the workspace pages: a Node project, built by resilink-web
 
 [dependency-groups]
 dev = [
@@ -49,4 +50,4 @@ warn_unused_ignores = true
 check_untyped_defs = true
 
 [tool.ruff.lint.isort]
-known-first-party = ["resilink", "resilink_ai", "resilink_mcp", "lib"]
+known-first-party = ["resilink", "resilink_ai", "resilink_mcp", "resilink_web", "lib"]
