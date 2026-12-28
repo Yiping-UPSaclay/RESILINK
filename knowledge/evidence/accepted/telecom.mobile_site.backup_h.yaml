@@ -34,3 +34,18 @@ evidence:
   reviewer: human:Yiping
   reviewed_on: '2026-12-03'
   note: ''
+- evidence_id: ev-3fce1f3e7f
+  value: null
+  low: 10.0
+  high: null
+  unit: min
+  conditions: 'UK: some, not all, operators have battery backup at all of their sites, of at least 10-15 min (Ofcom,
+    2025). A lower bound: it cannot enter a fit; recorded as a cross-check.'
+  doc_id: ofcom.mobile-ran-power-resilience-2025
+  page: 18
+  quote: Some, but not all, operators also have battery backup in some form at all of their sites (of a minimum
+    of 10-15 minutes)
+  proposed_by: agent:claude-code
+  reviewer: human:Yiping
+  reviewed_on: '2026-12-04'
+  note: ''
