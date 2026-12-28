@@ -8,6 +8,7 @@ re-indexed here for search; proposals are the human-approval queue (invariant I2
 from __future__ import annotations
 
 import json
+import time
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -75,6 +76,19 @@ def _now() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
 
 
+def _connect(path: Path, attempts: int = 8, first_wait_s: float = 0.05) -> duckdb.DuckDBPyConnection:
+    """Open the store, waiting while another process has it (the CLI or the MCP server beside the app): DuckDB lets one
+    process in at a time, and the others fail at once with an IOException. Waits double, about 6 s in all."""
+    for i in range(attempts):
+        try:
+            return duckdb.connect(str(path))
+        except duckdb.IOException:
+            if i == attempts - 1:
+                raise
+            time.sleep(first_wait_s * 2**i)
+    raise AssertionError("unreachable")
+
+
 class KnowledgeStore:
     def __init__(self, path: Path | None = None) -> None:
         self.path = path or (data_root() / "knowledge" / "knowledge.duckdb")
@@ -86,7 +100,7 @@ class KnowledgeStore:
 
     @contextmanager
     def _con(self) -> Iterator[duckdb.DuckDBPyConnection]:
-        con = duckdb.connect(str(self.path))
+        con = _connect(self.path)
         try:
             yield con
         finally:
