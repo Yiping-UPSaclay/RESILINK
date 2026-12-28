@@ -6,12 +6,6 @@ they are skipped, and CI's `workspace` job runs the same browser tests.
 
 from __future__ import annotations
 
-import json
-import os
-import shutil
-import subprocess
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
 
@@ -22,7 +16,6 @@ from resilink_web.server import create_app, exposed_ops
 
 SYN = "synthetic-2026.11.0"
 BASE = "http://127.0.0.1:8600"
-WEB = Path(__file__).resolve().parents[2] / "apps" / "web"
 
 
 @pytest.fixture(scope="module")
@@ -33,25 +26,6 @@ def client(release):
 
 def post(client, op, payload, **headers):
     return client.post(f"/api/v1/ops/{op}", json=payload, headers=headers)
-
-
-@pytest.fixture(scope="module")
-def browser(tmp_path_factory) -> dict[str, str]:
-    """The outcome of every browser test, by title."""
-    nodejs = Path(os.environ.get("PROGRAMFILES", "C:/Program Files")) / "nodejs"
-    path = os.environ["PATH"] + os.pathsep + str(nodejs)
-    npx = shutil.which("npx", path=path)
-    if npx is None or not (WEB / "node_modules" / "@playwright").is_dir():
-        pytest.skip("the workspace's packages are not installed (npm ci in apps/web)")
-    tmp = tmp_path_factory.mktemp("workspace")
-    env = os.environ | {"PATH": path, "RESILINK_E2E_DATA": str(tmp / "data"), "PLAYWRIGHT_JSON_OUTPUT_NAME": str(tmp / "e2e.json")}
-    done = subprocess.run([npx, "playwright", "test", "--reporter=json"], cwd=WEB, env=env, capture_output=True,
-                          text=True, encoding="utf-8", errors="replace", timeout=180)
-    out = tmp / "e2e.json"
-    assert out.exists(), f"the browser tests did not run: {done.stdout[-800:]}{done.stderr[-800:]}"
-    report = json.loads(out.read_text(encoding="utf-8"))
-    assert not report["errors"], report["errors"]
-    return {spec["title"]: spec["tests"][0]["status"] for suite in report["suites"] for spec in suite["specs"]}
 
 
 @pytest.mark.acceptance("ADR-0011/AC1")
@@ -72,8 +46,8 @@ def test_ac1_the_web_api_gives_the_read_operations_and_only_them(client):
 
 @pytest.mark.acceptance("ADR-0011/AC2")
 def test_ac2_one_selection_shows_in_every_panel(browser):
-    assert {t: s for t, s in browser.items() if not t.startswith("AC3")} \
-        == {t: "expected" for t in browser if not t.startswith("AC3")}
+    mine = {t: s for t, s in browser.items() if not t.startswith(("AC3", "ADR-0012"))}
+    assert mine == dict.fromkeys(mine, "expected")
     assert any(t.startswith("AC2") for t in browser)
 
 

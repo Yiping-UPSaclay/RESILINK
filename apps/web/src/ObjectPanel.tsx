@@ -1,8 +1,9 @@
 import { Button, ButtonGroup, Callout, HTMLTable, Icon, Section, SectionCard, Spinner, Tag, Tooltip } from "@blueprintjs/core";
 import { useState } from "react";
-import type { Brief, LabObject, ObjectLink } from "./api";
+import type { Brief, DependencySource, LabObject, ObjectLink } from "./api";
+import { Difference, Known, useSourceInUse } from "./LinksFrom";
 import { formatValue, inOrder, percent, propertyLabel, SYSTEMS, typeInfo } from "./labels";
-import { useLinked, useObject, useOntology } from "./queries";
+import { useLinked, useObject, useOntology, useSources } from "./queries";
 import { refKey, useWorkspace, type Exploration, type View } from "./store";
 
 function Linked({ o }: { o: Brief }) {
@@ -13,6 +14,7 @@ function Linked({ o }: { o: Brief }) {
     <button className="linked" onClick={() => select(ref)} onMouseEnter={() => hover(ref)} onMouseLeave={() => hover(null)}>
       <i className="dot" style={{ background: SYSTEMS[String(o.summary.layer)]?.color ?? typeInfo(o.type).color }} />
       <span className="row-title">{o.title}</span>
+      {o.basis === "known" && <Known />}
       {p !== null && (
         <span className="chance" title={`Link probability ${percent(p)}`}>
           <i style={{ width: `${Math.max(p * 100, 2)}%` }} />
@@ -46,12 +48,12 @@ function Links({ obj, link }: { obj: LabObject; link: ObjectLink }) {
   );
 }
 
-const STARTS: { text: string; icon: "cell-tower" | "offline" | "warning-sign" | "play" | "function"; go: Partial<Exploration>; view: View }[] = [
+const STARTS: { text: string; icon: "cell-tower" | "offline" | "warning-sign" | "play" | "flow-branch"; go: Partial<Exploration>; view: View }[] = [
   { text: "Mobile sites on the map", icon: "cell-tower", go: { type: "asset", query: "", filters: { class: ["mobile_site"] } }, view: "map" },
   { text: "Primary substations", icon: "offline", go: { type: "asset", query: "", filters: { class: ["sub_primary"] } }, view: "map" },
   { text: "Flood scenarios and past fires", icon: "warning-sign", go: { type: "hazard_scenario", query: "", filters: {} }, view: "table" },
   { text: "Risk runs", icon: "play", go: { type: "run", query: "", filters: {} }, view: "table" },
-  { text: "Dependency rules", icon: "function", go: { type: "rule", query: "", filters: {} }, view: "table" },
+  { text: "Who relies on whom: rules, files, models", icon: "flow-branch", go: { type: "dependency_source", query: "", filters: {} }, view: "table" },
 ];
 
 function Start() {
@@ -71,11 +73,29 @@ function Start() {
   );
 }
 
+/** The object as a source of links on this release: a dependency source, or a run whose links were kept. */
+function useAsSource(obj: LabObject | undefined) {
+  const { data } = useSources();
+  const id = obj?.type === "run" ? `run:${obj.id}` : obj?.type === "dependency_source" ? obj.id : null;
+  return data?.sources.find((s) => s.id === id);
+}
+
+/** Makes every panel show the links of this source. */
+function UseLinks({ source }: { source: DependencySource }) {
+  const { setLinks } = useWorkspace();
+  const now = useSourceInUse();
+  return (
+    <Button size="small" icon={source === now ? "tick" : "flow-branch"} text={source === now ? "Links in use" : "Use these links"}
+      active={source === now} disabled={!!source.problem} onClick={() => setLinks(source.default ? "" : source.id)} />
+  );
+}
+
 export function ObjectPanel() {
   const { selected, past, future, back, forward, select, view, setView } = useWorkspace();
   const { data: obj, error, isPending } = useObject(selected);
   const { data: onto } = useOntology();
   const [copied, setCopied] = useState(false);
+  const source = useAsSource(obj);
   const place = obj?.geometry?.lon != null;
   const rows = obj ? inOrder(obj.properties, onto, obj.type)
     .map(([k, v]) => [k, formatValue(k, v, onto?.class_labels)] as const).filter(([, v]) => v !== "") : [];
@@ -111,6 +131,7 @@ export function ObjectPanel() {
                 }} />
             </Tooltip>
             <Button size="small" icon="graph" text="Connections" active={view === "graph"} onClick={() => setView("graph")} />
+            {source && <UseLinks source={source} />}
             <Button size="small" icon={copied ? "tick" : "link"} text={copied ? "Copied" : "Copy link"} onClick={() => {
               void navigator.clipboard.writeText(location.href).then(() => {
                 setCopied(true);
@@ -133,6 +154,7 @@ export function ObjectPanel() {
               </HTMLTable>
             </SectionCard>
           </Section>
+          {source && !source.default && !source.problem && <Difference id={source.id} />}
           {obj.links.filter((l) => l.count || l.hidden).map((l) => <Links key={`${l.link}.${l.direction}`} obj={obj} link={l} />)}
         </div>
       )}

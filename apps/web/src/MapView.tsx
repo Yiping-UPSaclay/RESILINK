@@ -9,6 +9,7 @@ import { Protocol } from "pmtiles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Ref } from "./api";
 import { addFlowLayers, addPair, flow, RIMS, systemColor, systemLabel, type Place } from "./flow";
+import { useSourceInUse } from "./LinksFrom";
 import { formatValue, inOrder, propertyLabel, SYSTEMS, typeInfo } from "./labels";
 import { baseStyle, drawingLayers, layerOf, planPaint, type Basemap } from "./mapStyle";
 import { useLinked, useObject, useOntology, usePositions, useTilesets } from "./queries";
@@ -306,6 +307,7 @@ export function MapView({ basemap }: { basemap: string }) {
     };
   }, [map, release, onto]);
 
+  const source = useSourceInUse();
   const waiting = layers.filter((l) => isOn(l.id, l.on) && l.minzoom > zoom && l.group === "Networks");
   const narrowed = query !== "" || Object.keys(filters).length > 0;
   const sampled = geographic && narrowed && set && set.shown < set.total;
@@ -346,7 +348,7 @@ export function MapView({ basemap }: { basemap: string }) {
           {pairs.map(({ from, to }) => (
             <div key={`${from}>${to}`}><FlowSample from={from} to={to} /> {systemLabel(from)} supports {systemLabel(to).toLowerCase()}</div>
           ))}
-          <p className="quiet">Estimated links, thicker when more likely. The arrow points to the asset that relies on the other.</p>
+          <p className="quiet">Thicker when more likely. The arrow points to the asset that relies on the other. From: {source?.title}.</p>
         </div>
       )}
       {over && <HoverCard key={refKey(over.ref)} at={over} target={over.ref} quick={over.quick} />}

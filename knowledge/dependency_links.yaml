@@ -1,0 +1,18 @@
+# Links between assets that are known, one by one (curated knowledge, human-approved; ADR-0012). Each says what a document
+# states about one asset, word for word, and replaces what a rule of knowledge/dependency_rules.yaml would infer for it.
+# `resilink knowledge check` verifies the quotes. Columns: packages/resilink/src/resilink/dependencies/links.py.
+version: "1.0.0"
+title: Links stated in documents
+tier: public
+releases: ["bdr-*"]
+links:
+  # The compressor station of Saint-Martin-de-Crau is driven by gas turbines: its compressors need no grid power. Its
+  # other electrical needs stay under R-GAS-03.
+  - dependent: gas.compressor:osm:w227798550
+    rule: R-GAS-01
+    supporter: none
+    note: Three turbo-compressor sets driven by gas turbines (two of 16.5 MW and one of 32.5 MW thermal).
+    source:
+      doc_id: dreal-paca.saint-martin-de-crau-2024
+      page: 5
+      quote: "l'installation est composée de deux turbines d'une puissance nominale de 16,5MW thermique et d'une turbine de 32,5 MW thermique"

@@ -73,7 +73,7 @@ describe("a dependency on the map", () => {
 
 describe("address", () => {
   it("brings back what was on screen", () => {
-    const place: Address = { release: "r-1", type: "asset", query: "berre étang", view: "graph",
+    const place: Address = { release: "r-1", type: "asset", query: "berre étang", view: "graph", links: "from_a_file",
       filters: { class: ["mobile_site", "exchange"] }, selected: { type: "asset", id: "x:y:1", release: "r-1" } };
     expect(fromHash(toHash(place))).toEqual(place);
   });

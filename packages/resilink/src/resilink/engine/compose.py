@@ -81,6 +81,11 @@ def _resolve(registry: PluginRegistry, slot: str, key: str, spec: ComponentSpec)
     return Resolved(key, slot, plugin, params, registry.pin("models", plugin.id), files)
 
 
+def resolve_component(slot: str, spec: ComponentSpec, registry: PluginRegistry | None = None) -> Resolved:
+    """One model of a slot with its parameters, checked and pinned as in an experiment."""
+    return _resolve(registry or get_registry(), slot, slot, spec)
+
+
 def compose(cfg: ExperimentConfig | dict[str, Any], registry: PluginRegistry | None = None) -> Composition:
     """Resolve every component of an experiment; fails with a CompositionError before any compute."""
     cfg = cfg if isinstance(cfg, ExperimentConfig) else ExperimentConfig.model_validate(cfg)

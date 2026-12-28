@@ -9,9 +9,12 @@ from pydantic import BaseModel, Field
 from resilink.objects import ObjectAccessDenied, ObjectService, Ref, load_ontology
 from resilink.ops.registry import OpContext, OpDenied, SideEffect, op
 
+DEPENDENCIES = ("Where the links between systems (relies on, supports) come from: an id from "
+                "network.dependency_sources; the approved ones when omitted")
 
-def _service(ctx: OpContext, release: str | None) -> ObjectService:
-    return ObjectService(root=ctx.data, clearance=ctx.tier.label, context_release=release)
+
+def _service(ctx: OpContext, release: str | None, dependencies: str | None = None) -> ObjectService:
+    return ObjectService(root=ctx.data, clearance=ctx.tier.label, context_release=release, dependencies=dependencies)
 
 
 def _guard(fn: Any) -> Any:
@@ -133,6 +136,7 @@ class GetObjectIn(BaseModel):
     id: str = Field(description="The object's key (e.g. a rid, a run_id, a rule id, an evidence_id)")
     release: str | None = Field(None, description="The release, for release-scoped types; for other objects, the "
                                                   "release whose assets their links reach")
+    dependencies: str | None = Field(None, description=DEPENDENCIES)
 
 
 class ObjectOut(BaseModel):
@@ -153,7 +157,7 @@ def objects_get(inp: GetObjectIn, ctx: OpContext) -> ObjectOut:
     """Open one object: its properties and every link it has (what it relies on, what it supports, its rules,
     evidence, documents, release, runs...), each with a count and a sample. Call when the user names or selects a
     thing and asks what it is or what it is connected to; follow one link with objects.links."""
-    svc = _service(ctx, inp.release)
+    svc = _service(ctx, inp.release, inp.dependencies)
     return ObjectOut(**_guard(lambda: svc.get(Ref(inp.type, inp.id, inp.release))))
 
 
@@ -163,6 +167,7 @@ class LinksIn(BaseModel):
     link: str = Field(description="A link type id from the object's links (objects.get) or objects.types")
     direction: Literal["forward", "reverse"] = "forward"
     release: str | None = None
+    dependencies: str | None = Field(None, description=DEPENDENCIES)
     limit: int = Field(50, ge=1, le=200)
     offset: int = Field(0, ge=0)
 
@@ -182,7 +187,7 @@ def objects_links(inp: LinksIn, ctx: OpContext) -> LinkedOut:
     """The objects at the other end of one link of an object, paged, with the link's own values where it has them
     (a dependency's probability p, rule and distance). Call to list, e.g., the substations a mobile site may rely on,
     or every rule citing a piece of evidence."""
-    svc = _service(ctx, inp.release)
+    svc = _service(ctx, inp.release, inp.dependencies)
     out = _guard(lambda: svc.links(Ref(inp.type, inp.id, inp.release), inp.link, inp.direction, inp.limit,
                                    inp.offset))
     return LinkedOut(**out)

@@ -22,6 +22,7 @@ export const TYPES: Record<string, { icon: IconName; plural: string; family: Fam
   release: { icon: "box", plural: "Releases", family: "data", color: "#9881f3" },
   source: { icon: "database", plural: "Sources", family: "data", color: "#147eb3" },
   rule: { icon: "function", plural: "Rules", family: "knowledge", color: "#b04fb0" },
+  dependency_source: { icon: "flow-branch", plural: "Link sources", family: "knowledge", color: "#d13913" },
   assumption: { icon: "help", plural: "Assumptions", family: "knowledge", color: "#946638" },
   evidence: { icon: "citation", plural: "Evidence", family: "knowledge", color: "#29a634" },
   document: { icon: "document", plural: "Documents", family: "knowledge", color: "#1c6e42" },
@@ -55,6 +56,8 @@ const PROPERTY_LABELS: Record<string, string> = {
   outputs_tier: "Results clearance",
   docs_url: "Documentation",
   doc_id: "Document",
+  problem: "Cannot be used",
+  rule_ids: "Rules used",
 };
 
 export function propertyLabel(name: string): string {

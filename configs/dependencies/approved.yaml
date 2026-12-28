@@ -1,0 +1,9 @@
+# The dependency source shown first: links stated in documents, and the approved rules for every other asset (ADR-0012).
+# Other sources sit beside this file (in git) or in data/imports/dependencies/ (this computer only); see README.md here.
+title: Approved links and rules
+description: Links stated in documents, and for every other asset what the approved rules infer from distance.
+default: true
+model: known_links
+params:
+  links: knowledge/dependency_links.yaml
+  rules: knowledge/dependency_rules.yaml

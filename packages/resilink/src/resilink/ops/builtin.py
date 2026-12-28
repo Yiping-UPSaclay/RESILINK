@@ -11,12 +11,19 @@ import pandas as pd
 from pydantic import BaseModel, Field
 
 from resilink.cascade.explain import explain
-from resilink.dependencies.model import DependencySet
 from resilink.domain.config import ExperimentConfig
 from resilink.domain.vocab import Tier
 from resilink.engine.compose import CompositionError, compose
 from resilink.etl.staging import list_staged
-from resilink.experiments.runner import compute_run_id, estimate, get_release, run_experiment
+from resilink.experiments.dependency_sources import DependencySource, get_source, links_tier, list_sources
+from resilink.experiments.runner import (
+    OutputTierError,
+    check_tier,
+    compute_run_id,
+    estimate,
+    get_release,
+    run_experiment,
+)
 from resilink.hazards.exposure import compute_exposure
 from resilink.io.hashing import stable_hash
 from resilink.io.paths import load_yaml
@@ -26,21 +33,21 @@ from resilink.knowledge.corpus import quote_found
 from resilink.knowledge.evidence import RULES_FILE, convert, cross_checks, fit_prior, load_ledger
 from resilink.knowledge.evidence import check as check_knowledge
 from resilink.knowledge.store import KnowledgeStore, ValueRef
-from resilink.network.compiled import CompiledNetwork
-from resilink.objects.data import compiled_network, dependency_set
+from resilink.objects.data import compiled_network, dependency_frame
 from resilink.ops.registry import OpContext, OpDenied, SideEffect, op
 from resilink.views import ViewSpec, required_tier, validate_view
 
 SYNTHETIC_TERRITORIES = {"synthetic"}
+DEPENDENCIES = "Where the links between systems come from: an id from network.dependency_sources; the approved ones when omitted"
 
 
 # ------------------------------------------------------------------------------------------- helpers
-def _network(release_id: str, data: str | None) -> CompiledNetwork:
-    return compiled_network(release_id, data or "")
-
-
-def _depset(release_id: str, data: str | None) -> DependencySet:
-    return dependency_set(release_id, data or "")
+def _links(ctx: OpContext, release_id: str, source_id: str | None) -> tuple[DependencySource, pd.DataFrame]:
+    """A dependency source the caller may see, and its links on a release."""
+    source = get_source(source_id, ctx.data)
+    if ctx.tier < Tier.parse(source.tier):
+        raise OpDenied(f"the links of '{source.id}' need '{source.tier}' clearance (principal has '{ctx.tier.label}')")
+    return source, dependency_frame(release_id, _data(ctx) or "", source.id)
 
 
 def _data(ctx: OpContext) -> str | None:
@@ -487,6 +494,7 @@ class DependenciesIn(BaseModel):
     release: str = "synthetic-2026.11.0"
     rid: str
     direction: Literal["supporters", "dependents"] = "supporters"
+    dependencies: str | None = Field(None, description=DEPENDENCIES)
 
 
 class DependencyEdge(BaseModel):
@@ -497,26 +505,124 @@ class DependencyEdge(BaseModel):
     mechanism: str
     rule_id: str
     group_mode: str
+    basis: str = Field("rule", description="known: stated by somebody; rule: inferred from a rule")
 
 
 class DependenciesOut(BaseModel):
     rid: str
     direction: str
+    source: str = Field(description="The dependency source these links come from")
     model: str
     edges: list[DependencyEdge]
 
 
 @op("network.dependencies_of", side_effect=SideEffect.READ, min_tier="internal", cost_hint="ms")
 def dependencies_of(inp: DependenciesIn, ctx: OpContext) -> DependenciesOut:
-    """Return the inferred cross-infrastructure dependencies of an asset with probabilities: its supporters
-    (what it relies on) or its dependents (what relies on it). Call when the user asks what an asset depends on
-    or what would be affected if it failed."""
-    net = _network(inp.release, _data(ctx))
-    df = _depset(inp.release, _data(ctx)).to_frame(net)
+    """Return the cross-infrastructure dependencies of an asset with probabilities: its supporters (what it relies
+    on) or its dependents (what relies on it), under the approved links and rules or another dependency source. Call
+    when the user asks what an asset depends on or what would be affected if it failed."""
+    source, df = _links(ctx, inp.release, inp.dependencies)
     key = "dependent_rid" if inp.direction == "supporters" else "supporter_rid"
     sel = df[df[key] == inp.rid].sort_values("p", ascending=False)
-    edges = [DependencyEdge(**{k: r[k] for k in DependencyEdge.model_fields}) for r in _records(sel)]
-    return DependenciesOut(rid=inp.rid, direction=inp.direction, model="proximity_softmax@1.0.0", edges=edges)
+    edges = [DependencyEdge(**{k: r[k] for k in DependencyEdge.model_fields if k in r}) for r in _records(sel)]
+    model = str(df["model"].iloc[0]) if len(df) else source.model
+    return DependenciesOut(rid=inp.rid, direction=inp.direction, source=source.id, model=model, edges=edges)
+
+
+class DependencySourcesIn(BaseModel):
+    release: str = Field("synthetic-2026.11.0", description="Only the sources that can be used on this release")
+
+
+class DependencySourceInfo(BaseModel):
+    id: str = Field(description="Give it as `dependencies` to other ops")
+    title: str
+    kind: str = Field(description="rules, links, links and rules, model, or run (the links a stored run used)")
+    description: str
+    default: bool
+    model: str
+    tier: str
+    problem: str | None = Field(None, description="Why it cannot be used")
+    component: dict[str, Any] | None = Field(None, description="What to write under components.dependency of an "
+                                                               "experiment to use the same links")
+
+
+class DependencySourcesOut(BaseModel):
+    sources: list[DependencySourceInfo]
+    hidden: int = Field(description="Sources that need a higher clearance")
+
+
+@op("network.dependency_sources", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
+def dependency_sources(inp: DependencySourcesIn, ctx: OpContext) -> DependencySourcesOut:
+    """List where the links between systems can come from: the approved links and rules, any imported rules file or
+    list of links, every installed dependency model, and the links each stored run used. Call before comparing
+    dependency assumptions, when the user asks which method or file the links come from, or to build an experiment
+    with other links (copy `component`)."""
+    seen = list_sources(ctx.data, inp.release)
+    mine = [s for s in seen if Tier.parse(s.tier) <= ctx.tier]
+    return DependencySourcesOut(hidden=len(seen) - len(mine), sources=[
+        DependencySourceInfo(id=s.id, title=s.title, kind=s.kind, description=s.description, default=s.default,
+                             model=s.model, tier=s.tier, problem=s.problem,
+                             component=s.component.model_dump(exclude_none=True) if s.component else None) for s in mine])
+
+
+class CompareDependenciesIn(BaseModel):
+    release: str = "synthetic-2026.11.0"
+    a: str | None = Field(None, description="A dependency source id; the default source when omitted")
+    b: str = Field(description="The dependency source to compare with it")
+
+
+class DependencyDifference(BaseModel):
+    dependent: str
+    supporter: str
+    mechanism: str
+    links_a: int
+    links_b: int
+    dependents_a: int = Field(description="Assets with at least one such link in a")
+    dependents_b: int
+    same: int = Field(description="Links in both with the same probability (within 0.5 points)")
+    changed: int = Field(description="Links in both with another probability")
+    only_a: int
+    only_b: int
+
+
+class CompareDependenciesOut(BaseModel):
+    a: str
+    b: str
+    rows: list[DependencyDifference]
+    total: DependencyDifference
+    other_first_choice: int = Field(description="Assets whose most likely supporter differs, among those linked in both")
+
+
+@op("network.compare_dependencies", side_effect=SideEffect.READ, min_tier="internal", cost_hint="s")
+def compare_dependencies(inp: CompareDependenciesIn, ctx: OpContext) -> CompareDependenciesOut:
+    """Count how two dependency sources differ on a release: links only one of them has, links with another
+    probability, and assets whose most likely supporter changes. Call to judge whether the choice of rules, model or
+    imported links matters before running a campaign with each."""
+    (sa, fa), (sb, fb) = _links(ctx, inp.release, inp.a), _links(ctx, inp.release, inp.b)
+    key = ["dependent_rid", "supporter_rid", "mechanism"]
+    a, b = (f.groupby(key, as_index=False)["p"].max() for f in (fa, fb))
+    both = a.merge(b, on=key, how="outer", suffixes=("_a", "_b"))
+    for end in ("dependent", "supporter"):
+        both[end] = both[f"{end}_rid"].str.split(":").str[0]
+
+    def count(g: pd.DataFrame, dependent: str, supporter: str, mechanism: str) -> DependencyDifference:
+        in_a, in_b = g["p_a"].notna(), g["p_b"].notna()
+        near = (g["p_a"] - g["p_b"]).abs() <= 0.005
+        return DependencyDifference(
+            dependent=dependent, supporter=supporter, mechanism=mechanism, links_a=int(in_a.sum()), links_b=int(in_b.sum()),
+            dependents_a=g.loc[in_a, "dependent_rid"].nunique(), dependents_b=g.loc[in_b, "dependent_rid"].nunique(),
+            same=int((in_a & in_b & near).sum()), changed=int((in_a & in_b & ~near).sum()),
+            only_a=int((in_a & ~in_b).sum()), only_b=int((in_b & ~in_a).sum()))
+
+    def first(f: pd.DataFrame) -> pd.Series:
+        best = f.sort_values(["p", "supporter_rid"], ascending=[False, True]).drop_duplicates(["dependent_rid", "mechanism"])
+        return best.set_index(["dependent_rid", "mechanism"])["supporter_rid"]
+
+    chosen = pd.concat([first(a), first(b)], axis=1, join="inner")
+    return CompareDependenciesOut(
+        a=sa.id, b=sb.id, total=count(both, "all", "all", "all"),
+        rows=[count(g, *map(str, k)) for k, g in both.groupby(["dependent", "supporter", "mechanism"])],
+        other_first_choice=int((chosen.iloc[:, 0] != chosen.iloc[:, 1]).sum()))
 
 
 # ------------------------------------------------------------------------------------------- hazards
@@ -587,7 +693,8 @@ def validate_experiment(inp: ExperimentIn, ctx: OpContext) -> ValidateOut:
     try:
         release = get_release(cfg.release, ctx.data)
         composition = compose(cfg)  # every model resolves, versions match, parameters and files are valid
-    except (FileNotFoundError, CompositionError) as exc:
+        check_tier(cfg, ctx.data)
+    except (FileNotFoundError, CompositionError, OutputTierError) as exc:
         return ValidateOut(valid=False, run_id=None, already_computed=False, cascade_simulations=0,
                            estimated_seconds=0, within_quota=False, errors=[str(exc)])
     est = estimate(cfg, _store(ctx))
@@ -609,6 +716,9 @@ def submit_experiment(inp: ExperimentIn, ctx: OpContext) -> SubmitOut:
     """Run (or fetch from cache) a Monte Carlo experiment. Deterministic and content-addressed: identical
     configs return the same run_id. Call only after experiments.validate and within quota."""
     cfg = inp.config
+    if (needed := links_tier(cfg, ctx.data)) > ctx.tier:
+        raise OpDenied(f"the dependency links of this experiment need '{needed.label}' clearance "
+                       f"(principal has '{ctx.tier.label}')")
     est = estimate(cfg)
     if est["cascade_simulations"] > ctx.max_cascade_simulations:
         raise OpDenied(f"{est['cascade_simulations']} simulations exceed quota {ctx.max_cascade_simulations}")
@@ -715,7 +825,7 @@ def trace_explain(inp: ExplainIn, ctx: OpContext) -> ExplainOut:
     if sample is None:
         return ExplainOut(run_id=inp.run_id, scenario_id=inp.scenario_id, sample=None,
                           steps=[{"rid": inp.rid, "cause": "functional", "detail": "did not fail in any kept sample"}])
-    net = _network(release_id, _data(ctx))
+    net = compiled_network(release_id, _data(ctx) or "")
     steps = explain(net, tr[tr["sample"] == sample], dmg[dmg["sample"] == sample], inp.rid)
     return ExplainOut(run_id=inp.run_id, scenario_id=inp.scenario_id, sample=sample,
                       steps=[s.__dict__ for s in steps])

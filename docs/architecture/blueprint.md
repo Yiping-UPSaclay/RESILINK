@@ -358,6 +358,8 @@ def run_tool(block, session) -> dict:                       # called for EVERY t
 - **Curated knowledge in git** (`knowledge/`) is human-approved and diffable:
   - `ontology.yaml` (asset classes, dependency mechanisms, hazard and intensity types)
   - `dependency_rules.yaml` (compatibility matrix and priors, each rule linked to evidence IDs)
+  - `dependency_links.yaml` (links that a document states about one asset, with the quote; they replace what the rules
+    would infer for it, ADR-0012)
   - `evidence/accepted/*.yaml`, plus `assumptions.yaml` (generated from accepted evidence + rationale)
 
   **Git is the approval ledger:** agent proposals become branches or PRs (or Review-queue items that a human exports to a PR).
@@ -673,8 +675,8 @@ data/releases/bdr/2027.01.0/                      # as built in D6 (one file per
   hazard_scenarios.parquet · hazard_footprints.parquet                                (public)
 ```
 
-Dependencies are not stored: the dependency model of an experiment infers them from node classes and positions
-(ADR-0008). Planned additions: `exposure`, `lineage` (from the second release on), partitioning by layer if a
+Dependencies are not stored in a release: they come from a *dependency source*, chosen per experiment and in the
+workspace (ADR-0012): approved rules, a file of rules or links, any installed model, or the links of a past run. Planned additions: `exposure`, `lineage` (from the second release on), partitioning by layer if a
 territory outgrows single files. `resilink etl release --version <v>` builds, gates and publishes; the QA report is
 also written to `data/qa/<release id>.json`.
 
@@ -1773,7 +1775,8 @@ FastAPI's in-process `BackgroundTasks` are unsuitable for heavy work ✔, so job
 ### 9.3 The workspace (React)
 
 **Built (ADR-0011, UI3).** `uv run resilink-web` opens one screen: kinds of objects, explorer, map / graph / table,
-object panel, and a search across everything. One selection drives every panel, and the address holds the view.
+object panel, and a search across everything. One selection drives every panel, and the address holds the view. A
+**Links from** button says where the links between systems come from (ADR-0012).
 - `apps/api`: FastAPI on 127.0.0.1, read operations only, at most internal data; it also serves the PMTiles files.
 - `apps/web`: React, TypeScript, Vite, Blueprint, MapLibre, `pmtiles`, Cytoscape, TanStack Query. Browser tests in
   `apps/web/e2e/`.
