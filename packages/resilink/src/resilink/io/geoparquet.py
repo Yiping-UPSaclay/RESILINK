@@ -11,6 +11,8 @@ from pathlib import Path
 import geopandas as gpd
 import numpy as np
 import pandas as pd
+import pyarrow.parquet as pq
+from pyproj import Transformer
 
 from resilink.domain.schemas import CANONICAL_CRS
 
@@ -98,6 +100,17 @@ def write_table(df: pd.DataFrame, path: str | Path) -> Path:
 
 def read_canonical(path: str | Path, columns: list[str] | None = None) -> gpd.GeoDataFrame:
     return gpd.read_parquet(path, columns=columns)
+
+
+def read_extents(path: str | Path, key: str) -> pd.DataFrame:
+    """West, south, east, north (WGS84) of all the shapes with the same ``key``, from the boxes stored beside the shapes:
+    the shapes of a flood map take seconds to read."""
+    stored = pq.read_table(path, columns=[key, "bbox"]).flatten().to_pandas()
+    edges = {"bbox.xmin": "min", "bbox.ymin": "min", "bbox.xmax": "max", "bbox.ymax": "max"}
+    boxes = stored.dropna().groupby(key).agg(edges)
+    to_wgs84 = Transformer.from_crs(CANONICAL_CRS, 4326, always_xy=True)
+    return pd.DataFrame([to_wgs84.transform_bounds(*b) for b in boxes.to_numpy()], index=boxes.index.astype(str),
+                        columns=["west", "south", "east", "north"], dtype=float)
 
 
 def read_table(path: str | Path, columns: list[str] | None = None) -> pd.DataFrame:

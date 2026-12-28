@@ -94,7 +94,8 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - **New kind of thing** (ADR-0010, UI v2 ontology-first) → an object type in `knowledge/ontology.yaml` (`object_types`:
   data binding, key, title, properties, search, filters, tier; `class_property` and `place_property` title the objects
   that have no name, with the short names in `class_labels`) and its links (`link_types`: key, keys or a resolver;
-  `lineage: true` for provenance), plus a reader in `resilink.objects.data` if the binding is new. The Explorer, Object
+  `lineage: true` for provenance; `shapes` names the table holding the shapes of objects whose own
+  table has none), plus a reader in `resilink.objects.data` if the binding is new. The Explorer, Object
   and Lineage pages and the `objects.*` / `lineage.graph` ops show it with no new page; acceptance in
   `tests/acceptance/test_adr0010.py`.
 - **New screen** → in the workspace (`apps/web/src/`, ADR-0011): data only through `callOp` (`api.ts`, `queries.ts`), what

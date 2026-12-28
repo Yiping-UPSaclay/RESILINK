@@ -36,6 +36,13 @@ sensitivity, interventions) would otherwise be built twice, so the application c
    - A dependency is drawn the same way on the map and in the graph: from the asset that supports to the one that
      relies on it, from the colour of the first system to that of the second, with an arrow at the end, thicker when
      more likely. On the map it is a curve, to tell it from mapped lines. Blue means selected, nothing else.
+   - Choosing in a filter list never hides the list's other choices. Each value shows how many objects it would give
+     with the words and the *other* filters, so several can be chosen; one that would give none is greyed. The operation
+     `objects.search` counts them.
+   - Hazards are what can hit the networks, and a run says what each one breaks. Those listed are drawn as their shapes:
+     past fires as burnt areas, one flood by its depth, several floods by how often they happen (their depths would hide
+     each other). While results are shown the flood maps wait, and the map says so. An open flood or fire leads to its
+     simulated results in one click.
    - It holds no lab logic and computes no lab number (I1). It shows what the operations return.
    - It draws every object type from the ontology, so a new type needs no new screen (ADR-0010).
 3. **`apps/api`** is a FastAPI projection of the Operation Registry, started by `uv run resilink-web`.
@@ -57,12 +64,14 @@ sensitivity, interventions) would otherwise be built twice, so the application c
    the Ops console are still there. A page is retired only when the workspace does the same with the same values and
    the maintainer agrees (ADR-0003). New screens are built in the workspace.
 
-**Acceptance** (tests in `tests/acceptance/test_adr0011.py`; AC2 and AC3 run in a real browser,
+**Acceptance** (tests in `tests/acceptance/test_adr0011.py`; AC2, AC3 and AC5 run in a real browser,
 `apps/web/e2e/`).
 - AC1: the web API gives every read operation, with the same answer as the registry, and nothing that writes.
 - AC2: one selection shows in the search, the list, the graph, the table and the object panel, and the way back works.
 - AC3: pointing at an object on the map shows its main information, and a click opens it.
 - AC4 (guard): the clearance can be lowered but not raised, and requests from other sites or host names are refused.
+- AC5: choosing in a filter list leaves its other choices there, and hazards are drawn on the map and lead to who loses
+  service.
 
 **Out of scope.**
 - Scenarios and runs started from the workspace: they come with the P2b screens.

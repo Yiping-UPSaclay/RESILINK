@@ -1,7 +1,8 @@
 """Where objects come from: one frame per object type, read from the lab's stores (ADR-0010 rule 1).
 
 Every frame has the type's key as ``id``, its declared properties, ``title``, ``tier`` (the clearance a row needs)
-and, for geographic types, ``lon``/``lat`` (a representative point in WGS84, for maps). Release-scoped frames are
+and, for geographic types, ``lon``/``lat`` (a representative point in WGS84, for maps); objects whose shapes are in
+another table also have their extent (``west``, ``south``, ``east``, ``north``), and lie at its centre. Release-scoped frames are
 cached per release; the others are small and read each time, so a change in git or in the Review queue shows at once.
 """
 
@@ -20,10 +21,12 @@ import numpy as np
 import pandas as pd
 
 from resilink.hazards.naming import scenario_title
+from resilink.io import geoparquet as gpq
 from resilink.io.paths import resolve
 from resilink.objects.model import ONTOLOGY_FILE, ObjectType, load_ontology
 
 SYNTHETIC_PREFIX = "synthetic"
+EXTENT = ["west", "south", "east", "north"]
 
 
 def _data(root: Path | None) -> str:
@@ -61,7 +64,7 @@ def _finish(df: pd.DataFrame, t: ObjectType, tier: str) -> pd.DataFrame:
         df["tier"] = tier
     keep = ["id", "title", "tier", *[p for p in t.properties if p not in ("id", "title", "tier")]]
     if "lon" in df.columns:
-        keep += ["lon", "lat"]
+        keep += ["lon", "lat", *[c for c in EXTENT if c in df.columns]]
     if t.key not in keep:
         keep.append(t.key)
     return df[list(dict.fromkeys(keep))].reset_index(drop=True)
@@ -114,7 +117,21 @@ def _release_table(release_id: str, table: str, data: str) -> pd.DataFrame:
         df["lon"], df["lat"] = np.round(pts.x.to_numpy(), 6), np.round(pts.y.to_numpy(), 6)
     if table == "hazard_scenarios":
         df["name"] = [scenario_title(r) for r in df.to_dict("records")]
+        if "set_kind" in df.columns:  # a past event has a weight in the average year, not a return period
+            df["return_period_y"] = df["return_period_y"].where(df["set_kind"] != "event_catalogue")
     return pd.DataFrame(df)
+
+
+def _placed(df: pd.DataFrame, t: ObjectType, release_id: str, data: str) -> pd.DataFrame:
+    """The objects with their extent and its centre, from the table that holds their shapes."""
+    from resilink.experiments.runner import get_release
+
+    rel = get_release(release_id, Path(data) if data else None)
+    if t.shapes is None or not rel.has(t.shapes.table):
+        return df
+    extents = gpq.read_extents(rel.root / rel.manifest.tables[t.shapes.table].path, t.shapes.key).round(6)
+    df = df.join(extents, on=t.key)
+    return df.assign(lon=((df["west"] + df["east"]) / 2).round(6), lat=((df["south"] + df["north"]) / 2).round(6))
 
 
 def _releases(root: Path | None) -> pd.DataFrame:
@@ -301,6 +318,7 @@ def _release_frame(type_json: str, release_id: str, data: str, ontology_mtime: f
     else:
         for column, value in t.source.where.items():
             df = df[df[column] == value]
+        df = _placed(df, t, release_id, data)
     return _finish(df, t, scoped_tier(t, release_id))
 
 

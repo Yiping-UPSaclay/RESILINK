@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Brief, DependencySource, LabObject, ObjectLink } from "./api";
 import { Difference, Known, useSourceInUse } from "./LinksFrom";
 import { formatValue, inOrder, percent, propertyLabel, SYSTEMS, typeInfo } from "./labels";
-import { useLinked, useObject, useOntology, usePlaceResults, useShown, useSources } from "./queries";
+import { useLinked, useObject, useOntology, usePlaceResults, useRunOf, useShown, useSources } from "./queries";
 import { measured } from "./results";
 import { refKey, useWorkspace, type Exploration, type View } from "./store";
 
@@ -52,7 +52,7 @@ function Links({ obj, link }: { obj: LabObject; link: ObjectLink }) {
 const STARTS: { text: string; icon: "cell-tower" | "offline" | "warning-sign" | "play" | "flow-branch"; go: Partial<Exploration>; view: View }[] = [
   { text: "Mobile sites on the map", icon: "cell-tower", go: { type: "asset", query: "", filters: { class: ["mobile_site"] } }, view: "map" },
   { text: "Primary substations", icon: "offline", go: { type: "asset", query: "", filters: { class: ["sub_primary"] } }, view: "map" },
-  { text: "Flood scenarios and past fires", icon: "warning-sign", go: { type: "hazard_scenario", query: "", filters: {} }, view: "table" },
+  { text: "Flood scenarios and past fires", icon: "warning-sign", go: { type: "hazard_scenario", query: "", filters: {} }, view: "map" },
   { text: "Risk runs", icon: "play", go: { type: "run", query: "", filters: {} }, view: "table" },
   { text: "Who relies on whom: rules, files, models", icon: "flow-branch", go: { type: "dependency_source", query: "", filters: {} }, view: "table" },
 ];
@@ -124,10 +124,11 @@ function SystemHere({ system, code }: { system: string; code: string }) {
   );
 }
 
-/** Puts a run, or one of its scenarios, on the map. */
+/** Puts a run on the map, or what a run says a flood or a fire does. */
 function ShowResults({ obj }: { obj: LabObject }) {
-  const { run, showRun, showResults, setView } = useWorkspace();
-  const { data, id } = useShown();
+  const { run, showRun, showResults, select, setView } = useWorkspace();
+  const { id } = useShown();
+  const found = useRunOf(obj.type === "hazard_scenario" ? obj : null);
   if (obj.type === "run") {
     const on = run === obj.id;
     return <Button size="small" icon={on ? "tick" : "map"} active={on} text={on ? "Results shown" : "Show results"} onClick={() => {
@@ -135,11 +136,19 @@ function ShowResults({ obj }: { obj: LabObject }) {
       setView("map");
     }} />;
   }
-  if (!data?.scenarios.some((s) => s.scenario_id === obj.id) || data.release !== obj.release) return null;
-  return <Button size="small" icon={id === obj.id ? "tick" : "map"} active={id === obj.id} text={id === obj.id ? "Results shown" : "Show results"} onClick={() => {
-    showResults({ scenario: obj.id });
-    setView("map");
-  }} />;
+  const on = found.run === run && id === obj.id;
+  const elsewhere = !!found.run && found.release !== obj.release;
+  return (
+    <Tooltip placement="bottom" content={!found.run && !found.isPending ? "No run has simulated it yet"
+      : `Who loses service when this happens, as simulated${elsewhere ? ` on ${found.release}: the whole screen moves to that data` : ""}`}>
+      <Button size="small" icon={on ? "tick" : "play"} active={on} disabled={!found.run} text={on ? "Results shown" : "Show results"} onClick={() => {
+        if (found.run !== run) showRun(found.run, found.release);
+        if (elsewhere) select({ type: obj.type, id: obj.id, release: found.release });
+        showResults({ scenario: obj.id });
+        setView("map");
+      }} />
+    </Tooltip>
+  );
 }
 
 export function ObjectPanel() {

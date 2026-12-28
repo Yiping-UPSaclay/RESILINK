@@ -69,7 +69,9 @@ class ObjectSetOut(BaseModel):
     release: str | None
     total: int
     objects: list[dict[str, Any]]
-    facets: dict[str, list[dict[str, Any]]] = Field(description="Counts per value of each filter property")
+    facets: dict[str, list[dict[str, Any]]] = Field(
+        description="For each filter property its values, with how many objects each would give: the words and the other "
+                    "filters are applied, not the property's own, so these are the choices, not the set returned")
 
 
 @op("objects.search", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")

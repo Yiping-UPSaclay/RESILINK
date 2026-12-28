@@ -17,11 +17,12 @@ import numpy as np
 import pandas as pd
 
 from resilink.experiments.dependency_sources import get_source
-from resilink.objects.data import dependency_frame, fold, frame, matches
+from resilink.objects.data import EXTENT, dependency_frame, fold, frame, matches
 from resilink.objects.model import LinkType, ObjectType, Ontology, load_ontology
 
 TIERS = {"public": 0, "internal": 1, "restricted": 2}
 SUMMARY_PROPERTIES = 6
+FACET_VALUES = 15  # values listed per filter; a filter with no more than that always lists them all
 Direction = Literal["forward", "reverse"]
 
 
@@ -59,8 +60,12 @@ def clean(v: Any) -> Any:
 
 def as_text(s: pd.Series) -> pd.Series:
     """Values compared as text, the same way for filters and facets (missing values are empty)."""
+    if s.dtype == object and pd.api.types.infer_dtype(s, skipna=True) == "string":
+        return s.where(s.notna(), "")
     if s.dtype == object:  # lists, mixed values: one by one
         return s.map(lambda x: "" if clean(x) is None else str(clean(x)))
+    if s.dtype.kind == "f" and (s.dropna() % 1 == 0).all():  # years, with some missing: '2026', not '2026.0'
+        s = s.astype("Int64")
     return s.astype(str).where(s.notna(), "")
 
 
@@ -119,11 +124,32 @@ class ObjectService:
                filters: dict[str, list[str]] | None = None, limit: int = 50, offset: int = 0,
                with_geometry: bool = False) -> dict[str, Any]:
         t, df = self._select(type_id, release, query, filters)
-        facets = {p: [{"value": v, "count": int(n)} for v, n in as_text(df[p]).value_counts().head(15).items()]
-                  for p in t.filters}
+        facets = self._facets(t, release, query, filters or {})
         page = df.iloc[offset:offset + limit]
         return {"type": type_id, "release": release if t.scope == "release" else None, "total": len(df),
                 "objects": self._brief(type_id, page, release, geometry=with_geometry), "facets": facets}
+
+    def _facets(self, t: ObjectType, release: str | None, query: str,
+                filters: dict[str, list[str]]) -> dict[str, list[dict[str, Any]]]:
+        """For each filter its values, most frequent first, with how many objects each would give: the words and the
+        *other* filters apply, not its own, so that choosing 'Electricity' leaves 'Gas' there to choose as well. A
+        short list keeps the values that would give none; a chosen value is always listed."""
+        every = {p: as_text(self.frame(t.id, release)[p]) for p in t.filters}
+        _, found = self._select(t.id, release, query, None)
+        text = {p: every[p].loc[found.index] for p in t.filters}
+        keeps = {p: text[p].isin([str(v) for v in values]) for p, values in filters.items() if values}
+        out = {}
+        for p in t.filters:
+            others = np.ones(len(found), dtype=bool)
+            for q, keep in keeps.items():
+                if q != p:
+                    others &= keep.to_numpy(dtype=bool)
+            counts = text[p][others].value_counts()
+            known = every[p].value_counts().index
+            short = known if len(known) <= FACET_VALUES else []
+            listed = list(dict.fromkeys([*counts.index[:FACET_VALUES], *map(str, filters.get(p, [])), *short]))
+            out[p] = [{"value": v, "count": int(counts.get(v, 0))} for v in listed]
+        return out
 
     def _select(self, type_id: str, release: str | None, query: str,
                 filters: dict[str, list[str]] | None) -> tuple[ObjectType, pd.DataFrame]:
@@ -151,8 +177,10 @@ class ObjectService:
         page = placed.iloc[np.linspace(0, len(placed) - 1, limit).astype(int)] if len(placed) > limit else placed
         core = placed[placed["in_core"].eq(True)] if "in_core" in placed and not query and not filters else placed
         framed = core if len(core) else placed
-        bounds = [float(f(framed[c])) for f, c in ((min, "lon"), (min, "lat"), (max, "lon"), (max, "lat"))] if len(framed) else None
-        group = as_text(page["layer"]).tolist() if "layer" in page.columns else [""] * len(page)
+        edges = EXTENT if "west" in framed.columns else ["lon", "lat", "lon", "lat"]
+        bounds = [float(f(framed[c])) for f, c in zip((min, min, max, max), edges, strict=True)] if len(framed) else None
+        coloured = next((c for c in ("layer", "hazard") if c in page.columns), None)
+        group = as_text(page[coloured]).tolist() if coloured else [""] * len(page)
         return {"type": type_id, "release": release, "total": len(df), "shown": len(page), "bounds": bounds,
                 "ids": page["id"].tolist(), "titles": page["title"].tolist(), "groups": group,
                 "lon": page["lon"].tolist() if len(page) else [], "lat": page["lat"].tolist() if len(page) else []}
@@ -205,6 +233,8 @@ class ObjectService:
                 entry.update(count=None, hidden=str(exc), sample=[])
             links.append(entry)
         geo = {"lon": clean(rec.get("lon")), "lat": clean(rec.get("lat"))} if t.geometry and "lon" in rec else None
+        if geo and clean(rec.get("west")) is not None:
+            geo["bounds"] = [clean(rec[c]) for c in EXTENT]
         return {"type": ref.type, "label": t.label, "id": ref.id, "release": ref.release, "title": rec["title"],
                 "tier": rec["tier"], "description": t.description,
                 "properties": {p: clean(rec.get(p)) for p in t.properties}, "geometry": geo, "links": links}

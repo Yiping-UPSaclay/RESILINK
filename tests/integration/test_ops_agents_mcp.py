@@ -233,7 +233,7 @@ def test_object_ops_open_an_asset_follow_its_links_and_trace_lineage(small_run, 
     sites = call("objects.search", {"type": "asset", "release": rel, "filters": {"class": ["mobile_site"]},
                                     "with_geometry": True}, human).output
     assert sites.total and all(o["summary"]["class"] == "mobile_site" for o in sites.objects)
-    assert sites.objects[0]["lon"] is not None and {f["value"] for f in sites.facets["class"]} == {"mobile_site"}
+    assert sites.objects[0]["lon"] is not None and {f["value"] for f in sites.facets["layer"] if f["count"]} == {"telecom"}
     site = call("objects.get", {"type": "asset", "id": sites.objects[0]["id"], "release": rel}, human).output
     links = {(lk["link"], lk["direction"]): lk for lk in site.links}
     supporters = call("objects.links", {"type": "asset", "id": site.id, "release": rel, "link": "relies_on"},

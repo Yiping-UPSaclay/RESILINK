@@ -1,6 +1,6 @@
 """Acceptance criteria of ADR-0011 (the workspace and its local web API), as executable tests.
 
-AC2 and AC3 run apps/web/e2e in a real browser. They need the pages' packages (`npm ci` in apps/web); without them
+AC2, AC3 and AC5 run apps/web/e2e in a real browser. They need the pages' packages (`npm ci` in apps/web); without them
 they are skipped, and CI's `workspace` job runs the same browser tests.
 """
 
@@ -46,7 +46,7 @@ def test_ac1_the_web_api_gives_the_read_operations_and_only_them(client):
 
 @pytest.mark.acceptance("ADR-0011/AC2")
 def test_ac2_one_selection_shows_in_every_panel(browser):
-    mine = {t: s for t, s in browser.items() if not t.startswith(("AC3", "ADR-"))}
+    mine = {t: s for t, s in browser.items() if not t.startswith(("AC3", "AC5", "ADR-"))}
     assert mine == dict.fromkeys(mine, "expected")
     assert any(t.startswith("AC2") for t in browser)
 
@@ -67,3 +67,8 @@ def test_ac4_clearance_is_never_raised_and_other_sites_are_refused(client):
     assert post(client, "objects.types", {}, Origin=BASE).status_code == 200
     assert post(client, "objects.types", {}, Origin="https://example.org").status_code == 403
     assert post(client, "objects.types", {}, Host="evil.example").status_code == 400  # DNS rebinding
+
+
+@pytest.mark.acceptance("ADR-0011/AC5")
+def test_ac5_a_list_keeps_its_choices_and_hazards_are_on_the_map(browser):
+    assert [s for t, s in browser.items() if t.startswith("AC5")] == ["expected"] * 2

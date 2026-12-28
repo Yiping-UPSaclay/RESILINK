@@ -93,6 +93,8 @@ if right is not None:
                        "selected in the table is ringed.")
 facet = next((p for p in t["filters"] if base.facets.get(p)), None)
 if facet:
-    counts = pd.DataFrame(res.facets[facet]).rename(columns={"value": facet})
+    chosen = filters.get(facet)  # the facets are the choices: keep those of the set
+    counts = pd.DataFrame([f for f in res.facets[facet] if f["count"] and (not chosen or f["value"] in chosen)],
+                          columns=["value", "count"]).rename(columns={"value": facet})
     st.markdown(f"**By {facet.replace('_', ' ')}** (all {res.total:,} objects)")
     st.bar_chart(counts, x=facet, y="count", horizontal=True, height=min(60 + 26 * len(counts), 420))

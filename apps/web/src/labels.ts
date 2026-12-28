@@ -2,6 +2,7 @@
 // Okabe-Ito, colour-blind safe.
 import type { IconName } from "@blueprintjs/icons";
 import type { Ontology, Value } from "./api";
+import { BURNT } from "./hazards";
 
 export const SYSTEMS: Record<string, { label: string; color: string }> = {
   elec: { label: "Electricity", color: "#e69f00" },
@@ -10,6 +11,14 @@ export const SYSTEMS: Record<string, { label: string; color: string }> = {
   facility: { label: "Facilities", color: "#787878" },
 };
 export const NEUTRAL = "#738091";
+
+export const HAZARDS: Record<string, { label: string; plural: string; color: string }> = {
+  flood: { label: "Flood", plural: "Floods", color: "#2171b5" },
+  wildfire: { label: "Wildfire", plural: "Wildfires", color: BURNT.light },
+};
+/** The colour of an object: that of its system or its hazard. */
+export const colorOf = (group: unknown, otherwise = NEUTRAL): string =>
+  SYSTEMS[String(group)]?.color ?? HAZARDS[String(group)]?.color ?? otherwise;
 
 export type Family = "infrastructure" | "knowledge" | "data";
 
@@ -52,6 +61,13 @@ const PROPERTY_LABELS: Record<string, string> = {
   dst_rid: "To",
   return_period_y: "Return period",
   annual_rate: "Yearly rate",
+  set_id: "Hazard map",
+  set_kind: "Kind of event",
+  season: "Year",
+  im_type: "What it gives",
+  generator: "Prepared by",
+  fire_start: "Started",
+  fire_end: "Ended",
   area_ha: "Burnt area",
   elapsed_s: "Computing time",
   distance_m: "Distance",
@@ -65,6 +81,20 @@ const PROPERTY_LABELS: Record<string, string> = {
   problem: "Cannot be used",
   rule_ids: "Rules used",
 };
+
+/** Codes of the lab's hazard tables, as people say them. */
+const VALUE_LABELS: Record<string, Record<string, string>> = {
+  hazard: Object.fromEntries(Object.entries(HAZARDS).map(([k, v]) => [k, v.label])),
+  set_id: {
+    tri2020_river: "River floods (TRI 2020)", tri2020_river_cc: "River floods, future climate",
+    tri2020_sea: "Sea floods (TRI 2020)", tri2020_sea_cc: "Sea floods, future climate",
+    effis_burnt_areas: "Past fires (EFFIS)",
+  },
+  set_kind: { return_periods: "By return period", event_catalogue: "Past event" },
+  im_type: { depth_m: "Water depth", burnt: "Burnt area" },
+};
+/** Filters whose values have an order of their own, the latest first; the others go by number of objects. */
+export const LATEST_FIRST = new Set(["season"]);
 
 export function propertyLabel(name: string): string {
   const known = PROPERTY_LABELS[name];
@@ -92,6 +122,8 @@ export function formatValue(name: string, value: Value | undefined, classLabels:
   if (Array.isArray(value)) return value.join(", ");
   if (typeof value === "boolean" || value === "True" || value === "False")
     return value === true || value === "True" ? "Yes" : "No";
+  if (VALUE_LABELS[name]) return VALUE_LABELS[name][String(value)] ?? String(value).replaceAll("_", " ");
+  if (name === "season") return String(value);
   if (name === "layer") return SYSTEMS[String(value)]?.label ?? String(value);
   if (name === "class") return classLabels[String(value)] ?? String(value).replaceAll("_", " ");
   if (typeof value === "number") {

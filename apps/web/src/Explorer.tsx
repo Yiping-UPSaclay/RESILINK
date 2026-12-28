@@ -1,7 +1,7 @@
 import { Button, Callout, Checkbox, InputGroup, NonIdealState, NonIdealStateIconSize, Spinner, Tag } from "@blueprintjs/core";
 import { useEffect, useRef, useState } from "react";
 import type { Brief } from "./api";
-import { formatValue, propertyLabel, SYSTEMS, typeInfo } from "./labels";
+import { colorOf, formatValue, LATEST_FIRST, propertyLabel, typeInfo } from "./labels";
 import { useObjectSet, useOntology } from "./queries";
 import { refKey, sameRef, useWorkspace } from "./store";
 
@@ -15,10 +15,10 @@ function Filter({ property, values, startOpen }: {
   const chosen = filters[property] ?? [];
   const [open, setOpen] = useState(startOpen);
   const [all, setAll] = useState(false);
-  const listed = values.filter((v) => v.value !== "");
-  const gone = chosen.filter((c) => !listed.some((v) => v.value === c)).map((value) => ({ value, count: 0 }));
-  const shown = all ? [...gone, ...listed] : [...gone, ...listed].slice(0, 5);
-  if (listed.length + gone.length < 1) return null;
+  const listed = values.filter((v) => v.value !== ""); // every choice stays, with what it would give
+  if (LATEST_FIRST.has(property)) listed.sort((a, b) => Number(!a.count) - Number(!b.count) || b.value.localeCompare(a.value));
+  const shown = all ? listed : listed.filter((v, i) => i < 5 || chosen.includes(v.value));
+  if (!listed.length) return null;
   return (
     <section className="filter">
       <button className="filter-head" aria-expanded={open || chosen.length > 0} onClick={() => setOpen(!open)}>
@@ -29,14 +29,15 @@ function Filter({ property, values, startOpen }: {
       {(open || chosen.length > 0) && (
         <>
           {shown.map((v) => (
-            <Checkbox key={v.value} checked={chosen.includes(v.value)} onChange={() => toggleFilter(property, v.value)}>
-              {property === "layer" && <i className="dot" style={{ background: SYSTEMS[v.value]?.color }} />}
+            <Checkbox key={v.value} checked={chosen.includes(v.value)} onChange={() => toggleFilter(property, v.value)}
+              disabled={!v.count && !chosen.includes(v.value)} title={v.count ? undefined : "None with the other choices"}>
+              {(property === "layer" || property === "hazard") && <i className="dot" style={{ background: colorOf(v.value) }} />}
               <span className="filter-value">{formatValue(property, v.value, onto?.class_labels)}</span>
               <span className="count">{v.count.toLocaleString("en-GB")}</span>
             </Checkbox>
           ))}
-          {listed.length > 5 && (
-            <button className="link" onClick={() => setAll(!all)}>{all ? "Fewer" : `${listed.length - 5} more`}</button>
+          {(all ? listed.length > 5 : listed.length > shown.length) && (
+            <button className="link" onClick={() => setAll(!all)}>{all ? "Fewer" : `${listed.length - shown.length} more`}</button>
           )}
         </>
       )}
@@ -53,7 +54,8 @@ function Row({ o }: { o: Brief }) {
     if (on) self.current?.scrollIntoView({ block: "nearest" });
   }, [on]);
   const kind = formatValue("class", o.summary.class, onto?.class_labels);
-  const under = [kind && !o.title.startsWith(kind) ? kind : "", o.summary.operator, o.summary.commune]
+  const under = [kind && !o.title.startsWith(kind) ? kind : "", o.summary.operator, o.summary.commune,
+    o.summary.area_ha ? `${formatValue("area_ha", o.summary.area_ha)} burnt` : "", o.summary.return_period_y ? formatValue("set_id", o.summary.set_id) : ""]
     .filter((x) => x && !o.title.includes(String(x)));
   const when = ["finished_at", "computed_at", "created_at"].find((k) => o.summary[k]);
   if (when) under.push(formatValue(when, o.summary[when]), formatValue("release", o.summary.release));
@@ -61,7 +63,7 @@ function Row({ o }: { o: Brief }) {
     <button ref={self} className={`row${on ? " selected" : ""}${sameRef(o, hovered) ? " hovered" : ""}`}
       aria-current={on} onClick={() => select({ type: o.type, id: o.id, release: o.release })}
       onMouseEnter={() => hover({ type: o.type, id: o.id, release: o.release })} onMouseLeave={() => hover(null)}>
-      <i className="dot" style={{ background: SYSTEMS[String(o.summary.layer)]?.color ?? typeInfo(o.type).color }} />
+      <i className="dot" style={{ background: colorOf(o.summary.layer ?? o.summary.hazard, typeInfo(o.type).color) }} />
       <span className="row-text">
         <span className="row-title">{o.title}</span>
         <span className="row-under">{under.filter(Boolean).join(" · ") || o.id}</span>
@@ -92,6 +94,7 @@ export function Explorer() {
         <span className="quiet">{first ? first.total.toLocaleString("en-GB") : ""}</span>
         {filtered && <Button size="small" variant="minimal" text="Clear" onClick={() => explore({ query: "", filters: {} })} />}
       </header>
+      {kind && <p className="about quiet">{kind.description}</p>}
       <div className="pad-x">
         <InputGroup leftIcon="filter" size="small" placeholder={`Filter ${typeInfo(type).plural.toLowerCase()} by words`}
           aria-label="Filter by words" value={text} onChange={(e) => setText(e.target.value)} />

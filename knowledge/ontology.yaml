@@ -110,14 +110,16 @@ object_types:
     tier: public
   hazard_scenario:
     label: Hazard scenario
-    description: A flood scenario of a return-period set, or a past fire of an event catalogue.
+    description: What can hit the networks - flood maps for how often they happen, and the areas past fires burnt. A run simulates what each one breaks.
     source: {kind: release_table, table: hazard_scenarios}
     scope: release
     key: scenario_id
     title: name
-    properties: [name, hazard, set_id, set_kind, return_period_y, annual_rate, im_type, im_unit, generator, season, fire_start, fire_end, area_ha, commune]
+    properties: [name, hazard, commune, area_ha, return_period_y, set_id, annual_rate, fire_start, fire_end, season, im_type, set_kind, generator]
     search: [scenario_id, name, set_id, commune]
-    filters: [hazard, set_id, set_kind, season]
+    filters: [hazard, set_id, season, commune]
+    geometry: true
+    shapes: {table: hazard_footprints, key: scenario_id}
     tier: public
   release:
     label: Release

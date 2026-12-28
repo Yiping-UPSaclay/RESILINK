@@ -1,7 +1,8 @@
 // The map's sources and layers, from the tilesets the lab built for a release (apps/api serves their files).
 import type { FilterSpecification, LayerSpecification, StyleSpecification } from "maplibre-gl";
 import type { Tileset } from "./api";
-import { NEUTRAL, SYSTEMS } from "./labels";
+import { BURNT, depth, floodOf } from "./hazards";
+import { HAZARDS, NEUTRAL, SYSTEMS } from "./labels";
 
 export type Basemap = "plan" | "photo" | "none";
 
@@ -49,20 +50,16 @@ const NAMES: Record<string, Omit<MapLayer, "id" | "minzoom">> = {
   elec_mvlv: { label: "MV/LV substations", group: "Networks", on: true, color: SYSTEMS.elec!.color },
   gas_tx: { label: "Gas transmission", group: "Networks", on: true, color: SYSTEMS.gas!.color },
   telecom: { label: "Mobile sites and exchanges", group: "Networks", on: true, color: SYSTEMS.telecom!.color },
-  hazard_wildfire: { label: "Past fires (EFFIS)", group: "Hazards", on: false, color: "#5a3c28" },
+  hazard_wildfire: { label: "Past fires (EFFIS)", group: "Hazards", on: false, color: BURNT.light },
   wildfire_zones: { label: "Wildfire hazard zones", group: "Hazards", on: false, color: "#e31a1c" },
 };
 
-const FLOOD = /^hazard_flood_(.+)$/;
-const RETURN = /rp(\d+)(cc)?/;
-
 export function layerOf(t: Tileset): MapLayer {
-  const flood = FLOOD.exec(t.name)?.[1];
+  const flood = floodOf(t.name);
   if (flood) {
-    const years = RETURN.exec(flood);
-    const where = flood.includes("_sea_") ? "Sea flood" : flood.includes("_river_") ? "River flood" : "Flood";
-    return { id: t.name, group: "Hazards", on: false, color: "#2171b5", minzoom: t.zooms[0],
-      label: years ? `${where}, ${Number(years[1]).toLocaleString("en-GB")} years${years[2] ? ", future climate" : ""}` : `Flood ${flood}` };
+    const where = flood.sea === null ? "Flood" : flood.sea ? "Sea flood" : "River flood";
+    return { id: t.name, group: "Hazards", on: false, color: HAZARDS.flood!.color, minzoom: t.zooms[0],
+      label: flood.years ? `${where}, ${flood.years.toLocaleString("en-GB")} years${flood.future ? ", future climate" : ""}` : `Flood ${flood.scenario}` };
   }
   const known = NAMES[t.name] ?? { label: t.name, group: "Context" as const, on: false, color: NEUTRAL };
   return { id: t.name, minzoom: t.zooms[0], ...known };
@@ -70,6 +67,13 @@ export function layerOf(t: Tileset): MapLayer {
 
 const isLine: FilterSpecification = ["==", ["geometry-type"], "LineString"];
 const isPoint: FilterSpecification = ["==", ["geometry-type"], "Point"];
+
+/** Which tileset lies over which: zones, then floods from the rarest to the most frequent, fires, limits, networks. */
+export function height(name: string): number {
+  const flood = floodOf(name);
+  if (flood) return 1 + flood.often / 10;
+  return name === "wildfire_zones" ? 0 : name.startsWith("hazard") ? 2 : name === "admin" ? 3 : 4;
+}
 
 /** The drawing layers of one tileset. Ids start with "t:" so clicks and hovers know them. */
 export function drawingLayers(t: Tileset): LayerSpecification[] {
@@ -81,11 +85,10 @@ export function drawingLayers(t: Tileset): LayerSpecification[] {
   if (t.name === "wildfire_zones")
     return [{ id: `t:${t.name}:fill`, type: "fill", ...at, paint: { "fill-opacity": 0.45, "fill-color": [
       "match", ["get", "class_code"], 1, "#fff5cc", 2, "#fed976", 3, "#fd8d3c", 4, "#e31a1c", 5, "#b10026", "#67004d"] } }];
-  if (t.name.startsWith("hazard_flood"))
-    return [{ id: `t:${t.name}:fill`, type: "fill", ...at, paint: { "fill-opacity": 0.55, "fill-color": [
-      "step", ["coalesce", ["to-number", ["get", "im_max"]], 99], "#9ecae1", 0.51, "#4292c6", 1.01, "#2171b5", 2.01, "#08306b"] } }];
+  if (floodOf(t.name))
+    return [{ id: `t:${t.name}:fill`, type: "fill", ...at, paint: { "fill-opacity": 0.65, "fill-antialias": false, "fill-color": depth(false) } }];
   if (t.name === "hazard_wildfire")
-    return [{ id: `t:${t.name}:fill`, type: "fill", ...at, paint: { "fill-color": color, "fill-opacity": 0.5 } }];
+    return [{ id: `t:${t.name}:fill`, type: "fill", ...at, paint: { "fill-color": color, "fill-opacity": 0.55 } }];
   const big = t.name === "elec_hv" || t.name === "gas_tx";
   const line = big ? 0.9 : 0.6, dot = 0.85; // also kept as metadata: the networks fade while results are shown
   return [
