@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from typing import Literal
 
@@ -37,6 +37,8 @@ class ObjectType(BaseModel):
     scope: Literal["release"] | None = None
     key: str
     title: str
+    class_property: str | None = None  # says what the thing is, and
+    place_property: str | None = None  # where it is: together they title an object that has no name of its own
     properties: list[str]
     search: list[str] = Field(default_factory=list)
     filters: list[str] = Field(default_factory=list)
@@ -53,6 +55,9 @@ class ObjectType(BaseModel):
                 raise ValueError(f"{group} names unknown properties {missing}")
         if self.title not in known:
             raise ValueError(f"title {self.title!r} is not a property")
+        for p in (self.class_property, self.place_property):
+            if p and p not in self.properties:
+                raise ValueError(f"{p!r} titles the object but is not a property")
         if self.row_tier and self.row_tier not in self.properties:
             raise ValueError(f"row_tier {self.row_tier!r} is not a property")
         return self
@@ -81,6 +86,11 @@ class LinkType(BaseModel):
 class Ontology:
     types: dict[str, ObjectType]
     links: dict[str, LinkType]
+    class_labels: dict[str, str] = field(default_factory=dict)
+
+    def class_label(self, class_id: object) -> str:
+        """The short readable name of an asset or line class ('sub_mv_lv' -> 'MV/LV substation')."""
+        return self.class_labels.get(str(class_id), str(class_id).replace("_", " "))
 
     def type(self, type_id: str) -> ObjectType:
         if type_id not in self.types:
@@ -113,7 +123,7 @@ def parse_ontology(raw: dict) -> Ontology:
         prop = lt.key or lt.keys
         if prop and prop not in {types[lt.source].key, *types[lt.source].properties}:
             raise ValueError(f"link {lt.id}: {prop!r} is not a property of {lt.source}")
-    return Ontology(types=types, links=links)
+    return Ontology(types=types, links=links, class_labels=dict(raw.get("class_labels") or {}))
 
 
 @lru_cache(maxsize=4)

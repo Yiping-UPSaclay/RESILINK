@@ -1,0 +1,20 @@
+# Accepted evidence for telecom.mobile_site.share_backup_6h (Share of mobile sites whose backup lasts at least 6 h, in share).
+# Exported from the Review queue by `resilink knowledge export-evidence`; each item was accepted by the
+# reviewer named. Quotes are verbatim from the pinned document page (knowledge/corpus.yaml).
+quantity: telecom.mobile_site.share_backup_6h
+unit: share
+evidence:
+- evidence_id: ev-9364f45986
+  value: 5.0
+  low: null
+  high: null
+  unit: '%'
+  conditions: UK, all four mobile operators, sites with backup of at least 6 hours; data of October 2024 (Ofcom,
+    2025). The bracket marks a redaction in the published version. Cross-check for France.
+  doc_id: ofcom.mobile-ran-power-resilience-2025
+  page: 4
+  quote: "far fewer (5%) sites [] have backup facilities of at least \n6 hours"
+  proposed_by: agent:claude-code
+  reviewer: human:Yiping
+  reviewed_on: '2026-12-04'
+  note: ''

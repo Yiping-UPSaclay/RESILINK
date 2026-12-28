@@ -1,0 +1,20 @@
+# Accepted evidence for telecom.mobile_site.share_backup_1h (Share of mobile sites whose backup lasts at least 1 h, in share).
+# Exported from the Review queue by `resilink knowledge export-evidence`; each item was accepted by the
+# reviewer named. Quotes are verbatim from the pinned document page (knowledge/corpus.yaml).
+quantity: telecom.mobile_site.share_backup_1h
+unit: share
+evidence:
+- evidence_id: ev-6e77817cf3
+  value: 20.0
+  low: null
+  high: null
+  unit: '%'
+  conditions: UK, all four mobile operators, mast sites with power backup of at least one hour; data collected in
+    October 2024 (Ofcom, 2025). 'Around' 20 %. Cross-check for France, not French data.
+  doc_id: ofcom.mobile-ran-power-resilience-2025
+  page: 4
+  quote: power back-up of around 20% of all mast sites in the UK up to at least one hour
+  proposed_by: agent:claude-code
+  reviewer: human:Yiping
+  reviewed_on: '2026-12-04'
+  note: ''

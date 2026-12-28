@@ -88,7 +88,8 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   and switches), `merge` for attributes of existing assets (never switch states). Imports are restricted by default
   and stop at staging until roadmap item OPX2.
 - **New kind of thing** (ADR-0010, UI v2 ontology-first) → an object type in `knowledge/ontology.yaml` (`object_types`:
-  data binding, key, title, properties, search, filters, tier) and its links (`link_types`: key, keys or a resolver;
+  data binding, key, title, properties, search, filters, tier; `class_property` and `place_property` title the objects
+  that have no name, with the short names in `class_labels`) and its links (`link_types`: key, keys or a resolver;
   `lineage: true` for provenance), plus a reader in `resilink.objects.data` if the binding is new. The Explorer, Object
   and Lineage pages and the `objects.*` / `lineage.graph` ops show it with no new page; acceptance in
   `tests/acceptance/test_adr0010.py`.

@@ -20,6 +20,25 @@ classes:
     aggregation_logical: Aggregation / backhaul node (inferred, logical).
     mobile_site: Mobile radio site (2G-5G) serving nearby population.
     backhaul_logical: Logical backhaul link (inferred).
+class_labels:  # short names for screens; an asset without a name of its own is titled "<label>, <commune>"
+  sub_tx: Transmission substation
+  sub_primary: Primary substation
+  sub_mv_lv: MV/LV substation
+  generator: Power station
+  junction_hv: HV junction
+  junction_mv: MV junction
+  line_hv: HV line
+  line_mv_aerial: MV overhead line
+  cable_mv: MV cable
+  lng_terminal: LNG terminal
+  junction: Gas junction
+  compressor: Compressor station
+  delivery_station: Gas delivery station
+  pipeline_tx: Gas pipeline
+  exchange: Telecom exchange
+  aggregation_logical: Aggregation node
+  mobile_site: Mobile site
+  backhaul_logical: Backhaul link
 mechanisms:
   power_supply: The dependent needs electricity from the supporter.
   fuel: The dependent needs gas fuel from the supporter.
@@ -56,9 +75,11 @@ object_types:
     scope: release
     key: rid
     title: name
-    properties: [layer, class, name, operator, status, is_source, voltage_kv, confidence, primary_source, pos_uncertainty_m, in_core]
-    search: [rid, name, operator]
-    filters: [layer, class, status, in_core, primary_source]
+    class_property: class
+    place_property: commune
+    properties: [layer, class, commune, operator, voltage_kv, status, name, is_source, confidence, primary_source, pos_uncertainty_m, in_core]
+    search: [rid, name, operator, commune]
+    filters: [layer, class, commune, status, in_core, primary_source]
     geometry: true
     tier: internal
   line:
@@ -68,9 +89,11 @@ object_types:
     scope: release
     key: rid
     title: name
-    properties: [layer, class, name, src_rid, dst_rid, length_m, aerial_share, voltage_kv, confidence, primary_source, in_core]
-    search: [rid, name]
-    filters: [layer, class, in_core, primary_source]
+    class_property: class
+    place_property: commune
+    properties: [layer, class, commune, voltage_kv, length_m, name, src_rid, dst_rid, aerial_share, confidence, primary_source, in_core]
+    search: [rid, name, commune]
+    filters: [layer, class, commune, in_core, primary_source]
     geometry: true
     tier: internal
   hazard_scenario:
