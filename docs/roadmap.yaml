@@ -8,7 +8,7 @@
 # what the P1-P2 models need (E3), then the data track starts; the other extension features follow when the
 # analytics or the first thesis need them.
 
-updated: 2026-12-28
+updated: 2026-12-29
 # Items may carry `target` (a date): the dashboard shows it as a milestone on the timeline.
 # Items may carry `refs` (pull requests "#n" or commits): tools/github_board.py links them from the item's issue.
 repository: Yiping-UPSaclay/RESILINK   # GitHub (public); tools/progress.py reads its CI status
@@ -73,7 +73,8 @@ phases:
       - { id: E6, name: "Declared tables, weighted reducers, model-uncertainty breakdown, observations", status: not_started, criteria: [ADR-0008/AC4] }
       - { id: DEP2, name: "Dependency sources (ADR-0012), first step of P2b: links between systems from rules, an imported file (rules or links), any installed model or a past run; model known_links (stated links replace inferred ones); resilink dependencies list/check/import; ops network.dependency_sources and network.compare_dependencies; the workspace's Links from button; compressor stations need electricity for their auxiliaries (R-GAS-03) and Saint-Martin-de-Crau is stated to run on gas turbines", status: done, done_on: 2026-12-28, criteria: [ADR-0012/AC1, ADR-0012/AC2, ADR-0012/AC3, ADR-0012/AC4, ADR-0012/AC5] }
       - { id: RES1, name: "Results on the map (ADR-0013), second step of P2b: the scenario bar (run, scenario, system, measure), results by commune and 200 m square for one scenario or an average year, most affected communes, communes as objects with what a run says there; ops experiments.run_scenarios, results_by_place and results_map; restricted runs stay restricted wherever runs are read", status: done, done_on: 2026-12-28, criteria: [ADR-0013/AC1, ADR-0013/AC2, ADR-0013/AC3, ADR-0013/AC4] }
-      - { id: P2b, name: "Monte Carlo risk, sensitivity, interventions, in the workspace (results done, RES1; sensitivity and interventions remain)", status: in_progress }
+      - { id: P2b, name: "Monte Carlo risk, sensitivity, interventions, in the workspace (results done, RES1; sensitivity and interventions wait for ADR-0014, D-APP)", status: in_progress }
+      - { id: APP1, name: "Studies, methods and plans (ADR-0014, proposed): questions, cases, plans by file judged by the same simulation, validation on each method; replaces Runs and Scores in the workspace. Waits for D-APP", status: not_started }
       - { id: P2c, name: "Copilot, Experimenter, Analyst, Reviewer, ViewSpecs, Curator priors", status: not_started }
       - { id: P2d, name: "Integration assistant (plugins from students' code)", status: not_started }
       - { id: P2e, name: "First thesis model integrated (L2)", status: not_started }
@@ -151,4 +152,5 @@ decisions:   # status: open | decided (with `decision` and `decided_on`)
   - { id: D-UI2, question: "Follow the object-centric interaction model documented for Palantir Foundry? A: keep the page plan, Foundry-like only with React in P4; B: object-first now in Streamlit (ontology layer, Explorer, Object, Lineage); C: B plus React and Blueprint early", needed_for: "UI v2 (ADR-0010) and the P2b pages", status: decided, decision: "B: object-first now (ADR-0010); patterns borrowed, not Palantir's look or product names; whether to bring React forward (C) is decided after P2b", decided_on: 2026-12-04 }
   - { id: D-UI3, question: "Build the Foundry-style workspace in React now, before P2b, or keep the order of D-UI2 (P2b on Streamlit first)?", needed_for: "UI3 (ADR-0011) and where the P2b screens are built", status: decided, decision: "React workspace now, with Blueprint and a local web API (ADR-0011); P2b is built in it; Streamlit stays until the workspace matches it", decided_on: 2026-12-28 }
   - { id: D-DEP, question: "Where may the links between systems come from?", needed_for: "DEP2 (ADR-0012) and the P2b campaigns", status: decided, decision: "From a given method or model, or directly from an imported rules file or list of links; not built in (maintainer, 2026-12-28)", decided_on: 2026-12-28 }
+  - { id: D-APP, question: "How do the research team's analysis and decision methods plug in on top of the simulation (ADR-0014: questions, methods, studies, results and plans)? Which method comes first?", needed_for: "APP1, and the sensitivity and interventions of P2b", status: open }
   - { id: D24, question: "May internal-tier data go to the Anthropic API, or only to an EU-resident endpoint (Vertex/Bedrock)?", needed_for: "P3 (P0–P2 use the Anthropic API on open-data-derived data)", status: decided, decision: "All the lab's data is open data today: public and internal (open-data-derived) go to the Anthropic API; restricted, which includes any stakeholder or operator data, never goes to an external model; an EU endpoint (vertex_eu) is configured and kept ready for private data. D24 governs the lab's own AI, not development assistants", decided_on: 2026-11-29 }
