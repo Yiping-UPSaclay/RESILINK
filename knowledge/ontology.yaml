@@ -159,9 +159,9 @@ object_types:
     source: {kind: methods}
     key: method_id
     title: title
-    properties: [title, way, question, gives, maturity, version, summary, step, paper_id, question_ids, assumption_ids]
+    properties: [title, way, question, gives, maturity, version, summary, step, origin, created_at, paper_id, question_ids, assumption_ids]
     search: [title, summary]
-    filters: [question, way, gives, maturity]
+    filters: [question, way, gives, maturity, origin]
     tier: public
   paper:
     label: Paper
@@ -169,7 +169,7 @@ object_types:
     source: {kind: papers}
     key: paper_id
     title: title
-    properties: [short, title, authors, year, journal, summary, brings, read, doi_url, hal_url]
+    properties: [short, title, authors, year, journal, summary, brings, read, origin, doi_url, hal_url]
     search: [title, authors, summary, short]
     filters: [year, read]
     tier: public

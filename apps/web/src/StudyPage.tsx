@@ -1,15 +1,18 @@
-import { Button, Callout, HTMLSelect, HTMLTable, Icon, NonIdealState, Spinner, Tag, Tooltip } from "@blueprintjs/core";
+import { Button, Callout, HTMLSelect, HTMLTable, Icon, NonIdealState, ProgressBar, Spinner, Tag, Tooltip } from "@blueprintjs/core";
+import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
+import { Mine } from "./Add";
+import { startJob, stopJob } from "./api";
+import { about, clock, running, useJobs } from "./jobs";
 import { formatValue, SYSTEMS } from "./labels";
 import { useAnswer, useStudy } from "./queries";
-import { RAMP, range, rounded } from "./results";
+import { count, RAMP, range, rounded } from "./results";
 import { ACTIONS, actionLabel, changeText, limitsText, planText, took, whereText, type AnswerRow, type Study } from "./studies";
 import { useWorkspace } from "./store";
 
-const count = (n: number | null | undefined) => (n ?? 0).toLocaleString("en-GB");
 const ALL = "all";
 
-/** A command to copy: the workspace reads, the terminal computes. */
+/** A command to copy, for what the pages do not do. */
 export function Command({ children, about }: { children: string; about: string }) {
   const [copied, setCopied] = useState(false);
   return (
@@ -169,19 +172,63 @@ function Computed({ study }: { study: Study }) {
 }
 
 function Add({ study }: { study: Study }) {
-  const waiting = study.answers.filter((a) => !a.computed);
-  const plan = study.actions.length > 0;
-  const run = "uv run resilink studies";
+  const { clearance, add } = useWorkspace();
   return (
     <section className="page-section">
       <h2>Add an answer</h2>
-      <p>Any program, or a spreadsheet, can answer this study. In a terminal, from the lab's folder:</p>
-      {waiting.length > 0 && <Command about={`Compute what is missing: ${waiting.map((a) => a.title).join(", ")}`}>{`${run} compute ${study.study_id}`}</Command>}
-      <Command about="1. Get the data as CSV files, with a guide">{`${run} export ${study.study_id}`}</Command>
-      <Command about={plan ? "2. Bring back a list of actions: it is checked, then judged like the others" : "2. Bring back your figures"}>
-        {`${run} import ${study.study_id} ${plan ? "my_plan.csv" : "my_result.csv"} --title "My answer"`}
-      </Command>
+      <p>Any program, or a spreadsheet, can answer this study. {study.actions.length > 0
+        ? "Bring a list of actions: the lab checks it, then judges it like the others."
+        : "Bring your figures by asset, by commune or as a curve: the lab checks them and keeps them here."}</p>
+      <Button icon="upload" text="Upload an answer" disabled={clearance !== "internal"} onClick={() => add({ what: "answer", study: study.study_id })} />
+      <Command about="To make one, get the study's data as CSV files with a guide. In a terminal, from the lab's folder:">{`uv run resilink studies export ${study.study_id}`}</Command>
     </section>
+  );
+}
+
+/** What the study still waits for, and its computation while it runs: it goes on in the lab whatever page is open. */
+function Computation({ study }: { study: Study }) {
+  const { clearance } = useWorkspace();
+  const { data: jobs } = useJobs();
+  const client = useQueryClient();
+  const [refused, setRefused] = useState("");
+  const now = running(jobs);
+  const mine = jobs?.find((j) => j.study_id === study.study_id);
+  const ask = async (what: () => Promise<unknown>) => {
+    setRefused("");
+    try {
+      await what();
+    } catch (e) {
+      setRefused(e instanceof Error ? e.message : String(e));
+    }
+    await client.invalidateQueries({ queryKey: ["jobs"] });
+  };
+  if (now && now.study_id === study.study_id) {
+    const expected = now.op === "studies.compute" ? study.waiting?.seconds : undefined;
+    return (
+      <Callout compact icon={<Spinner size={16} />} intent="primary" className="note computing">
+        <div><b>{now.step}</b><span className="quiet"> {clock(now.elapsed_s)}{expected ? ` of ${about(expected)}` : ""}. You can close this page: the lab goes on.</span></div>
+        <Button size="small" icon="stop" text="Stop" onClick={() => void ask(() => stopJob(now.job_id))} />
+        <ProgressBar intent="primary" value={expected ? Math.min(0.96, now.elapsed_s / expected) : undefined} />
+      </Callout>
+    );
+  }
+  const w = study.waiting;
+  return (
+    <>
+      {mine?.state === "failed" && <Callout compact intent="warning" className="note" title={mine.op === "studies.add_answer" ? "The answer was not added" : "The computation did not finish"}>{mine.problem}</Callout>}
+      {mine?.state === "stopped" && <Callout compact className="note">Stopped. Answers that were finished are kept.</Callout>}
+      {refused && <Callout compact intent="warning" className="note">{refused}</Callout>}
+      {w?.problem && <Callout compact intent="warning" className="note" title="The lab cannot compute this study">{w.problem}</Callout>}
+      {w && !w.problem && (
+        <Callout compact icon="calculator" className="note computing">
+          <div><b>{w.again ? "The lab's data or rules have changed since this was computed." : `To compute: ${w.answers.join(", ")}.`}</b><span className="quiet"> {w.again && "Again: "}{count(w.worlds)} simulated worlds, {about(w.seconds)} on this computer.</span></div>
+          <Tooltip content={clearance !== "internal" ? "Computing needs the internal clearance (top right)" : "The lab is computing another study"} disabled={clearance === "internal" && !now}>
+            <Button size="small" intent={w.again ? "none" : "primary"} icon={w.again ? "refresh" : "play"} text={w.again ? "Compute again" : "Compute"} disabled={clearance !== "internal" || !!now}
+              onClick={() => void ask(() => startJob("studies.compute", { study_id: study.study_id }, clearance))} />
+          </Tooltip>
+        </Callout>
+      )}
+    </>
   );
 }
 
@@ -203,8 +250,10 @@ export function StudyPage({ id, answer }: { id: string; answer: string | null })
         <h1>{study.title}</h1>
         <p>{study.about}</p>
         <Tag minimal icon="box">{study.release}</Tag>
+        {study.file && <Mine file={study.file} what="study" />}
         {study.release !== release && <span className="quiet"> Its maps open on this data.</span>}
       </header>
+      {study.takes_answers && <Computation study={study} />}
       {study.scenarios.length > 0 && (
         <div className="page-controls">
           <label>When <HTMLSelect aria-label="Scenario" value={scenario || study.scenario_id} onChange={(e) => setScenario(e.currentTarget.value)}

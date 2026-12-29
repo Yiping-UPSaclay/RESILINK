@@ -49,7 +49,8 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - `uv run resilink etl stage [adapter_id]` — staged tables · `uv run resilink etl release --version <v> [--dry-run]` —
   build a release from staging, run its QA gates, publish only if all pass (report in `data/qa/<release>.json`)
 - `uv run resilink-web` — the workspace (ADR-0011) on http://127.0.0.1:8600: builds `apps/web` when its sources changed
-  (Node.js LTS; in Git Bash `export PATH="/c/Program Files/nodejs:$PATH"`), then serves it with the read ops. In
+  (Node.js LTS; in Git Bash `export PATH="/c/Program Files/nodejs:$PATH"`), then serves it with the read ops and the four
+  actions of ADR-0015. In
   `apps/web`: `npm run check` (types), `npm test` (vitest), `npm run e2e` (real browser, synthetic release)
 - `uv run streamlit run apps/streamlit/Home.py` — the Streamlit pages the workspace does not have yet · `uv run resilink-mcp` — MCP server (stdio; never serves
   restricted data)
@@ -87,9 +88,12 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   study) → its entry in `knowledge/papers.yaml` (each part it brings) and `knowledge/methods.yaml` (question, what it
   needs, step). Its answers come by file (`studies export`, solve anywhere, `studies import --method <id>`), or from a
   `MethodPlugin` (card + parameters + `solve(case, params)`) in the `resilink.methods` entry-point group, which replaces
-  the register's entry. `requires` names every table and column it reads; `equations` names the test that checks it.
-- **New study** → a file in `configs/studies/` (question, simulation, actions, limits, answers), or `studies keep` for one
-  that stays on this computer. Costs need an assumption ID. A plan's actions, the exported case and a plan's effect by
+  the register's entry. A method described with the workspace's "+" stays on this computer (`data/methods/`), has no code and
+  answers by file; to share it, move its entry to the registers in a PR. `requires` names every table and column it reads;
+  `equations` names the test that checks it.
+- **New study** → a file in `configs/studies/` (question, simulation, actions, limits, answers); for one that stays on this
+  computer, the workspace's "+" (ADR-0015, kept in `data/studies/`) or `studies keep`. Costs need an assumption ID.
+  A plan's actions, the exported case and a plan's effect by
   200 m square are `restricted` on a real territory; totals and effects by commune are `internal`.
 - **New data source** → entry in `configs/sources.yaml` (+ connector if a new portal technology), then an
   adapter producing canonical tables; record cassettes; never weaken the drift gate. A server that sends an incomplete
@@ -111,8 +115,9 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
 - **New screen** → in the workspace (`apps/web/src/`, ADR-0011): data only through `callOp` (`api.ts`, `queries.ts`), what
   is selected in `store.ts` (and in the address), names, icons and colours in `labels.ts`, and what opens as a page of its own (studies, methods, papers, questions) in
   `studies.ts` and `Pages.tsx`; no lab number is computed in
-  the browser (I1). If data is missing, add a read op, not an endpoint. Cover it in `apps/web/e2e/`. The web API never
-  exposes an op that writes.
+  the browser (I1). If data is missing, add a read op, not an endpoint. Cover it in `apps/web/e2e/`. The web API
+  exposes no op that writes except the four a person may take there, `ACTIONS` and `LONG` in
+  `apps/api/src/resilink_web/server.py` (ADR-0015); another one needs its own decision.
 - **New measure or result on the map** (ADR-0013) → `resilink.experiments.places` (measures with fixed classes, results by
   commune and 200 m square, the average year); the workspace's scenario bar offers it by itself. Results by place are
   `internal` on a real territory, asset-level ones stay `restricted`. An op that returns shapes for drawing takes

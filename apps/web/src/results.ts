@@ -84,3 +84,5 @@ export const fill = (m: Measure, dark: boolean): ExpressionSpecification => {
   const ramp = rampOf(m, dark);
   return ["step", ["to-number", ["get", m.id]], ramp[0]!, ...m.breaks.flatMap((b, i) => [b, ramp[i + 1]!])] as unknown as ExpressionSpecification;
 };
+
+export const count = (n: number | null | undefined): string => (n ?? 0).toLocaleString("en-GB");

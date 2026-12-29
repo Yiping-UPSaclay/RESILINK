@@ -25,12 +25,20 @@ export interface Place extends Exploration {
   measure: MeasureId;
 }
 
+/** The form that is open: what it adds, and what the place it was opened from already says. */
+export interface Adding {
+  what: "study" | "method" | "answer";
+  question?: string;
+  study?: string;
+}
+
 export const YEAR = "annual"; // an average year, among the scenarios of a run
 
 interface Workspace extends Place {
   clearance: string;
   dark: boolean;
   hovered: Ref | null;
+  adding: Adding | null;
   past: Ref[];
   future: Ref[];
   explore: (next: Partial<Exploration>) => void;
@@ -39,6 +47,7 @@ interface Workspace extends Place {
   back: () => void;
   forward: () => void;
   hover: (ref: Ref | null) => void;
+  add: (adding: Adding | null) => void;
   setView: (view: View) => void;
   setRelease: (release: string) => void;
   setLinks: (links: string) => void;
@@ -153,6 +162,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
   system: "elec",
   measure: "mean_outage_h",
   hovered: null,
+  adding: null,
   past: [],
   future: [],
   dark: remembered("resilink.dark") === "1",
@@ -191,6 +201,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
       return next ? { ...shownFor(next, s), selected: next, future: rest, past: s.selected ? [...s.past, s.selected] : s.past } : {};
     }),
   hover: (hovered) => set((s) => (hovered === s.hovered || sameRef(hovered, s.hovered) ? {} : { hovered })),
+  add: (adding) => set({ adding }),
   setView: (view) => set({ view }),
   setRelease: (release) =>
     set((s) => ({ release, filters: {}, links: "", run: "", scenario: "", past: [], future: [], selected: s.selected?.release ? null : s.selected })),

@@ -315,9 +315,94 @@ test("ADR-0014: what is read stays while details open beside it; a place takes b
   await expect(page.locator(".page h1")).toHaveText("What should be protected here?");
 });
 
-test("ADR-0014: a study not computed yet says how to compute it, and a file can answer it", async ({ page }) => {
+test("ADR-0014: a study not computed yet offers to compute it, and to take an answer by file", async ({ page }) => {
   await openPage(page, "#release=synthetic-2026.11.0&type=study&open=study:synthetic_flood_protection");
   await expect(answer(page, "Most affected first")).toContainText("Not computed yet");
-  await expect(page.locator(".command").first()).toContainText("resilink studies compute synthetic_flood_protection");
-  await expect(page.locator(".command").nth(1)).toContainText("resilink studies export synthetic_flood_protection");
+  await expect(page.locator(".computing")).toContainText("To compute: Do nothing, Most affected first.");
+  await expect(page.locator(".computing")).toContainText("1,200 simulated worlds");
+  await expect(page.getByRole("button", { name: "Upload an answer" })).toBeEnabled();
+  await expect(page.locator(".command")).toContainText("resilink studies export synthetic_flood_protection");
+});
+
+const PROTECT = "What should be protected, within a budget?";
+const form = (page: Page) => page.locator(".form");
+
+test.describe("adding", () => {
+  test.describe.configure({ mode: "serial" }); // the lab computes one thing at a time
+
+  test("ADR-0015: a study is added from its question, computed, and compared", async ({ page }) => {
+    await open(page, "#release=synthetic-2026.11.0&type=study&view=page");
+    await page.getByRole("button", { name: `New study: ${PROTECT}` }).click();
+    await expect(form(page).getByLabel("Question")).toHaveValue("what_to_protect"); // the place says it
+    await expect(form(page).getByLabel("Territory")).toContainText("Synthetic");
+    await expect(form(page)).toContainText("3 of 3 chosen");
+    await expect(form(page)).toContainText("Not in the lab yet. An answer made with it can already come as a file.");
+    await form(page).getByRole("button", { name: "None", exact: true }).click();
+    await expect(form(page).getByRole("status")).toHaveText("Choose at least one disaster.");
+    await expect(form(page).getByRole("button", { name: "Add study" })).toBeDisabled();
+    await form(page).getByText("River flood, 100 years").click();
+    await expect(form(page).getByRole("status")).toContainText("400 simulated worlds"); // nothing done, and one method
+    await form(page).getByLabel("Most actions").fill("2");
+    await form(page).getByLabel("Name").fill("Two actions before a flood");
+    await form(page).getByRole("button", { name: "Add study" }).click();
+
+    await expect(page.locator(".page h1")).toHaveText("Two actions before a flood");
+    await expect(page.locator(".page header")).toContainText("Added on this computer");
+    await expect(page.locator(".row", { hasText: "Two actions before a flood" })).toBeVisible(); // in the list too
+    await page.getByRole("button", { name: "Compute", exact: true }).click();
+    await expect(page.locator(".computing")).toContainText("the lab goes on");
+    await expect(page.locator(".topbar")).toContainText("Computing");
+    await expect(answer(page, "Most affected first").locator(".change")).toContainText("less", { timeout: 60_000 });
+    await expect(answer(page, "Most affected first")).toContainText("2 protected");
+    await expect(page.locator(".computing")).toHaveCount(0);
+  });
+
+  test("ADR-0015: a method is added with its paper, and its answer comes by file", async ({ page }) => {
+    await open(page, "#release=synthetic-2026.11.0&type=method&view=page");
+    await page.locator(".explorer").getByRole("button", { name: "New method" }).click();
+    await form(page).getByLabel("Question").selectOption({ label: PROTECT });
+    await form(page).getByLabel("Name").fill("Robust hardening");
+    await expect(form(page).getByRole("button", { name: "Add method" })).toBeDisabled();
+    await form(page).getByLabel("What it does").fill("Chooses assets against the worst case.");
+    await form(page).getByLabel("Paper").selectOption({ label: "A paper the lab does not have…" });
+    await expect(form(page).getByRole("status")).toContainText("A paper needs its title");
+    await form(page).getByLabel("Title").fill("Hardening against the worst case");
+    await form(page).getByLabel("Authors").fill("Ada Lovelace, Alan Turing");
+    await form(page).getByLabel("Year").fill("2024");
+    await form(page).getByText("Capacity of the power lines").click();
+    await form(page).getByRole("button", { name: "Add method" }).click();
+
+    await expect(page.locator(".page h1")).toHaveText("Robust hardening");
+    await expect(page.locator(".page header")).toContainText("Lovelace and Turing, 2024");
+    await expect(page.locator(".checks").last()).toContainText("Missing in synthetic-2026.11.0");
+    await page.locator(".page header .link").first().click(); // its question now offers it
+    await expect(page.locator(".method-line", { hasText: "Robust hardening" })).toContainText("By file");
+
+    await page.locator(".method-line", { hasText: "What should be protected here?" }).click();
+    await page.getByRole("button", { name: "Upload an answer" }).click();
+    const plan = Buffer.from("action;asset;hours\nprotect;gas.delivery_station:syn:D3;\n");
+    await form(page).getByLabel("File").setInputFiles({ name: "hardened.csv", mimeType: "text/csv", buffer: plan });
+    await form(page).getByLabel("Made with").selectOption({ label: "Robust hardening (Lovelace and Turing, 2024)" });
+    await form(page).getByRole("button", { name: "Add answer" }).click();
+    await expect(page.locator(".computing")).toBeVisible();
+    await expect(answer(page, "hardened")).toContainText("1 protected", { timeout: 60_000 });
+    await expect(title(page)).toHaveText("hardened"); // it opens once judged
+
+    await page.getByRole("button", { name: "Upload an answer" }).click();
+    await form(page).getByLabel("File").setInputFiles({ name: "wrong.csv", mimeType: "text/csv", buffer: Buffer.from("action,asset\nprotect,nowhere\n") });
+    await form(page).getByRole("button", { name: "Add answer" }).click();
+    await expect(page.locator(".page")).toContainText("The answer was not added", { timeout: 60_000 });
+    await expect(page.locator(".page")).toContainText("e.g. nowhere");
+  });
+});
+
+test("ADR-0015: what cannot be added says why", async ({ page }) => {
+  await open(page, "#release=synthetic-2026.11.0&type=study&view=page");
+  const repair = page.getByRole("button", { name: "New study: In which order should it be repaired?" });
+  await expect(repair).toBeDisabled();
+  await repair.locator("..").hover();
+  await expect(page.getByText("The lab cannot judge this kind of plan yet")).toBeVisible();
+  await expect(page.getByRole("button", { name: "New method: In which order should it be repaired?" })).toBeEnabled();
+  await page.getByLabel("Clearance").selectOption("public");
+  await expect(page.getByRole("button", { name: `New study: ${PROTECT}` })).toBeDisabled();
 });

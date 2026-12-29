@@ -288,25 +288,25 @@ def _questions() -> pd.DataFrame:
                           "actions": q.actions} for q in registers().questions.values()])
 
 
-def _papers() -> pd.DataFrame:
+def _papers(root: Path | None) -> pd.DataFrame:
     from resilink.studies.registers import registers
 
     return pd.DataFrame([{"paper_id": p.id, "title": p.title, "short": p.short, "authors": ", ".join(p.authors), "year": p.year,
                           "journal": p.journal, "summary": p.summary, "read": p.read,
                           "brings": [f"{x.brings} ({x.becomes}, {x.status})" for x in p.parts],
-                          "doi_url": f"https://doi.org/{p.doi}", "hal_url": f"https://hal.science/{p.hal}" if p.hal else None}
-                         for p in registers().papers.values()])
+                          "doi_url": f"https://doi.org/{p.doi}" if p.doi else None, "origin": p.origin, "hal_url": f"https://hal.science/{p.hal}" if p.hal else None}
+                         for p in registers(root).papers.values()])
 
 
-def _methods() -> pd.DataFrame:
+def _methods(root: Path | None) -> pd.DataFrame:
     from resilink.studies.registers import registers
 
-    reg = registers()
+    reg = registers(root)
     return pd.DataFrame([{"method_id": m.id, "title": m.title, "way": m.way, "gives": m.gives,
                           "maturity": None if m.way == "planned" else m.maturity,
                           "version": m.version or None, "summary": m.summary, "paper_id": m.paper, "question_ids": m.questions,
                           "question": next(reg.question(q).text for q in m.questions), "step": m.step or None,
-                          "assumption_ids": m.assumptions} for m in reg.methods.values()])
+                          "origin": m.origin, "created_at": m.created_at or None, "assumption_ids": m.assumptions} for m in reg.methods.values()])
 
 
 STUDY_COLUMNS = ["study_id", "title", "question", "question_id", "release", "answers", "computed", "limits", "about", "origin",
@@ -340,13 +340,13 @@ def _results(root: Path | None) -> pd.DataFrame:
     from resilink.studies import service
     from resilink.studies.registers import registers
 
-    reg, rows = registers(), []
+    methods, rows = registers(root).methods, []
     for s in service.list_studies(root):
         for a in service.answers_of(s):
             if not (a.run_id or a.kind == "finding"):
                 continue
             rows.append({"result_id": f"{s.id}/{a.id}", "title": a.title, "study": s.title, "study_id": s.id,
-                         "method": reg.method(a.method).title, "method_id": a.method, "kind": a.kind, "actions": a.actions,
+                         "method": methods[a.method].title if a.method in methods else a.method, "method_id": a.method, "kind": a.kind, "actions": a.actions,
                          "cost": a.cost, "run_id": a.run_id, "created_at": a.created_at, "created_by": a.created_by or None,
                          "release": a.release_id, "notes": list(a.notes),
                          "tier": max(a.tier, service.study_tier(s), Tier.PUBLIC).label})
@@ -437,7 +437,7 @@ def frame(t: ObjectType, release_id: str | None, root: Path | None) -> pd.DataFr
                "data_sources": _sources, "documents": lambda: _documents(root), "evidence": lambda: _evidence(root),
                "dependency_rules": _rules, "assumptions": _assumptions,
                "dependency_sources": lambda: _dependency_sources(root), "proposals": lambda: _proposals(root),
-               "questions": _questions, "papers": _papers, "methods": _methods, "studies": lambda: _studies(root),
+               "questions": _questions, "papers": lambda: _papers(root), "methods": lambda: _methods(root), "studies": lambda: _studies(root),
                "results": lambda: _results(root)}
     return _finish(readers[kind](), t, t.tier)
 

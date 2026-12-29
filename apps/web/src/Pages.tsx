@@ -1,4 +1,5 @@
 import { Callout, HTMLTable, Icon, NonIdealState, Spinner, Tag, Tooltip } from "@blueprintjs/core";
+import { Mine, Plus } from "./Add";
 import { useMethod, usePaper, useQuestions } from "./queries";
 import { StudyPage } from "./StudyPage";
 import { studyOf, WAYS, WHEN, type Check, type MethodBrief, type Question } from "./studies";
@@ -22,17 +23,14 @@ function QuestionCard({ q, alone }: { q: Question; alone?: boolean }) {
     <section className="question" aria-label={q.text}>
       {alone ? <h1>{q.text}</h1> : <h3><button className="link" onClick={() => open("question", q.question_id)}>{q.text}</button></h3>}
       <p className="quiet">{q.about}</p>
-      {q.studies.length > 0 && (
-        <div className="question-studies">
-          <h4>Studies</h4>
-          {q.studies.map((s) => (
-            <button key={s.study_id} className="method-line" onClick={() => open("study", s.study_id)}>
-              <Icon icon="comparison" size={13} /><span className="row-title">{s.title}</span><span className="quiet">{s.release}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <h4>Methods</h4>
+      <h4>Studies <Plus what="study" question={q} cannot={q.cannot} /></h4>
+      {q.studies.map((s) => (
+        <button key={s.study_id} className="method-line" onClick={() => open("study", s.study_id)}>
+          <Icon icon="comparison" size={13} /><span className="row-title">{s.title}</span><span className="quiet">{s.release}</span>
+        </button>
+      ))}
+      {!q.studies.length && <p className="quiet">None yet.</p>}
+      <h4>Methods <Plus what="method" question={q} /></h4>
       {q.methods.map((m) => <MethodLine key={m.method_id} m={m} />)}
       {!q.methods.length && <p className="quiet">None yet.</p>}
     </section>
@@ -50,7 +48,7 @@ function Board({ only }: { only?: string }) {
     <article className="page board">
       <header>
         <h1>What do you want to know?</h1>
-        <p>Choose a question. A <b>method</b> answers it, a <b>study</b> asks it on a territory and compares the answers on the same simulated disasters.</p>
+        <p>Choose a question. A <b>method</b> answers it, a <b>study</b> asks it on a territory and compares the answers on the same simulated disasters. Add your own with <Icon icon="plus" size={12} title="plus" />.</p>
       </header>
       {[...new Set(data.questions.map((q) => q.when))].map((when) => (
         <section key={when}>
@@ -93,7 +91,9 @@ function MethodPage({ id }: { id: string }) {
         <Tag minimal intent={m.way === "planned" ? "none" : "success"}>{WAYS[m.way].label}</Tag>{" "}
         {m.version && <Tag minimal>version {m.version}</Tag>}{" "}
         {m.paper && <button className="link tagged" onClick={() => open("paper", m.paper!.paper_id)}>{m.paper.short}</button>}
+        {m.file && <Mine file={m.file} what="method" />}
       </header>
+      {m.way === "by file" && m.gives && <p>Its answers come as files: open a study of its question, and choose <b>Upload an answer</b>.</p>}
       {m.simplifies && <Callout compact title="What it leaves out" className="note">{m.simplifies}</Callout>}
       <section className="page-section">
         <h2>How far it is validated</h2>
@@ -109,7 +109,7 @@ function MethodPage({ id }: { id: string }) {
                 <tr key={n.table + n.what}>
                   <td><Icon icon={n.here ? "tick-circle" : "cross-circle"} intent={n.here ? "success" : "warning"} size={15} /></td>
                   <th scope="row">{n.what}</th>
-                  <td>{n.here ? `In ${release}, or given by the lab` : n.table === "costs" ? "To be given by the study" : `Missing in ${release}`}</td>
+                  <td>{n.here ? `In ${release}, or given by the lab` : n.table === "costs" ? "To be given by the study" : n.table === "other" ? "The lab does not have this kind of data" : `Missing in ${release}`}</td>
                 </tr>
               ))}
             </tbody>
@@ -148,10 +148,10 @@ function PaperPage({ id }: { id: string }) {
   return (
     <article className="page">
       <header>
-        <p className="quiet">{p.journal}, {p.year}</p>
+        <p className="quiet">{p.journal && `${p.journal}, `}{p.year}</p>
         <h1>{p.title}</h1>
         <p>{p.authors.join(", ")}</p>
-        <a href={p.doi_url} target="_blank" rel="noreferrer">Publisher's page</a>
+        {p.doi_url && <a href={p.doi_url} target="_blank" rel="noreferrer">Publisher's page</a>}
         {p.hal_url && <> · <a href={p.hal_url} target="_blank" rel="noreferrer">Open version (HAL)</a></>}
       </header>
       <p>{p.summary}</p>
@@ -170,7 +170,8 @@ function PaperPage({ id }: { id: string }) {
             ))}
           </tbody>
         </HTMLTable>
-        {p.read !== "full text" && <p className="quiet">Read so far: its {p.read} only. This list will change with the full text.</p>}
+        {p.read === "not read" && <p className="quiet">Added on this computer with its method. Nobody has listed yet what else it brings.</p>}
+        {p.read !== "full text" && p.read !== "not read" && <p className="quiet">Read so far: its {p.read} only. This list will change with the full text.</p>}
       </section>
     </article>
   );

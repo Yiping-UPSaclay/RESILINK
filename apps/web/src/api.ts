@@ -1,4 +1,5 @@
-// The lab's read operations over HTTP (apps/api). The workspace has no other access to data.
+// The lab's operations over HTTP (apps/api): those that read, and what a person may add (ADR-0015). The workspace has no
+// other access to data.
 import type * as GeoJSON from "geojson";
 
 export interface Ref {
@@ -240,6 +241,29 @@ export async function callOp<T>(op: string, payload: unknown, clearance: string,
   });
   return (await read<{ output: T }>(response)).output;
 }
+
+/** A long computation asked from the pages: it runs in the lab, whatever page is open. */
+export interface Job {
+  job_id: string;
+  op: string;
+  study_id: string;
+  state: "running" | "done" | "failed" | "stopped";
+  step: string;
+  problem: string;
+  output: { answer_id?: string } | null;
+  elapsed_s: number;
+}
+
+export const fetchJobs = async (): Promise<Job[]> => (await read<{ jobs: Job[] }>(await fetch("/api/v1/jobs"))).jobs;
+
+export const startJob = async (op: string, payload: unknown, clearance: string): Promise<Job> =>
+  read(await fetch(`/api/v1/jobs/${op}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Resilink-Clearance": clearance },
+    body: JSON.stringify(payload),
+  }));
+
+export const stopJob = async (id: string): Promise<Job> => read(await fetch(`/api/v1/jobs/${id}/stop`, { method: "POST" }));
 
 export const getSession = async (): Promise<Session> => read(await fetch("/api/v1/session"));
 

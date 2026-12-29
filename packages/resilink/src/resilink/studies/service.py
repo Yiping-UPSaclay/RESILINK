@@ -23,7 +23,14 @@ from resilink.domain.config import ExperimentConfig
 from resilink.domain.vocab import SYNTHETIC_TERRITORIES, Tier
 from resilink.engine.compose import CompositionError, compose
 from resilink.experiments import places
-from resilink.experiments.runner import RunResult, estimate, reproduce_run, run_experiment
+from resilink.experiments.runner import (
+    RunResult,
+    compute_run_id,
+    estimate,
+    get_release,
+    reproduce_run,
+    run_experiment,
+)
 from resilink.io.hashing import canonical_json, stable_hash
 from resilink.io.paths import resolve
 from resilink.io.results import ResultsStore, run_tier
@@ -61,6 +68,7 @@ class Answer:
     created_by: str = ""
     solve_s: float | None = None
     case_id: str = ""
+    current: bool = True  # False: its run was computed with inputs that have changed since
 
     @property
     def tier(self) -> Tier:
@@ -138,7 +146,7 @@ def _state(data: Path | None) -> tuple[Any, ...]:
     """Everything the studies and their answers are read from: when none of it changed, what was read still holds."""
     files = [*resolve("configs").rglob("*.yaml"), *resolve("knowledge").glob("*.yaml"), *studies_root(data).glob("*/*"),
              *ResultsStore(data).root.glob("run-*/manifest.json")]
-    return id(registers()), tuple((str(p), p.stat().st_mtime_ns) for p in files)
+    return id(registers(data)), tuple((str(p), p.stat().st_mtime_ns) for p in files)
 
 
 @lru_cache(maxsize=4)
@@ -221,7 +229,7 @@ def _answers(study: Study) -> list[Answer]:
                        created_at=runs[r]["created"]) for r in study.runs]
     if study.definition is None:
         return []
-    d, reg = study.definition, registers()
+    d, reg = study.definition, registers(study.root)
     kept = [_answer(study, k) for k in _kept(study)]
     created = {r["run_id"]: r["created"] for r in stored_runs(study.root)}
     out: list[Answer] = []
@@ -230,7 +238,7 @@ def _answers(study: Study) -> list[Answer]:
         run, today = _run_of(cfg, study.root, any_inputs=not settings)
         note = () if today or not run else ("Computed with earlier inputs: compute the study again to bring it up to date.",)
         out.append(Answer(id=ident, study_id=study.id, method=method, title=title, kind="simulation", way="computed",
-                          run_id=run, release_id=study.release_id, settings=settings, notes=note,
+                          run_id=run, release_id=study.release_id, settings=settings, notes=note, current=not note,
                           version=reg.method(method).version, created_at=created.get(run or "")))
 
     plans = "plan" in reg.question(d.question).gives
@@ -369,11 +377,13 @@ def _keep(study: Study, method: Method, answer: Plan | Finding, *, case: Case, w
     return _answer(study, record)
 
 
-def _add(study: Study, method: Method, answer: Plan | Finding, built: BuiltCase, *, workers: int | None, **about: Any) -> Answer:
+def _add(study: Study, method: Method, answer: Plan | Finding, built: BuiltCase, *, workers: int | None,
+         tell: Callable[[str], None] = lambda _: None, **about: Any) -> Answer:
     if isinstance(answer, Finding):
         _check_finding(answer, built, study.root)
         return _keep(study, method, answer, case=built.case, cost=None, run_id=None, **about)
     checked = check_plan(answer, built)
+    tell("Simulating the same disasters with this plan")
     _, run = _evaluate(study, checked.plan, checked.cost, workers)
     about["notes"] = (*about.get("notes", ()), *checked.notes)
     run_id = run.run_id
@@ -387,10 +397,10 @@ def _defined(study: Study) -> None:
 
 def add_answer(study: Study, answer: Plan | Finding, *, method: str = BY_HAND, title: str = "", case_id: str = "",
                settings: dict[str, Any] | None = None, solve_s: float | None = None, created_by: str = "",
-               workers: int | None = None) -> Answer:
+               workers: int | None = None, tell: Callable[[str], None] = lambda _: None) -> Answer:
     """Take in an answer made outside the lab: check it, evaluate it if it is a plan, keep it."""
     _defined(study)
-    m, q = registers().method(method), study.ask()
+    m, q = registers(study.root).method(method), study.ask()
     if m.way in ("simulation", "reference"):
         raise Refused(f"{m.id} is computed by the lab: give the method that made this answer, or {BY_HAND}")
     kind = "plan" if isinstance(answer, Plan) else "finding"
@@ -398,13 +408,14 @@ def add_answer(study: Study, answer: Plan | Finding, *, method: str = BY_HAND, t
         raise Refused(f"this study asks for a {' or a '.join(q.gives)}, and the file holds a {kind}")
     if q.id not in m.questions and m.id != BY_HAND:
         raise Refused(f"method {m.id} does not answer '{q.text}'")
+    tell("Checking the answer against the study's data")
     built = build_case(study)
     if case_id and case_id != built.case.case_id:
         raise Refused(f"this answer was made for {case_id}; the study's case is now {built.case.case_id}. Export it again.")
     assert study.definition is not None
     lacking = missing_on(study.release_id, m.needs, study.root, costs=bool(study.definition.costs))
     notes = (f"Made with data the lab does not have here: {'; '.join(in_words(n) for n in lacking)}.",) if lacking else ()
-    return _add(study, m, answer, built, workers=workers, way="by file", title=title, created_by=created_by,
+    return _add(study, m, answer, built, workers=workers, tell=tell, way="by file", title=title, created_by=created_by,
                 settings=settings or {}, notes=notes, solve_s=solve_s)
 
 
@@ -414,7 +425,7 @@ def check_study(study: Study) -> None:
     d = study.definition
     assert d is not None
     for spec in d.answers:
-        m = registers().method(spec.method)
+        m = registers(study.root).method(spec.method)
         if spec.method == SIMULATION:
             compose(with_settings(study.config, spec.settings))
             continue
@@ -431,10 +442,40 @@ def cost_of(study: Study) -> dict[str, Any]:
     """How many worlds computing the study simulates, and about how long it takes (nothing is reused)."""
     _defined(study)
     assert study.definition is not None
-    one = estimate(study.config, ResultsStore(study.root))
+    one = estimate(study.config, ResultsStore(study.root), study.root)
     n = max(1, len(study.definition.answers) + ("plan" in study.ask().gives))
     return {"answers": n, "cascade_simulations": n * one["cascade_simulations"],
             "estimated_seconds": round(n * one["estimated_seconds"], 1)}
+
+
+def base_is_there(study: Study) -> bool:
+    """Whether the study's simulation with nothing done is computed, exactly as it would be now."""
+    return ResultsStore(study.root).exists(compute_run_id(study.config, get_release(study.release_id, study.root)))
+
+
+def to_compute(study: Study) -> dict[str, Any] | None:
+    """What the study still waits for: the answers to compute (``again``: they are there, from inputs that have changed),
+    whether the lab can (``problem``: why not), the worlds that takes and about how long. None when every answer is there, with the inputs of today."""
+    if study.definition is None:
+        return None
+    waiting = [a for a in answers_of(study) if a.kind != "finding" and (a.run_id is None or not a.current)]
+    if not waiting:
+        return None
+    problem = ""
+    try:
+        check_study(study)
+        get_release(study.release_id, study.root)
+    except (ValueError, CompositionError) as exc:
+        problem = str(exc)
+    except FileNotFoundError:
+        problem = f"The data {study.release_id} are not on this computer."
+    one = estimate(study.config, ResultsStore(study.root), study.root)
+    if problem or base_is_there(study):
+        times = sum(a.id not in (NOTHING, SIMULATION) for a in waiting)
+    else:  # the plans already there are evaluated again, on the new disasters
+        times = 1 + sum(a.id not in (NOTHING, SIMULATION) and a.kind != "finding" for a in answers_of(study))
+    return {"answers": [a.title for a in waiting], "again": all(a.run_id for a in waiting), "worlds": times * one["cascade_simulations"],
+            "seconds": round(times * one["estimated_seconds"], 1), "problem": problem}
 
 
 def compute(study: Study, *, workers: int | None = None, created_by: str = "",
@@ -450,7 +491,7 @@ def compute(study: Study, *, workers: int | None = None, created_by: str = "",
         run_experiment(_with_workers(study.config, workers), data=study.root)
     built: BuiltCase | None = None
     for spec in d.answers:
-        m = registers().method(spec.method)
+        m = registers(study.root).method(spec.method)
         title = spec.title or m.title
         if spec.method == SIMULATION:
             tell(f"Simulating: {title}")
@@ -513,7 +554,7 @@ def _loss(metrics: pd.DataFrame, scenario_id: str, system: str) -> tuple[dict[st
 
 def compare(study: Study, scenario_id: str | None = None, system: str = ALL) -> dict[str, Any]:
     """The answers of a study side by side, for one scenario or an average year, for one system or all."""
-    store, answers = ResultsStore(study.root), answers_of(study)
+    store, answers, methods = ResultsStore(study.root), answers_of(study), registers(study.root).methods
     ran = [a for a in answers if a.run_id and store.exists(a.run_id)]
     about = places.run_scenarios(ran[0].run_id or "", study.root) if ran else None
     scenarios = [{"scenario_id": s["scenario_id"], "title": s["title"]} for s in about["scenarios"]] if about else []
@@ -553,7 +594,8 @@ def compare(study: Study, scenario_id: str | None = None, system: str = ALL) -> 
                         diff["most_share"] = by[diff["most_in"]] / diff["value"]
                 elif against == run_id or (a.actions == 0):  # a plan without actions is 'do nothing' itself
                     diff = {"value": 0.0, "p05": 0.0, "p95": 0.0, "share": 0.0, "clear": False}
-        rows.append({"answer_id": a.id, "title": a.title, "method": a.method, "method_title": registers().method(a.method).title,
+        rows.append({"answer_id": a.id, "title": a.title, "method": a.method,
+                     "method_title": methods[a.method].title if a.method in methods else a.method,  # one taken away since
                      "kind": a.kind, "way": a.way, "names": _names(study, a), "computed": a in ran or a.kind == "finding", "run_id": a.run_id if a in ran else None,
                      "actions": a.actions, "by_action": a.by_action, "cost": a.cost, "loss": loss, "worst": worst,
                      "change": diff, "objective": a.objective, "notes": list(a.notes), "settings": a.settings,
@@ -581,7 +623,6 @@ def _size(n: int) -> str:
 def validation(method: Method, data: Path | None = None, internal: bool = True) -> list[dict[str, Any]]:
     """What is known of a method's worth, in this order (ADR-0014 decision 9)."""
     from resilink.benchmarks import list_scores, load_benchmark
-    from resilink.experiments.runner import get_release
 
     checks: list[dict[str, Any]] = [{
         "id": "equations", "title": "Does what its equations say", "state": "yes" if method.equations else "not yet",

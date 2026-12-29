@@ -244,8 +244,8 @@ Sensitivity analysis and new campaigns wait for A1. They then enter as methods a
 - **What stays restricted on a real territory:** the actions of a plan and the exported case; what a plan changes in a
   200 m square, because the square points at the asset; and evaluating chosen assets, because trying them one by one
   would rank them. Totals and effects by commune are `internal`.
-- **Not built yet:** curves are shown as tables (their drawing comes with A3); policies come with A7; a study is computed
-  from the terminal, because the workspace only reads (UI4 brings actions with approval).
+- **Not built yet:** curves are shown as tables (their drawing comes with A3); policies come with A7. Studies,
+  methods and answers are added from the workspace since [ADR-0015](0015-adding-from-the-workspace.md).
 
 ## Consequences and limits
 

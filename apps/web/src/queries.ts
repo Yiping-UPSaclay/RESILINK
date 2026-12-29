@@ -1,5 +1,6 @@
 // The lab's answers, cached: a release never changes, so what was read once shows at once.
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import {
   callOp,
   getSession,
@@ -20,7 +21,7 @@ import {
   type Run,
   type RunScenarios,
 } from "./api";
-import type { AnswerContent, Method, Paper, Question, Study } from "./studies";
+import type { AnswerContent, Method, MethodChoice, Paper, Question, Start, Study, StudyDraft } from "./studies";
 import { useWorkspace, YEAR } from "./store";
 
 export const PAGE = 100;
@@ -241,6 +242,46 @@ export const useQuestions = () => {
   return useQuery({
     queryKey: ["questions", clearance],
     queryFn: ({ signal }) => callOp<{ questions: Question[] }>("studies.questions", {}, clearance, signal),
+  });
+};
+
+/** What a new study can be made of, for one question. */
+export const useStudyChoices = (question: string) => {
+  const { clearance } = useWorkspace();
+  return useQuery({
+    queryKey: ["study choices", clearance, question],
+    queryFn: ({ signal }) =>
+      callOp<{ starts: Start[]; methods: Record<string, MethodChoice[]> }>("studies.choices", { question_id: question }, clearance, signal),
+    enabled: !!question,
+  });
+};
+
+/** What the lab says of a study being filled in: what is missing, its name, how long it would take. Asked once typing stops. */
+export const useDraft = (draft: StudyDraft | null) => {
+  const { clearance } = useWorkspace();
+  const now = JSON.stringify(draft);
+  const [settled, setSettled] = useState(now);
+  useEffect(() => {
+    const t = setTimeout(() => setSettled(now), 250);
+    return () => clearTimeout(t);
+  }, [now]);
+  const asked = useQuery({
+    queryKey: ["draft", clearance, settled],
+    queryFn: ({ signal }) =>
+      callOp<{ problem: string; title: string; worlds: number; seconds: number }>("studies.preview", JSON.parse(settled), clearance, signal),
+    enabled: settled !== "null",
+    placeholderData: keepPreviousData,
+  });
+  return { ...asked, isFetching: asked.isFetching || settled !== now };
+};
+
+export const useMethodChoices = () => {
+  const { clearance, release } = useWorkspace();
+  return useQuery({
+    queryKey: ["method choices", clearance, release],
+    queryFn: ({ signal }) =>
+      callOp<{ needs: { need_id: string; what: string; here: boolean | null }[]; papers: { paper_id: string; short: string; title: string }[] }>(
+        "methods.choices", { release }, clearance, signal),
   });
 };
 

@@ -709,7 +709,7 @@ def validate_experiment(inp: ExperimentIn, ctx: OpContext) -> ValidateOut:
     except (FileNotFoundError, CompositionError, OutputTierError) as exc:
         return ValidateOut(valid=False, run_id=None, already_computed=False, cascade_simulations=0,
                            estimated_seconds=0, within_quota=False, errors=[str(exc)])
-    est = estimate(cfg, _store(ctx))
+    est = estimate(cfg, _store(ctx), ctx.data)
     rid = compute_run_id(cfg, release, composition)
     return ValidateOut(valid=True, run_id=rid, already_computed=_store(ctx).exists(rid),
                        cascade_simulations=est["cascade_simulations"], estimated_seconds=est["estimated_seconds"],
@@ -731,7 +731,7 @@ def submit_experiment(inp: ExperimentIn, ctx: OpContext) -> SubmitOut:
     if (needed := links_tier(cfg, ctx.data)) > ctx.tier:
         raise OpDenied(f"the dependency links of this experiment need '{needed.label}' clearance "
                        f"(principal has '{ctx.tier.label}')")
-    est = estimate(cfg)
+    est = estimate(cfg, data=ctx.data)
     if est["cascade_simulations"] > ctx.max_cascade_simulations:
         raise OpDenied(f"{est['cascade_simulations']} simulations exceed quota {ctx.max_cascade_simulations}")
     res = run_experiment(cfg, data=ctx.data)
