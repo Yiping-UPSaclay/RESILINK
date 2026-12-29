@@ -1,5 +1,6 @@
 import { Button, Callout, Checkbox, InputGroup, NonIdealState, NonIdealStateIconSize, Spinner, Tag } from "@blueprintjs/core";
 import { useEffect, useRef, useState } from "react";
+import { Plus } from "./Add";
 import type { Brief } from "./api";
 import { WAYS, type Way } from "./studies";
 import { colorOf, formatValue, LATEST_FIRST, propertyLabel, typeInfo } from "./labels";
@@ -60,6 +61,7 @@ function Row({ o }: { o: Brief }) {
     .filter((x) => x && !o.title.includes(String(x)));
   if (o.type === "study") under.push(formatValue("release", o.summary.release), `${o.summary.computed} of ${o.summary.answers} answers computed`);
   if (o.type === "method") under.push(WAYS[o.summary.way as Way]?.label ?? "", o.summary.question ?? "");
+  if (o.type === "method" && o.summary.origin === "this computer") under.push("Added here");
   if (o.type === "paper") under.push(o.summary.short ?? "");
   if (o.type === "result") under.push(o.summary.study ?? "");
   const when = ["finished_at", "computed_at", "created_at"].find((k) => o.summary[k]);
@@ -97,7 +99,9 @@ export function Explorer() {
       <header className="panel-head">
         <h2>{typeInfo(type).plural}</h2>
         <span className="quiet">{first ? first.total.toLocaleString("en-GB") : ""}</span>
+        <span className="grow" />
         {filtered && <Button size="small" variant="minimal" text="Clear" onClick={() => explore({ query: "", filters: {} })} />}
+        {(type === "study" || type === "method") && <Plus what={type} large />}
       </header>
       {kind && <p className="about quiet">{kind.description}</p>}
       <div className="pad-x">

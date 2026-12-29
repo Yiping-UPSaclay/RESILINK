@@ -13,7 +13,9 @@ export interface MethodBrief {
   paper: string | null;
   paper_id: string | null;
   step: string;
+  origin: Origin;
 }
+export type Origin = "lab" | "this computer";
 export type Way = "simulation" | "reference" | "installed" | "by file" | "planned";
 
 export interface Question {
@@ -23,6 +25,7 @@ export interface Question {
   about: string;
   gives: string[];
   actions: string[];
+  cannot: string; // why no study can ask it yet
   methods: MethodBrief[];
   studies: { study_id: string; title: string; release: string; origin: string; answers: number }[];
 }
@@ -72,6 +75,8 @@ export interface Study {
   limits: { max_actions?: number; budget?: number; unit?: string };
   assumptions: string[];
   takes_answers: boolean;
+  file: string; // where a study of this computer is written, in the data folder
+  waiting: { answers: string[]; again: boolean; worlds: number; seconds: number; problem: string } | null; // what is still to compute
   scenarios: { scenario_id: string; title: string }[];
   scenario_id: string;
   systems: string[];
@@ -110,6 +115,35 @@ export interface Method extends Omit<MethodBrief, "paper" | "paper_id"> {
   settings_about: string;
   validation: Check[];
   studies: { study_id: string; title: string; release: string; answers: number }[];
+  file: string;
+}
+
+/** A simulation a new study can start from. */
+export interface Start {
+  study_id: string;
+  title: string;
+  release: string;
+  territory: string;
+  hazard: string;
+  scenarios: { scenario_id: string; title: string }[];
+  chosen: string[];
+}
+export interface MethodChoice {
+  method_id: string;
+  title: string;
+  way: Way;
+  can: boolean;
+  why: string;
+}
+export interface StudyDraft {
+  question_id: string;
+  start_from: string;
+  scenarios: string[];
+  actions: string[];
+  max_actions: number | null;
+  methods: string[];
+  title: string;
+  about: string;
 }
 
 export interface Paper {
@@ -123,6 +157,7 @@ export interface Paper {
   read: string;
   doi_url: string;
   hal_url: string | null;
+  origin: Origin;
   parts: { brings: string; becomes: string; status: string; step: string; method_id: string | null }[];
 }
 

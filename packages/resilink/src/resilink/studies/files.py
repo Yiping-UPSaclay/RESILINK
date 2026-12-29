@@ -35,8 +35,7 @@ class AnswerFile:
     settings: dict[str, Any] = field(default_factory=dict)
 
 
-def _text(path: Path) -> str:
-    raw = path.read_bytes()
+def _text(raw: bytes) -> str:
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:  # Excel's plain "CSV" on a French or English computer
@@ -56,8 +55,7 @@ def _number(value: str, line: int, column: str, name: str) -> float:
         raise ValueError(f"{name}, line {line}: {column} must be a number, not {value!r}") from None
 
 
-def _read_csv(path: Path, title: str, value_name: str, unit: str) -> Plan | Finding:
-    text = _text(path)
+def _read_csv(path: Path, text: str, title: str, value_name: str, unit: str) -> Plan | Finding:
     head = text.splitlines()[0] if text.strip() else ""
     sep = max(";,\t", key=head.count)  # French spreadsheets separate with semicolons and write decimal commas
     reader = csv.DictReader(io.StringIO(text), delimiter=sep)
@@ -95,14 +93,22 @@ def read_answer(path: Path, title: str = "", value_name: str = "Value", unit: st
     """Read a plan or a finding. ``title``, ``value_name`` and ``unit`` describe a finding given as a CSV."""
     if not path.is_file():
         raise ValueError(f"no file {path}")
+    return parse_answer(path.name, _text(path.read_bytes()), title, value_name, unit)
+
+
+def parse_answer(name: str, text: str, title: str = "", value_name: str = "Value", unit: str = "") -> AnswerFile:
+    """The same from the text of a file. ``name`` is that of the file: its ending says how to read it."""
+    path = Path(name)
     kind = path.suffix.lower()
     try:
         if kind == ".csv":
-            return AnswerFile(_read_csv(path, title, value_name, unit))
+            return AnswerFile(_read_csv(path, text, title, value_name, unit))
+        if kind in (".xlsx", ".xls", ".ods"):
+            raise ValueError(f"{path.name}: save the sheet as CSV first (File, Save as, CSV)")
         if kind not in (".json", ".yaml", ".yml"):
             raise ValueError(f"{path.name}: a plan or a finding is a .csv, .json or .yaml file")
         try:
-            data = json.loads(_text(path)) if kind == ".json" else yaml.safe_load(_text(path))
+            data = json.loads(text) if kind == ".json" else yaml.safe_load(text)
         except (json.JSONDecodeError, yaml.YAMLError) as exc:
             raise ValueError(f"{path.name} cannot be read: {exc}") from None
         if not isinstance(data, dict) or ("actions" in data) == ("finding" in data):

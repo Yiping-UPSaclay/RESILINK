@@ -12,7 +12,15 @@ from pathlib import Path
 from typing import Any
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    ValidationError,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
 
 from resilink.domain.config import ExperimentConfig
 from resilink.domain.vocab import Tier
@@ -64,8 +72,8 @@ class StudyDefinition(_Strict):
         return check_id(v, "study id")
 
     @model_validator(mode="after")
-    def _fits_its_question(self) -> StudyDefinition:
-        reg = registers()
+    def _fits_its_question(self, info: ValidationInfo) -> StudyDefinition:
+        reg = registers((info.context or {}).get("data"))  # with the methods added on this computer
         q = reg.question(self.question)
         extra = [a for a in self.actions if a not in q.actions]
         if extra:
@@ -118,6 +126,10 @@ class Study:
         return registers().question(self.question)
 
 
+def read_definition(raw: Any, data: Path | None = None) -> StudyDefinition:
+    return StudyDefinition.model_validate(raw, context={"data": data})
+
+
 def simulation_config(d: StudyDefinition) -> ExperimentConfig:
     raw = load_yaml(d.simulation) if isinstance(d.simulation, str) else d.simulation
     return ExperimentConfig.model_validate(raw)
@@ -145,7 +157,7 @@ def studies_root(data: Path | None) -> Path:
 
 def _read(path: Path, origin: str, data: Path | None) -> Study:
     try:
-        d = StudyDefinition.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+        d = read_definition(yaml.safe_load(path.read_text(encoding="utf-8")), data)
         cfg = simulation_config(d)
         return Study(id=d.id, title=d.title, question=d.question, release_id=cfg.release, origin=origin, about=d.about,
                      definition=d, file=path, root=data)
@@ -172,7 +184,12 @@ def defined_studies(data: Path | None = None) -> list[Study]:
 
 def keep_study(path: Path, data: Path | None = None, replace_existing: bool = False) -> Study:
     """Keep a study file on this computer, checked first."""
-    d = StudyDefinition.model_validate(yaml.safe_load(path.read_text(encoding="utf-8")))
+    return keep_text(path.read_text(encoding="utf-8"), data, replace_existing)
+
+
+def keep_text(text: str, data: Path | None = None, replace_existing: bool = False) -> Study:
+    """Keep a study on this computer from the text of its file, checked first."""
+    d = read_definition(yaml.safe_load(text), data)
     simulation_config(d)
     if any(s.id == d.id and s.origin == "lab" for s in defined_studies(data)):
         raise ValueError(f"the lab already has a study called {d.id}: give yours another id")
@@ -180,9 +197,9 @@ def keep_study(path: Path, data: Path | None = None, replace_existing: bool = Fa
     if kept.is_file() and not replace_existing:
         raise ValueError(f"a study called {d.id} is already kept on this computer; add --replace to change it")
     kept.parent.mkdir(parents=True, exist_ok=True)
-    kept.write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
+    kept.write_text(text, encoding="utf-8")
     return _read(kept, "this computer", data)
 
 
-__all__ = ["NOTHING", "SIMULATION", "AnswerSpec", "Cost", "Study", "StudyDefinition", "defined_studies", "keep_study",
-           "simulation_config", "studies_root", "with_settings"]
+__all__ = ["NOTHING", "SIMULATION", "AnswerSpec", "Cost", "Study", "StudyDefinition", "defined_studies", "keep_study", "keep_text",
+           "read_definition", "simulation_config", "studies_root", "with_settings"]

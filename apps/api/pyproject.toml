@@ -1,7 +1,7 @@
 [project]
 name = "resilink-web"
 version = "0.1.0"
-description = "Local web API and workspace of the RESILINK lab: a read-only projection of the Operation Registry (ADR-0011)."
+description = "Local web API and workspace of the RESILINK lab: a projection of the Operation Registry (ADR-0011, ADR-0015)."
 license = "Apache-2.0"
 requires-python = ">=3.12"
 dependencies = [

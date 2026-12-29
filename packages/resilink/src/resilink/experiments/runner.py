@@ -23,6 +23,7 @@ from resilink.domain.config import ExperimentConfig
 from resilink.domain.vocab import Tier
 from resilink.engine.compose import Composition, compose, instantiate
 from resilink.engine.plans import apply_plan
+from resilink.hazards.listing import simulated
 from resilink.io.hashing import stable_hash
 from resilink.io.paths import git_state
 from resilink.io.release import Release, load_release
@@ -75,28 +76,56 @@ def compute_run_id(cfg: ExperimentConfig, release: Release, composition: Composi
     return "run-" + stable_hash(payload, n=16)
 
 
-def cpu_seconds_per_world(release_id: str, store: ResultsStore | None) -> float:
-    """Median CPU seconds per simulated world of the earlier runs on this release (wall time x workers), or the
-    synthetic hint when there are none: one world of Bouches-du-Rhône costs about 200 times one synthetic world."""
-    if store is not None:
-        seen = []
-        for r in store.list_runs():
-            if r.get("release") != release_id:
-                continue
-            m = store.manifest(r["run_id"])
-            workers = int(m.get("config", {}).get("design", {}).get("workers", 1) or 1)
-            if m.get("cascade_simulations"):
-                seen.append(m["elapsed_s"] * workers / m["cascade_simulations"])
-        if seen:
-            return float(np.median(seen))
-    return SECONDS_PER_SAMPLE_HINT
+def _timed_runs(store: ResultsStore) -> list[tuple[str, dict[str, Any], float, float]]:
+    """Of each earlier run: its release, the CPU seconds per world of each scenario, the CPU seconds per world overall (wall
+    time x workers), and how many times longer it took than its simulated worlds alone (loading, waiting for the last)."""
+    out = []
+    for r in store.list_runs():
+        m = store.manifest(r["run_id"])
+        worlds, timed = m.get("cascade_simulations"), m.get("timings_by_scenario") or {}
+        if not worlds or not m.get("elapsed_s"):
+            continue
+        spent = m["elapsed_s"] * int(m.get("config", {}).get("design", {}).get("workers", 1) or 1)
+        cpu = sum(t["worlds"] * t["cpu_s_per_world"] for t in timed.values())
+        out.append((str(m.get("release_id")), {k: float(t["cpu_s_per_world"]) for k, t in timed.items()}, spent / worlds,
+                    max(1.0, spent / cpu) if cpu else 1.0))
+    return out
 
 
-def estimate(cfg: ExperimentConfig, store: ResultsStore | None = None) -> dict[str, Any]:
-    scenarios = cfg.components.hazard.params.get("scenarios")
-    d = cfg.design
-    n = sum(d.outer * d.inner_for(s) for s in scenarios) if scenarios else 3 * d.outer * d.inner
-    seconds = n * cpu_seconds_per_world(cfg.release, store) / max(1, cfg.design.workers)
+def cpu_seconds(cfg: ExperimentConfig, scenarios: list[str], store: ResultsStore | None) -> float:
+    """CPU seconds an experiment will take, from the earlier runs of the same scenarios (a flood of 1,000 years costs about a
+    hundred times a small fire), else of the same release, else the synthetic hint."""
+    worlds = {s: cfg.design.outer * cfg.design.inner_for(s) for s in scenarios}
+    runs = _timed_runs(store) if store is not None else []
+    here = [r for r in runs if r[0] == cfg.release]
+    usual = float(np.median([r[2] for r in here])) if here else SECONDS_PER_SAMPLE_HINT
+    total, slower = 0.0, []
+    for s, n in worlds.items():
+        same = [r for r in here if s in r[1]] or [r for r in runs if s in r[1]]
+        if same:
+            slower.append(float(np.median([r[3] for r in same])))
+            total += n * float(np.median([r[1][s] for r in same])) * slower[-1]
+        else:
+            total += n * usual
+    return total
+
+
+def scenarios_of(cfg: ExperimentConfig, data: Path | None = None) -> list[str] | None:
+    """The scenarios an experiment will simulate, without building its hazard model; None when only that would tell."""
+    hazard = cfg.components.hazard
+    if hazard.params.get("scenarios"):
+        return list(hazard.params["scenarios"])
+    try:
+        return simulated(hazard.model, hazard.params, get_release(cfg.release, data).read("hazard_scenarios"))
+    except FileNotFoundError:
+        return None
+
+
+def estimate(cfg: ExperimentConfig, store: ResultsStore | None = None, data: Path | None = None) -> dict[str, Any]:
+    d, scenarios = cfg.design, scenarios_of(cfg, data)
+    listed = scenarios or ["", "", ""]  # a hazard model from elsewhere that does not name them: three, as a guess
+    n = sum(d.outer * d.inner_for(s) for s in listed)
+    seconds = (cpu_seconds(cfg, listed, store) if scenarios else n * SECONDS_PER_SAMPLE_HINT) / max(1, d.workers)
     return {"cascade_simulations": n, "estimated_seconds": round(seconds, 1)}
 
 

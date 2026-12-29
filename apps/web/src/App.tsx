@@ -1,8 +1,10 @@
 import { Button, NonIdealState, SegmentedControl, Spinner } from "@blueprintjs/core";
 import { useEffect } from "react";
+import { AddForm } from "./Add";
 import { Group, Panel, Separator } from "react-resizable-panels";
 import { Explorer } from "./Explorer";
 import { GraphView } from "./GraphView";
+import { useRefreshWhenComputed } from "./jobs";
 import { LinksFrom } from "./LinksFrom";
 import { MapView } from "./MapView";
 import { ObjectPanel } from "./ObjectPanel";
@@ -37,6 +39,7 @@ export function App() {
   const { data: session, error, refetch } = useSession();
   const { dark, release, view, page, setView } = useWorkspace();
   useAddress(session?.release);
+  useRefreshWhenComputed();
   useEffect(() => {
     document.body.classList.toggle("bp6-dark", dark); // menus and dialogs open on the body
   }, [dark]);
@@ -99,6 +102,7 @@ export function App() {
           </Panel>
         </Group>
       </div>
+      <AddForm />
     </div>
   );
 }

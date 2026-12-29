@@ -51,6 +51,8 @@ class MissingData(ValueError):
 
 
 def in_words(n: DataNeed) -> str:
+    if n.table == "other":  # data the lab has no name for: said in words only
+        return n.what
     columns = ", ".join(f"{c}{f', {u}' if u else ''}" for c, u in n.columns.items())
     return f"{n.what or n.table} ({n.table}{': ' + columns if columns else ''})"
 

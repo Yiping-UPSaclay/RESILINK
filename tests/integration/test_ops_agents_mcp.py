@@ -86,6 +86,8 @@ def test_mcp_server_projects_the_registry(monkeypatch):
     tools = asyncio.run(srv.list_tools())
     expected = {s.tool_name for s in REGISTRY.allowed(max_side_effect=SideEffect.COMPUTE, tier=Tier.INTERNAL)}
     assert {t.name for t in tools} == expected
+    assert "studies__choices" in expected  # what a study may ask can be read; adding one is a person's action (ADR-0015)
+    assert not {"studies__create", "studies__add_answer", "methods__create", "proposals__decide"} & expected
     res = asyncio.run(srv.call_tool("hazards__list_scenarios", {}))
     assert "flood_rp100" in str(res)
     monkeypatch.setenv("RESILINK_MCP_TIER", "restricted")  # every tool result reaches the client's model (I4)

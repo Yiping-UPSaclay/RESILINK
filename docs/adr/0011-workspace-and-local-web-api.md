@@ -46,8 +46,9 @@ sensitivity, interventions) would otherwise be built twice, so the application c
    - It holds no lab logic and computes no lab number (I1). It shows what the operations return.
    - It draws every object type from the ontology, so a new type needs no new screen (ADR-0010).
 3. **`apps/api`** is a FastAPI projection of the Operation Registry, started by `uv run resilink-web`.
-   - It serves the *read* operations only, at `POST /api/v1/ops/<name>`, with an OpenAPI description. Each call goes
-     through the registry's policy and is recorded in `op_calls` (I6).
+   - It serves the *read* operations at `POST /api/v1/ops/<name>`, with an OpenAPI description. Each call goes through
+     the registry's policy and is recorded in `op_calls` (I6). Since [ADR-0015](0015-adding-from-the-workspace.md) it
+     also takes a few named actions of the person at this computer. Nothing else writes.
    - It is for the person at this computer: it listens on 127.0.0.1, answers only to its own host name and its own
      pages, and has no accounts. Serving other people needs the P3 work first (OAuth, tiers per person).
    - It gives at most `internal` data. A page may ask for less, never for more. Restricted results (ADR-0005) are not
@@ -66,7 +67,8 @@ sensitivity, interventions) would otherwise be built twice, so the application c
 
 **Acceptance** (tests in `tests/acceptance/test_adr0011.py`; AC2, AC3 and AC5 run in a real browser,
 `apps/web/e2e/`).
-- AC1: the web API gives every read operation, with the same answer as the registry, and nothing that writes.
+- AC1: the web API gives every read operation, with the same answer as the registry, and nothing that writes except the
+  actions named in ADR-0015.
 - AC2: one selection shows in the search, the list, the graph, the table and the object panel, and the way back works.
 - AC3: pointing at an object on the map shows its main information, and a click opens it.
 - AC4 (guard): the clearance can be lowered but not raised, and requests from other sites or host names are refused.
@@ -74,9 +76,9 @@ sensitivity, interventions) would otherwise be built twice, so the application c
   service.
 
 **Out of scope.**
-- Scenarios and runs started from the workspace: they come with the P2b screens.
-- The Copilot and the actions (propose, decide): the next workspace step. Decisions stay with humans (I2), so writing
-  through HTTP needs its own protection.
+- Scenarios and runs started from the workspace. ADR-0015 since lets a person compute a study there.
+- The Copilot and the actions on proposals (propose, decide): a later workspace step (UI4). Decisions stay with humans
+  (I2), so writing through HTTP needs its own protection.
 - Accounts, HTTPS and shared deployment (P3).
 
 **Consequences.**

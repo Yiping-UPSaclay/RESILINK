@@ -106,7 +106,7 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     effis_burnt_areas: "Past fires (EFFIS)",
   },
   set_kind: { return_periods: "By return period", event_catalogue: "Past event" },
-  origin: { lab: "Kept with the lab", runs: "Runs that no study asked for", problem: "Cannot be read" },
+  origin: { lab: "Kept with the lab", "this computer": "Added on this computer", runs: "Runs that no study asked for", problem: "Cannot be read" },
   way: { simulation: "The lab's simulation", reference: "Reference", installed: "Runs in the lab", "by file": "By file", planned: "Planned" },
   im_type: { depth_m: "Water depth", burnt: "Burnt area" },
 };

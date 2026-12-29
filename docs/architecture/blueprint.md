@@ -1780,7 +1780,9 @@ object panel, and a search across everything. One selection drives every panel, 
 shows what a run says: a scenario or an average year, a system and a measure, by commune or 200 m square (ADR-0013).
 **Studies** start from a question: a study compares its answers on the same simulated disasters, and shows on the map what
 a plan avoids. **Methods** say what they need, how far they are validated and which **paper** they come from (ADR-0014).
-- `apps/api`: FastAPI on 127.0.0.1, read operations only, at most internal data; it also serves the PMTiles files.
+A **"+"** adds a study or a method on this computer, and a study's page computes it or takes an answer by file (ADR-0015).
+- `apps/api`: FastAPI on 127.0.0.1, the read operations and the four actions of ADR-0015, at most internal data; it also
+  serves the PMTiles files.
 - `apps/web`: React, TypeScript, Vite, Blueprint, MapLibre, `pmtiles`, Cytoscape, TanStack Query. Browser tests in
   `apps/web/e2e/`.
 

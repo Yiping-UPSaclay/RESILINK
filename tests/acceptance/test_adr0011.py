@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 from resilink.domain.vocab import Tier
 from resilink.ops import REGISTRY, SideEffect, call
 from resilink.ops.recording import make_context
-from resilink_web.server import create_app, exposed_ops
+from resilink_web.server import ACTIONS, LONG, create_app, exposed_ops
 
 SYN = "synthetic-2026.11.0"
 BASE = "http://127.0.0.1:8600"
@@ -29,13 +29,14 @@ def post(client, op, payload, **headers):
 
 
 @pytest.mark.acceptance("ADR-0011/AC1")
-def test_ac1_the_web_api_gives_the_read_operations_and_only_them(client):
+def test_ac1_the_web_api_gives_the_read_operations_and_the_named_actions_only(client):
     names = {s.name for s in exposed_ops()}
     assert names == {s.name for s in REGISTRY.all() if s.side_effect == SideEffect.READ and s.min_tier <= Tier.INTERNAL}
-    for op in ("proposals.decide", "findings.propose", "experiments.submit"):
+    assert {*ACTIONS, *LONG} == {"studies.create", "methods.create", "studies.compute", "studies.add_answer"}  # ADR-0015
+    for op in ("proposals.decide", "findings.propose", "experiments.submit", *LONG):  # LONG: at /api/v1/jobs only
         assert post(client, op, {}).status_code in (404, 405)
     paths = client.get("/api/openapi.json").json()["paths"]
-    assert {p.removeprefix("/api/v1/ops/") for p in paths if p.startswith("/api/v1/ops/")} == names
+    assert {p.removeprefix("/api/v1/ops/") for p in paths if p.startswith("/api/v1/ops/")} == names | {*ACTIONS}
 
     payload = {"type": "asset", "release": SYN, "query": "mobile", "limit": 5, "with_geometry": True}
     here = post(client, "objects.search", payload)

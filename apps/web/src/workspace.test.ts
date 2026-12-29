@@ -3,6 +3,7 @@ import type { Brief, LabObject, Measure, Positions, Ref, Tileset } from "./api";
 import { flow, type Place } from "./flow";
 import { emptyGraph, lineageAsGraph, openInGraph } from "./graph";
 import { depth, DEPTHS, floodOf, hazardsShown, often, OFTEN, WATER } from "./hazards";
+import { about, clock, textOf } from "./jobs";
 import { formatValue, propertyLabel } from "./labels";
 import { height, layerOf } from "./mapStyle";
 import { AVOIDED, classes, fill, inBrief, measured, named, RAMP, range, rounded, touched } from "./results";
@@ -240,5 +241,17 @@ describe("labels", () => {
     expect(propertyLabel("set_id")).toBe("Hazard map");
     expect(formatValue("season", 2017)).toBe("2017"); // a year, not 2,017
     expect(formatValue("hazard", "wildfire")).toBe("Wildfire");
+  });
+});
+
+describe("adding (ADR-0015)", () => {
+  it("says about how long, never more precisely than the estimate", () => {
+    expect([3, 25, 85, 281, 1731].map(about)).toEqual(["a few seconds", "about 30 s", "about 90 s", "about 5 min", "about 29 min"]);
+    expect([5.9, 65, 600].map(clock)).toEqual(["5 s", "1 min 05 s", "10 min 00 s"]);
+  });
+  it("reads a file whatever the spreadsheet that saved it", () => {
+    const bytes = (...b: number[]) => new Uint8Array(b).buffer;
+    expect(textOf(bytes(0xc3, 0xa9))).toBe("é"); // UTF-8
+    expect(textOf(bytes(0xe9, 0x3b))).toBe("é;"); // Excel's plain CSV
   });
 });
