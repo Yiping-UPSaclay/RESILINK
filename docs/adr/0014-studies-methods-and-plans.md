@@ -151,8 +151,8 @@ flowchart LR
 ## In the workspace
 
 **Studies** and **Methods** replace Runs and Scores in the left bar. Runs stay readable inside a study, under "How it
-was computed". **Papers** join the Knowledge part of the bar. The sketch shows the layout only; the dots stand
-for figures the lab has not computed.
+was computed". **Papers** join the Knowledge part of the bar. The sketch shows the layout only; the dots stand for
+figures the lab has not computed.
 
 ```
 +-----------+--------------------------------------------------+----------------------------+
@@ -191,8 +191,7 @@ for figures the lab has not computed.
 
 ## A realistic power-flow model of the territory
 
-Checked on 2026-12-29. Only the network is in the lab today; the other
-rows are what can be connected.
+Checked on 2026-12-29. Only the network is in the lab today; the other rows are what can be connected.
 
 | What it needs | Where it comes from | How good it is |
 |---|---|---|
@@ -237,6 +236,8 @@ Sensitivity analysis and new campaigns wait for A1. They then enter as methods a
   second in the order of work.
 - **Part of the flow model is estimated.** Results say which figures are real and which are assumed. Before it is used,
   the model must pass a simple test: with nothing broken, all demand is served and no line is over its limit.
+- **Gas has no flow model yet.** The release has no pipeline capacities and no gas demand by place. Until they are found
+  or estimated, step A4 covers the power network, and gas keeps the connection model.
 - **Costs of protection are not open data.** A plan within a budget needs unit costs, from the papers or from the team,
   as graded assumptions.
 - Level L1 of the ADR-0008 ladder becomes "a method with a card and stored results". Operations remain the way to call
