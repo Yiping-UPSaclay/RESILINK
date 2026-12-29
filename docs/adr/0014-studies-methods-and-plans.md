@@ -3,108 +3,137 @@ Status: proposed (2026-12-29). Nothing here is built. The maintainer has agreed 
 Question → Method → Study → Result; the rest is for review.
 
 **Context.** Research models can plug in *inside* the simulation (the slots of ADR-0008). A method that works *on top*
-of it, such as ranking assets, choosing investments or planning repairs, has no such place. ADR-0008 lets it in as an operation (level
-L1), which is a function: it has no paper attached, no stored result, and nothing to compare it with. The workspace
-shows the same gap. **Runs** lists computations without the question they answer. **Scores** holds one hard-coded
-check, away from the model it judges. These functions are to come from the research team's publications, one by one,
-not to be built into the platform.
+of it, such as ranking assets, choosing investments or planning repairs, has no such place. ADR-0008 lets it in as an
+operation (level L1), which is a function: it has no paper attached, no stored result, and nothing to compare it with.
+The workspace shows the same gap. **Runs** lists computations without the question they answer. **Scores** holds one
+hard-coded check, away from the model it judges. These functions are to come from the research team's publications, one
+by one, not to be built into the platform.
 
 ## What the team's papers need
 
-The maintainer gave five examples. Four were read from their abstracts on HAL and one (Li) from its title only; the
-full texts are still to be read, and may change the last column.
+The maintainer gave six examples. Five were read from their abstracts and one (Li) from its title only; the full texts
+are still to be read, and may change the last two columns.
 
-| Paper | What it decides | What it guards against | What comes out |
+| Paper | What it does | Against what | What comes out |
 |---|---|---|---|
-| [Fang and Zio, 2019](https://hal.science/hal-02093096) | Where to invest before a hazard, within a budget, in linked power and gas networks | The likely worst set of failures | A plan |
-| [Li et al., 2026](https://hal.science/hal-05776875) | Which disruptions are the worst, and how to reduce them | The worst case | A worst case, and a plan |
-| [Bellè et al., 2023](https://hal.science/hal-04317599) | How to link the power and gas networks to each other | Random failures whose probabilities are not well known | A plan: a set of links |
-| [Yin et al., 2025](https://hal.science/hal-05050541) | In which order to repair a power distribution grid | Uncertain repair times | A policy, learned by training |
-| [Xuan et al., 2025](https://hal.science/hal-05464713) | When to replace each component of a large fleet | Wear, limited resources, required availability | A policy |
+| [Bellè et al., 2022](https://hal.science/hal-03464065) | Models railway and power networks together, linked through the traction power network, and measures how vulnerable each makes the other | Several kinds of disruption, with cascades within and between networks | A finding |
+| [Fang and Zio, 2019](https://hal.science/hal-02093096) | Decides where to invest before a hazard, within a budget, in linked power and gas networks | The likely worst set of failures | A plan |
+| [Li et al., 2026](https://hal.science/hal-05776875) | Finds the worst disruptions, and how to reduce them | The worst case | A finding, and a plan |
+| [Bellè et al., 2023](https://hal.science/hal-04317599) | Decides how to link the power and gas networks to each other | Random failures whose probabilities are not well known | A plan: a set of links |
+| [Yin et al., 2025](https://hal.science/hal-05050541) | Decides in which order to repair a power distribution grid | Uncertain repair times | A policy, learned by training |
+| [Xuan et al., 2025](https://hal.science/hal-05464713) | Decides when to replace each component of a large fleet | Wear, limited resources, required availability | A policy |
 
-Four lessons:
+Six lessons:
 
-1. **They decide; they do not only describe.** Their result is something to do, so a map or a ranking is not enough.
-2. **They need more than simulation results.** They need the problem itself: networks, failure and repair
-   probabilities, links, budgets. Release `bdr-2027.02.0` has networks, links and people served, but no table with line capacities,
-   demand or costs.
-3. **Each paper judges its result with its own model.** Two papers' figures cannot be compared as they stand.
-4. **They act at different times:** before a hazard, during repairs, or over years with no hazard at all.
+1. **Some explain, others decide.** Bellè et al. 2022 describes how systems behave; most of the others say what to do.
+   The lab needs both kinds of result.
+2. **One paper can bring several parts.** Bellè et al. 2022 brings a system the lab does not have (railway), a coupling,
+   a cascade model and an analysis. The first three belong *inside* the simulation, the last *on top* of it.
+3. **Failures do not always start from a hazard.** They can be random, chosen, or the worst possible. Today every
+   failure in the lab comes from a flood or a fire.
+4. **Methods that decide need more than simulation results.** They need the problem itself: networks, failure and repair
+   probabilities, links, budgets. Release `bdr-2027.02.0` has networks, links and people served, but no table with line
+   capacities, demand or costs.
+5. **Each paper judges its result with its own model.** Two papers' figures cannot be compared as they stand.
+6. **They act at different times:** before a hazard, during repairs, or over years with no hazard at all.
+
+The group's titles on HAL show more studies like the first one: electrified roads and their charging stations (2021,
+2025), heating networks (2023, 2024) and gas pipelines (2018). New systems will be common, not an exception.
 
 ## Decision
 
-1. **Five objects**, which people find, open and link like any other (ADR-0010):
+1. **Six objects**, which people find, open and link like any other (ADR-0010):
 
 | Object | What it is |
 |---|---|
+| **Paper** | A publication, with every part the lab took from it |
 | **Question** | What we want to know or decide: what may be changed, the limits (budget, crews), what is uncertain, what is measured |
-| **Method** | One way to answer it, usually one paper: authors, version, inputs, outputs, maturity, validation |
+| **Method** | One way to answer it: its paper, version, inputs, outputs, maturity, validation |
 | **Study** | A question asked on one territory and one release, with the methods compared and their settings |
-| **Result** | What a method answers: a map, a ranking, a curve over time, a worst case, or a plan |
+| **Result** | What a method answers. Either a *finding* (a map, a ranking, a curve, a worst case) or a plan |
 | **Plan** | A result that acts: a list of actions with their costs (a *fixed plan*), or a rule that picks the next action as things unfold (a *policy*) |
 
-2. **Questions follow the life of a crisis**, so that a new paper finds its place. The first list:
+2. **A paper is taken apart, and each part goes where it can be reused.** The paper's page lists them.
+
+| The paper brings | It becomes | Used by |
+|---|---|---|
+| A new system, such as railway | A system pack (ADR-0008) | Every study on that system |
+| A coupling between systems | A dependency source (ADR-0012) | The map, and every simulation |
+| A cascade, flow or repair model | A model in a slot (ADR-0008) | Every simulation that chooses it |
+| An analysis, or a way to decide | A **method** | Every study that asks its question |
+| A test network | A small release of its own | Validation, and comparing methods |
+| Published figures | Evidence, and the target to reproduce | Validation |
+
+3. **Questions follow the life of a crisis**, so that a new paper finds its place. The first list:
 
 | When | Question | First methods |
 |---|---|---|
 | Any time | Who loses service, and for how long? | The lab's simulation, as today |
 | Any time | Which assets or disruptions matter most? | Li et al. 2026 |
+| Any time | How do failures spread from one system to another? | Bellè et al. 2022 |
 | Before | What should be protected, within a budget? | Fang and Zio 2019, Li et al. 2026 |
 | Before | How should the systems be linked? | Bellè et al. 2023 |
 | After | In which order should it be repaired? | Yin et al. 2025 |
 | Over years | When should ageing components be replaced? | Xuan et al. 2025 |
 | Any time | Which assumptions change the answer most? | None yet |
 
-3. **Actions share one vocabulary:** protect an asset, add backup power, add or move a link, order repairs, replace a
+4. **Actions share one vocabulary:** protect an asset, add backup power, add or move a link, order repairs, replace a
    component. A question names the actions it allows. A new kind of action is added with the first paper that needs it.
 
-4. **The lab prepares the case.** A *case* is one package of files holding everything a method needs for a question: the
-   networks, probabilities, links, limits, and capacities, demand and costs when they exist. Every method in a study gets the
-   same case. What is missing is named before anything is computed; an assumed value carries its assumption ID.
+5. **The lab prepares the case.** A *case* is one package of files holding everything a method needs for a question: the
+   networks, probabilities, links, limits, and capacities, demand and costs when they exist. It also names the
+   **disruptions**: a hazard, random failures, a chosen set of failures, the worst case, or none (wear over years).
+   Every method in a study gets the same case. What is missing is named before anything is computed; an assumed value
+   carries its assumption ID.
 
-5. **The same simulation judges every plan.** The lab simulates each plan on the same simulated disasters, next to
+6. **The same simulation judges every plan.** The lab simulates each plan on the same simulated disasters, next to
    *do nothing* and a simple baseline. The paper's own objective is shown beside the lab's evaluation, labelled, never
    mixed with it. When the two disagree, that is a finding.
 
-6. **Two ways in, one result.**
-   - **By file:** export the case, solve it in any language with any solver, import the plan. The lab checks it (known
-     assets, allowed actions, limits kept) and evaluates it. This needs no integration work, so it comes first.
+7. **Two ways in, one result.**
+   - **By file:** export the case, solve it in any language with any solver, import the plan or the finding. The lab
+     checks it (known assets, allowed actions, limits kept), and evaluates a plan. This needs no integration work, so it
+     comes first.
    - **Installed:** a Python package with a card and a `solve(case, settings)` function, found by the registry like the
      models of ADR-0008. Other languages and separate environments come with roadmap item E7.
 
-7. **Validation belongs to the method.** Its page shows, in this order: does it reproduce the result published in its
-   paper, does it run on the synthetic territory, how does it compare on the same question, and, where it predicts something,
-   does it match an observed event? The October 2026 check becomes the first entry, on the simulation it judges.
+8. **Validation belongs to the method.** Its page shows, in this order: does it reproduce the result published in its
+   paper, does it run on the synthetic territory, how does it compare on the same question, and, where it predicts
+   something, does it match an observed event? The October 2026 check becomes the first entry, on the simulation it
+   judges.
 
-8. **Several methods stay side by side.** None is "the production model". Maturity (experimental, validated, reference)
+9. **Several methods stay side by side.** None is "the production model". Maturity (experimental, validated, reference)
    informs the reader and hides nothing.
 
-9. **What the invariants require.**
-   - A plan is stored by its content, and a trained policy with the hash of its weights. Reproducing a study
-     re-evaluates the stored plan (I3); it does not retrain, or solve again.
-   - A plan or a worst case that names assets of a real territory is `restricted`, like asset results today (ADR-0005).
-     The workspace shows its totals and its effect by commune, not its actions.
-   - A plan changes no release. Keeping one as a recommendation is a human decision (I2).
-   - People and agents use the same operations (I7).
+10. **What the invariants require.**
+    - A plan is stored by its content, and a trained policy with the hash of its weights. Reproducing a study
+      re-evaluates the stored plan (I3); it does not retrain, or solve again.
+    - A plan, a worst case or a chosen set of failures that names assets of a real territory is `restricted`, like asset
+      results today (ADR-0005). The workspace shows its totals and its effect by commune, not its actions.
+    - A plan changes no release. Keeping one as a recommendation is a human decision (I2).
+    - People and agents use the same operations (I7).
 
 ```mermaid
 flowchart LR
-  R[Release and<br/>simulation inputs] --> C[Case]
-  Q[Question<br/>actions, limits, measure] --> C
-  C -->|file| X[Solved outside,<br/>any language]
-  C -->|installed| M[Method in the lab]
-  X --> P[Plans]
-  M --> P
+  PA[Paper] -->|system, coupling,<br/>cascade model| SIM[Release and<br/>simulation]
+  PA -->|analysis, or<br/>way to decide| M[Method]
+  Q[Question] --> C[Case]
+  SIM --> C
+  C --> M
+  M --> F[Findings]
+  M --> P[Plans]
   B[Do nothing,<br/>simple baseline] --> P
   P --> E[Same simulation<br/>for every plan]
-  E --> S[Study: plans compared]
+  E --> S[Study: results compared]
+  F --> S
   S --> H[Human decision]
 ```
 
 ## In the workspace
 
 **Studies** and **Methods** replace Runs and Scores in the left bar. Runs stay readable inside a study, under "How it
-was computed". The sketch shows the layout only; its bars are not results.
+was computed". **Papers** join the Knowledge part of the bar. The sketch shows the layout only; its bars are not
+results.
 
 ```
 +-----------+-------------------------------------------------+---------------------------+
@@ -144,12 +173,14 @@ was computed". The sketch shows the layout only; its bars are not results.
 
 | Step | Content | Why here |
 |---|---|---|
-| A1 | The five objects, the case, plans by file, evaluation against *do nothing*, the two screens. Today's loss calculation and October 2026 check move in. | No new science: it tests the structure |
-| A2 | Fang and Zio 2019: reproduce the published case, then the synthetic territory | Uses hazard, failure, repair, links and budget at once: the hardest test of the design |
-| A3 | Bellè et al. 2023 | Its plan is a set of links, which ADR-0012 already accepts |
-| A4 | Li et al. 2026 | Expected to share much with A2; to confirm from the full text |
-| A5 | Yin et al. 2025 | Needs repairs that can be re-planned during an event (E4) |
-| A6 | Xuan et al. 2025 | Needs time in years and component wear, which the lab does not have |
+| A1 | The six objects, the case, plans and findings by file, evaluation against *do nothing*, the two screens. Today's loss calculation and October 2026 check move in. | No new science: it tests the structure |
+| A2 | Bellè et al. 2022, the analysis: failures without a hazard, and what is lost with and without the links between systems, on the systems the lab has | Expected to need no capacities, demand, costs or solver; to confirm from the full text |
+| A3 | Fang and Zio 2019: reproduce the published case, then the synthetic territory | Uses hazard, failure, repair, links and budget at once: the hardest test for plans |
+| A4 | Bellè et al. 2022, the railway: a system pack, its coupling to power, the British test systems, and the published figures reproduced | First system from outside the core (ADR-0008/AC3, designed but not yet proven) |
+| A5 | Bellè et al. 2023 | Its plan is a set of links, which ADR-0012 already accepts |
+| A6 | Li et al. 2026 | Expected to share much with A3; to confirm from the full text |
+| A7 | Yin et al. 2025 | Needs repairs that can be re-planned during an event (E4) |
+| A8 | Xuan et al. 2025 | Needs time in years and component wear, which the lab does not have |
 
 Sensitivity analysis and new campaigns wait for A1. They then enter as methods and studies like the rest.
 
@@ -165,16 +196,18 @@ Sensitivity analysis and new campaigns wait for A1. They then enter as methods a
 
 - **The judge must be good enough.** The lab's simulation checks whether an asset is still *connected* to a source, not
   how much power or gas can flow. A plan optimised on flows may be judged unfairly until a flow model is in the
-  `service` slot (planned in P4a). A2 will show whether that model must come earlier.
-- **Bouches-du-Rhône comes last for each method.** Capacities, demand and costs are missing from the release. Published
-  cases and the synthetic territory come first.
+  `service` slot (planned in P4a). A3 will show whether that model must come earlier. The same holds for cascades
+  caused by overloads, if Bellè et al. 2022 relies on them.
+- **Bouches-du-Rhône comes last for methods that need capacities, demand or costs,** because the release has none.
+  Published cases and the synthetic territory come first.
 - Level L1 of the ADR-0008 ladder becomes "a method with a card and stored results". Operations remain the way to call
   things.
 - `run` and `benchmark_score` stay as records; only their place on screen changes.
 
 ## Open questions for the maintainer
 
-1. Is Fang and Zio 2019 the right first method? It needs the full text, and the code or the data of its case study.
-2. Is the list of questions complete for the team's work?
-3. Which solver may the lab rely on? Proposed: HiGHS, which is open source and already comes with SciPy. A commercial solver stays
-   possible through files.
+1. Are these the right first two papers: the analysis of Bellè et al. 2022, then Fang and Zio 2019? Both need the full
+   text, and the code or the data of their case studies.
+2. Is the list of questions complete for the team's work, now that it has findings as well as plans?
+3. Which solver may the lab rely on? Proposed: HiGHS, which is open source and already comes with SciPy. A commercial
+   solver stays possible through files.
