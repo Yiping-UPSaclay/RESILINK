@@ -41,6 +41,8 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   morning after about 07:00 UTC: `etl fetch meteofrance.hourly_13_latest` and `meteofrance.arome_fire` (AROME 00 UTC
   run through the Météo-France WCS, ~45 requests, about a minute), `etl stage meteofrance.fire_weather` then
   `meteofrance.fire_forecast`; read it with `ops call hazards.fire_forecast` or the page's Next days (A-FW-04)
+- `uv run resilink studies list|show|compute|export|import|keep|reproduce` — questions asked on a territory and their
+  answers compared (ADR-0014); `studies compute bdr_flood_protection` takes about 5 min on 12 workers
 - `uv run resilink dependencies list|check|import` — where the links between systems come from (ADR-0012)
 - `uv run resilink knowledge ingest [doc_id]` · `knowledge search [--docs] "<query>"` — document corpus (P1d)
 - `uv run resilink etl describe|fetch <source_id>` — open-data connectors with drift gate
@@ -81,6 +83,14 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   slot, exposed in the `resilink.models` entry-point group of its package (examples: `resilink/*/plugin.py`). It
   imports only `resilink.plugin_api` from the core and is chosen per experiment under `components:` (config
   schema 2). `uv run resilink plugins list` shows installed systems, slots and models, and any refused plugin.
+- **New method from a paper** (ADR-0014; the lab takes the method, applied to its own territories, never the paper's case
+  study) → its entry in `knowledge/papers.yaml` (each part it brings) and `knowledge/methods.yaml` (question, what it
+  needs, step). Its answers come by file (`studies export`, solve anywhere, `studies import --method <id>`), or from a
+  `MethodPlugin` (card + parameters + `solve(case, params)`) in the `resilink.methods` entry-point group, which replaces
+  the register's entry. `requires` names every table and column it reads; `equations` names the test that checks it.
+- **New study** → a file in `configs/studies/` (question, simulation, actions, limits, answers), or `studies keep` for one
+  that stays on this computer. Costs need an assumption ID. A plan's actions, the exported case and a plan's effect by
+  200 m square are `restricted` on a real territory; totals and effects by commune are `internal`.
 - **New data source** → entry in `configs/sources.yaml` (+ connector if a new portal technology), then an
   adapter producing canonical tables; record cassettes; never weaken the drift gate. A server that sends an incomplete
   TLS chain gets its missing intermediate under `configs/certs/` (with provenance and fingerprint) named in
@@ -99,7 +109,8 @@ telecom). The full design is in `docs/architecture/blueprint.md`; decisions are 
   and Lineage pages and the `objects.*` / `lineage.graph` ops show it with no new page; acceptance in
   `tests/acceptance/test_adr0010.py`.
 - **New screen** → in the workspace (`apps/web/src/`, ADR-0011): data only through `callOp` (`api.ts`, `queries.ts`), what
-  is selected in `store.ts` (and in the address), names, icons and colours in `labels.ts`; no lab number is computed in
+  is selected in `store.ts` (and in the address), names, icons and colours in `labels.ts`, and what opens as a page of its own (studies, methods, papers, questions) in
+  `studies.ts` and `Pages.tsx`; no lab number is computed in
   the browser (I1). If data is missing, add a read op, not an endpoint. Cover it in `apps/web/e2e/`. The web API never
   exposes an op that writes.
 - **New measure or result on the map** (ADR-0013) → `resilink.experiments.places` (measures with fixed classes, results by

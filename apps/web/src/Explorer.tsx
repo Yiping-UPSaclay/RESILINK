@@ -1,6 +1,7 @@
 import { Button, Callout, Checkbox, InputGroup, NonIdealState, NonIdealStateIconSize, Spinner, Tag } from "@blueprintjs/core";
 import { useEffect, useRef, useState } from "react";
 import type { Brief } from "./api";
+import { WAYS, type Way } from "./studies";
 import { colorOf, formatValue, LATEST_FIRST, propertyLabel, typeInfo } from "./labels";
 import { useObjectSet, useOntology } from "./queries";
 import { refKey, sameRef, useWorkspace } from "./store";
@@ -57,6 +58,10 @@ function Row({ o }: { o: Brief }) {
   const under = [kind && !o.title.startsWith(kind) ? kind : "", o.summary.operator, o.summary.commune,
     o.summary.area_ha ? `${formatValue("area_ha", o.summary.area_ha)} burnt` : "", o.summary.return_period_y ? formatValue("set_id", o.summary.set_id) : ""]
     .filter((x) => x && !o.title.includes(String(x)));
+  if (o.type === "study") under.push(formatValue("release", o.summary.release), `${o.summary.computed} of ${o.summary.answers} answers computed`);
+  if (o.type === "method") under.push(WAYS[o.summary.way as Way]?.label ?? "", o.summary.question ?? "");
+  if (o.type === "paper") under.push(o.summary.short ?? "");
+  if (o.type === "result") under.push(o.summary.study ?? "");
   const when = ["finished_at", "computed_at", "created_at"].find((k) => o.summary[k]);
   if (when) under.push(formatValue(when, o.summary[when]), formatValue("release", o.summary.release));
   return (

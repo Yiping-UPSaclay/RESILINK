@@ -124,6 +124,7 @@ export interface Run {
   scenarios: number;
   worlds: number | null;
   maturity: string | null;
+  plan: boolean; // simulated with the plan of a study
 }
 
 export interface Band {
@@ -143,7 +144,7 @@ export interface Scenario {
   loss: Record<string, Band>;
 }
 
-export type MeasureId = "p_disruption" | "mean_outage_h" | "people_hours";
+export type MeasureId = "p_disruption" | "mean_outage_h" | "people_hours" | "avoided_h" | "avoided_people_hours";
 
 export interface Measure {
   id: MeasureId;
@@ -166,6 +167,9 @@ export interface RunScenarios {
   scenarios: Scenario[];
   year: Record<string, Band> | null;
   measures: { scenario: Measure[]; year: Measure[] };
+  plan: { actions: number; study?: string } | null;
+  avoided: Record<string, Record<string, Band>> | null; // what the plan avoids, by scenario then system
+  levels: Level[]; // how finely the results may be seen
 }
 
 export type Level = "commune" | "cell";

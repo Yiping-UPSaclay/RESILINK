@@ -36,3 +36,6 @@ MECHANISMS: tuple[str, ...] = ("power_supply", "fuel", "scada", "backhaul", "ser
 from resilink.plugin_api.types import CAUSE_DIRECT, CAUSE_INTER, CAUSE_INTRA, CAUSE_LABEL  # noqa: E402
 
 __all__ = ["CAUSE_DIRECT", "CAUSE_INTER", "CAUSE_INTRA", "CAUSE_LABEL", "DEP_TYPES", "MECHANISMS", "Tier"]
+
+
+SYNTHETIC_TERRITORIES = {"synthetic"}  # invented places: anybody may see everything of them

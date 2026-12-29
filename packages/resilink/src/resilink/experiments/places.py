@@ -26,11 +26,13 @@ from resilink.io.results import ResultsStore
 from resilink.risk.metrics import eal_from_events, eal_from_return_periods
 
 YEAR = "annual"  # the scenario id the stored metrics give the expected annual loss
+ALL = "all"  # all systems together
+_CLEAR = 2.0  # standard errors: a smaller difference between two runs may be chance
 Level = Literal["commune", "cell"]
 LEVELS: tuple[Level, ...] = ("commune", "cell")
 _OUTLINE_M = 40.0  # commune outlines are drawn to this accuracy
 _MINUTE = 1 / 60
-_VALUES = ("p_disruption", "mean_outage_h", "people_hours")
+_VALUES = ("p_disruption", "mean_outage_h", "people_hours", "avoided_h", "avoided_people_hours")
 _AGREES = 1e-6  # relative gap allowed between places and stored totals (metrics are stored with six decimals)
 
 
@@ -56,6 +58,21 @@ def measures(threshold_h: float, yearly: bool) -> list[Measure]:
                     (10.0, 100.0, 1_000.0, 10_000.0, 100_000.0))]
 
 
+def avoided(yearly: bool) -> list[Measure]:
+    """What a plan brings to a place: the outage of the same disasters without it, less that with it."""
+    when = "in an average year" if yearly else "on average"
+    hours = (_MINUTE, 10 * _MINUTE, 1.0, 3.0, 6.0) if yearly else (10 * _MINUTE, 1.0, 6.0, 12.0, 24.0)
+    people = (1.0, 10.0, 100.0, 1_000.0, 10_000.0) if yearly else (10.0, 100.0, 1_000.0, 10_000.0, 100_000.0)
+    return [Measure("avoided_h", "Hours of outage avoided", f"hours per person avoided, {when}", hours),
+            Measure("avoided_people_hours", "People-hours avoided", f"people-hours avoided, {when}", people)]
+
+
+def compared_with(manifest: dict[str, Any], data: Path | None = None) -> str | None:
+    """The run of the same disasters without the plan, when this run has one and it is still on this computer."""
+    against = (manifest.get("plan") or {}).get("against")
+    return against if against and ResultsStore(data).exists(against) else None
+
+
 def threshold_h(manifest: dict[str, Any]) -> float:
     from resilink.consequence.plugin import PeopleHoursParams
 
@@ -71,16 +88,57 @@ def _path(root: str) -> Path | None:
     return Path(root) if root else None
 
 
+# ----------------------------------------------------------------------------------------- the same disasters, twice
+@lru_cache(maxsize=64)
+def _losses(root: str, run_id: str) -> pd.DataFrame:
+    table = ResultsStore(Path(root) if root else None).read(run_id, "sample_losses")
+    return table[["scenario_id", "o", "i", "sector", "loss_total"]]
+
+
+def _worlds(root: str, run_id: str, system: str) -> pd.Series:
+    t = _losses(root, run_id)
+    t = t if system == ALL else t[t["sector"] == system]
+    return t.groupby(["scenario_id", "o", "i"], sort=True)["loss_total"].sum()
+
+
+def change(run_id: str, against: str, weights: dict[str, float], system: str, data: Path | None = None) -> dict[str, Any] | None:
+    """How much less (or more) is lost than with another run of the same disasters, world by world. ``weights``: how much
+    each scenario counts (one scenario, or the scenarios of an average year). None when the two runs did not simulate the
+    same worlds. The range holds 90 % of the differences when the uncertain inputs vary; ``clear`` says whether the
+    difference is more than chance would give."""
+    root = str(data) if data else ""
+    with_plan, without = _worlds(root, run_id, system), _worlds(root, against, system)
+    if not with_plan.index.equals(without.index):
+        return None
+    diff = with_plan - without
+    by_draw = 0.0
+    variance = before = 0.0
+    for sid, w in weights.items():
+        d = diff.xs(sid, level="scenario_id")
+        by_draw = by_draw + w * d.groupby(level="o").mean().to_numpy()
+        variance += w**2 * float(d.var(ddof=1) if len(d) > 1 else 0.0) / len(d)
+        before += w * float(without.xs(sid, level="scenario_id").mean())
+    values = np.atleast_1d(by_draw)
+    value = float(values.mean())
+    p05, p95 = np.percentile(values, [5, 95])
+    return {"value": value, "p05": float(p05), "p95": float(p95), "share": value / before if before > 0 else None,
+            "clear": bool(abs(value) > _CLEAR * float(np.sqrt(variance)))}
+
+
 # ------------------------------------------------------------------------------------------------- scenarios of a run
 def _described(manifest: dict[str, Any], data: Path | None) -> pd.DataFrame:
     """The run's scenarios with what the release says of them, their rates as the run used them."""
-    ids = list(manifest["timings_by_scenario"])
-    table = get_release(manifest["release_id"], data).read("hazard_scenarios")
+    params = manifest["config"].get("components", {}).get("hazard", {}).get("params") or {}
+    return scenario_table(manifest["release_id"], list(manifest["timings_by_scenario"]), params, data)
+
+
+def scenario_table(release_id: str, ids: list[str], params: dict[str, Any], data: Path | None) -> pd.DataFrame:
+    """Some scenarios of a release, by id; ``params`` are those of the hazard model that uses them."""
+    table = get_release(release_id, data).read("hazard_scenarios")
     rows = pd.DataFrame(table).drop(columns="geometry", errors="ignore").set_index("scenario_id", drop=False).reindex(ids)
     rows["scenario_id"] = ids
     if "set_kind" not in rows.columns:
         rows["set_kind"] = "return_periods"
-    params = manifest["config"].get("components", {}).get("hazard", {}).get("params") or {}
     events = rows["set_kind"].eq("event_catalogue")
     rows.loc[events, "annual_rate"] = rows.loc[events, "annual_rate"] * float(params.get("rate_scale", 1.0))
     return rows
@@ -153,13 +211,32 @@ def run_scenarios(run_id: str, data: Path | None = None) -> dict[str, Any]:
     scenarios.sort(key=lambda s: (order[sets[s["scenario_id"]]],
                                   -total(s) if s["event"] else float(s["return_period_y"] or 0.0)))
     limit = threshold_h(manifest)
-    return {"run_id": run_id, "release": manifest["release_id"], "experiment": manifest["config"]["experiment"],
+    against = compared_with(manifest, data)
+    more = (avoided(False), avoided(True)) if against else ([], [])
+    return {"run_id": run_id, "plan": manifest.get("plan"), "against": against,
+            "avoided": _avoided_by_system(_root(data), run_id, against, year) if against else None,
+            "release": manifest["release_id"], "experiment": manifest["config"]["experiment"],
             "maturity": manifest.get("maturity"), "finished_at": manifest.get("finished_at"),
             "worlds": manifest.get("cascade_simulations"), "systems": list(manifest["systems"]), "unit": "people-hours",
             "disruption_h": limit, "costliest": max(scenarios, key=total)["scenario_id"], "scenarios": scenarios,
             "year": _bands(metrics[metrics["metric"] == "eal"]) if year else None,
-            "measures": {"scenario": [m.__dict__ for m in measures(limit, False)],
-                         "year": [m.__dict__ for m in measures(limit, True)]}}
+            "measures": {"scenario": [m.__dict__ for m in (*measures(limit, False), *more[0])],
+                         "year": [m.__dict__ for m in (*measures(limit, True), *more[1])]}}
+
+
+@lru_cache(maxsize=64)
+def _avoided_by_system(root: str, run_id: str, against: str, yearly: bool) -> dict[str, dict[str, dict[str, float]]]:
+    """What a plan avoids in every scenario (and an average year), by system and for all, with its range."""
+    manifest = ResultsStore(_path(root)).manifest(run_id)
+    asked: dict[str, dict[str, float]] = {sid: {sid: 1.0} for sid in manifest["timings_by_scenario"]}
+    if yearly:
+        weights = year_weights(_described(manifest, _path(root)))
+        asked[YEAR] = {} if weights is None else {str(k): float(v) for k, v in weights.items()}
+    found: dict[str, dict[str, dict[str, float]]] = {}
+    for sid, weights_of in asked.items():
+        changes = {s: change(run_id, against, weights_of, s, _path(root)) for s in (*manifest["systems"], ALL)}
+        found[sid] = {s: {"value": 0.0 - c["value"], "p05": 0.0 - c["p95"], "p95": 0.0 - c["p05"]} for s, c in changes.items() if c}
+    return found
 
 
 # --------------------------------------------------------------------------------------------------- results by place
@@ -191,6 +268,18 @@ def _cells(root: str, run_id: str, scenario_id: str, sector: str) -> pd.DataFram
     return got.assign(people_hours=got["mean_outage_h"] * got["pop"]).drop(columns="scenario_id", errors="ignore")
 
 
+def _spared(cells: pd.DataFrame, before: pd.DataFrame) -> pd.DataFrame:
+    """The cells with a plan, those that it spares included, with what it avoids in each."""
+    known = ["cell_id", "pop", "admin_commune"]
+    both = cells.merge(before[[*known, "mean_outage_h", "p_disruption"]], on=known, how="outer", suffixes=("", "_before"),
+                       validate="one_to_one")
+    now = both["mean_outage_h"].fillna(0.0)
+    p = both["p_disruption"].where(both["mean_outage_h"].notna(), both["p_disruption_before"] * 0.0)  # NaN stays NaN
+    saved = both["mean_outage_h_before"].fillna(0.0) - now
+    return both.assign(mean_outage_h=now, p_disruption=p, people_hours=now * both["pop"], avoided_h=saved,
+                       avoided_people_hours=saved * both["pop"]).drop(columns=["mean_outage_h_before", "p_disruption_before"])
+
+
 @lru_cache(maxsize=4)
 def _grid(root: str, release_id: str) -> pd.DataFrame:
     grid = get_release(release_id, _path(root)).read("grid_cells")
@@ -208,8 +297,13 @@ def _communes(root: str, release_id: str) -> pd.DataFrame:
 
 @dataclass(frozen=True)
 class PlaceResults:
-    places: pd.DataFrame  # id, commune, name, people, p_disruption, mean_outage_h, people_hours; worst first
+    places: pd.DataFrame  # id, commune, name, people, p_disruption, mean_outage_h, people_hours; worst first. For a run
+    # with a plan, also avoided_h and avoided_people_hours, and the places that it spares altogether
     total: float  # people-hours, all places
+
+    @property
+    def affected(self) -> int:
+        return int((self.places["mean_outage_h"] > 0).sum())
 
 
 def results_by_place(run_id: str, scenario_id: str, sector: str, level: Level = "commune", commune: str | None = None,
@@ -217,7 +311,11 @@ def results_by_place(run_id: str, scenario_id: str, sector: str, level: Level = 
     """The places that lose service of one system in one scenario (or an average year, ``annual``), worst first."""
     root = _root(data)
     cells = _cells(root, run_id, scenario_id, sector)
-    communes = _communes(root, ResultsStore(data).manifest(run_id)["release_id"])
+    manifest = ResultsStore(data).manifest(run_id)
+    communes = _communes(root, manifest["release_id"])
+    against = compared_with(manifest, data)
+    if against:
+        cells = _spared(cells, _cells(root, against, scenario_id, sector))
     if commune is not None:
         if commune not in communes.index:
             raise ValueError(f"no commune {commune!r} with people in this release")
@@ -227,14 +325,19 @@ def results_by_place(run_id: str, scenario_id: str, sector: str, level: Level = 
         out = out.assign(name=out["commune"].map(communes["name"]))
     else:
         weighted = cells.assign(p=cells["p_disruption"] * cells["pop"])
-        sums = weighted.groupby("admin_commune")[["p", "people_hours"]].sum(min_count=1)
+        summed = ["p", "people_hours", *(["avoided_people_hours"] if against else [])]
+        sums = weighted.groupby("admin_commune")[summed].sum(min_count=1)
         about = communes.loc[sums.index]
         out = pd.DataFrame({"id": sums.index, "commune": sums.index, "name": about["name"].to_numpy(),
                             "people": about["people"].to_numpy(), "people_hours": sums["people_hours"].to_numpy(),
                             "p_disruption": (sums["p"] / about["people"]).to_numpy(),
                             "mean_outage_h": (sums["people_hours"] / about["people"]).to_numpy()})
+        if against:
+            out["avoided_people_hours"] = sums["avoided_people_hours"].to_numpy()
+            out["avoided_h"] = out["avoided_people_hours"] / out["people"]
     out = out.sort_values(["people_hours", "id"], ascending=[False, True], ignore_index=True)
-    columns = ["id", "commune", "name", "people", "p_disruption", "mean_outage_h", "people_hours"]
+    columns = ["id", "commune", "name", "people", "p_disruption", "mean_outage_h", "people_hours",
+               *(["avoided_h", "avoided_people_hours"] if against else [])]
     return PlaceResults(out[columns], float(out["people_hours"].sum()))
 
 

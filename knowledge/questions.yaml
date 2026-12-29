@@ -1,0 +1,52 @@
+# The questions the lab can be asked (ADR-0014), in the order of a crisis. A method answers one or more of them; a study
+# asks one of them on one territory. `gives`: what an answer may be. `actions`: what a plan may do; a new kind of action
+# is added with the first method that needs it.
+questions:
+  - id: who_loses_service
+    when: any time
+    text: Who loses service, and for how long?
+    about: What a flood or a fire breaks, how the failures spread, and where people are left without electricity, gas or mobile telecom.
+    gives: [finding]
+    actions: []
+  - id: what_matters_most
+    when: any time
+    text: Which assets or disruptions matter most?
+    about: The failures that would hurt most if they happened, whatever their cause.
+    gives: [finding]
+    actions: []
+  - id: how_failures_spread
+    when: any time
+    text: How do failures spread from one system to another?
+    about: How the loss of service grows as more of one system fails, with and without the links between systems.
+    gives: [finding]
+    actions: []
+  - id: what_to_protect
+    when: before
+    text: What should be protected, within a budget?
+    about: The assets to protect, or to give backup power, before the event, when not everything can be.
+    gives: [plan]
+    actions: [protect, add_backup]
+  - id: how_to_link
+    when: before
+    text: How should the systems be linked?
+    about: Which asset should rely on which, so that a failure in one system does the least harm in the others.
+    gives: [plan]
+    actions: []
+  - id: repair_order
+    when: after
+    text: In which order should it be repaired?
+    about: Where to send the crews first, and how to change the plan as repairs take more or less time than expected.
+    gives: [plan]
+    actions: []
+  - id: when_to_replace
+    when: over years
+    text: When should ageing components be replaced?
+    about: Which components to maintain or replace each year, with limited people and spare parts.
+    gives: [plan]
+    actions: []
+  - id: which_assumptions
+    when: any time
+    text: Which assumptions change the answer most?
+    about: The uncertain inputs that deserve better data first.
+    gives: [finding]
+    actions: []

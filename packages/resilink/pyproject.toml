@@ -63,6 +63,10 @@ people_hours = "resilink.consequence.plugin:people_hours"
 proximity_softmax = "resilink.dependencies.plugin:proximity_softmax"
 topological_temporal = "resilink.cascade.plugin:topological_temporal"
 
+# Built-in methods, registered exactly like a method from a separate package (ADR-0014).
+[project.entry-points."resilink.methods"]
+most_affected_first = "resilink.methods.most_affected:most_affected_first"
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"

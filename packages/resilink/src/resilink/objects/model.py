@@ -12,7 +12,8 @@ from resilink.io.paths import load_yaml, resolve
 
 ONTOLOGY_FILE = "knowledge/ontology.yaml"
 SourceKind = Literal["release_table", "releases", "runs", "benchmark_scores", "data_sources", "documents", "evidence",
-                     "dependency_rules", "dependency_sources", "assumptions", "proposals"]
+                     "dependency_rules", "dependency_sources", "assumptions", "proposals", "questions", "papers",
+                     "methods", "studies", "results"]
 Resolver = Literal["dependency_candidates", "rules_of_class", "scope_release"]
 
 

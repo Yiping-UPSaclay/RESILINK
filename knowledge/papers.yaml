@@ -1,0 +1,76 @@
+# The team's papers and what the lab takes from each (ADR-0014). The lab takes a paper's method, not its case study: it
+# runs on the lab's own territories, at their real size. `read`: full text, abstract or title - what was read so far.
+# `parts`: each thing the paper brings, what it becomes here (system, links, model, method, parameters), and its status:
+# planned or in the lab; `method` names the entry of methods.yaml, `step` the step of ADR-0014 that brings it.
+papers:
+  - id: belle_2022
+    title: "Modeling and vulnerability analysis of interdependent railway and power networks: Application to British test systems"
+    authors: [Andrea Bellè, Zhiguo Zeng, Carole Duval, Marc Sango, Anne Barros]
+    year: 2022
+    journal: Reliability Engineering & System Safety, 217, 108091
+    doi: 10.1016/j.ress.2021.108091
+    hal: hal-03464065
+    read: full text
+    summary: Measures how a railway and the power network behind it suffer together as power lines fail, with and without cascades, for several levels of tolerance to a lack of power.
+    parts:
+      - {brings: Vulnerability analysis of linked networks as more lines fail, becomes: method, method: failure_curves, status: planned, step: A3}
+      - {brings: Power flow with lines that trip when overloaded, becomes: model, status: planned, step: A2}
+      - {brings: Railway and its traction power network, becomes: system, status: planned, step: A3}
+      - {brings: "Traction substations fed by the power network, able to work on part of their power", becomes: links, status: planned, step: A3}
+  - id: fang_zio_2019
+    title: An adaptive robust framework for the optimization of the resilience of interdependent infrastructures under natural hazards
+    authors: [Yi-Ping Fang, Enrico Zio]
+    year: 2019
+    journal: European Journal of Operational Research, 276, 1119-1136
+    doi: 10.1016/j.ejor.2019.01.052
+    hal: hal-02093096
+    read: full text
+    summary: Decides which power lines to harden and where to place generators within a budget, against the likely worst failures a hazard can cause in linked power and gas networks.
+    parts:
+      - {brings: Robust planning within a budget, becomes: method, method: robust_planning, status: planned, step: A4}
+      - {brings: "Failure and repair probabilities from the hazard, with slower repairs in a severe event", becomes: parameters, status: planned, step: A4}
+      - {brings: Compressors that lose electricity and lower the capacity of a gas pipeline, becomes: links, status: planned, step: A4}
+  - id: li_2026
+    title: "Identifying and mitigating worst-case disruptions in critical infrastructure systems: Models and algorithms"
+    authors: [Zhiyuan Li, Fanyuanhuang Zhang, Yiqiong Zhang, Jiaxin Ma, Yiping Fang, Liu Hong, Min Ouyang]
+    year: 2026
+    journal: Reliability Engineering & System Safety, 277, 113133
+    doi: 10.1016/j.ress.2026.113133
+    hal: hal-05776875
+    read: title
+    summary: Finds the worst disruptions of a critical infrastructure system, and how to reduce them. (Known from its title only.)
+    parts:
+      - {brings: Search for the worst disruptions, becomes: method, method: worst_disruptions, status: planned, step: A6}
+  - id: belle_2023
+    title: A data-driven distributionally robust approach for the optimal coupling of interdependent critical infrastructures under random failures
+    authors: [Andrea Bellè, Adam F. Abdin, Yi-Ping Fang, Zhiguo Zeng, Anne Barros]
+    year: 2023
+    journal: European Journal of Operational Research, 309, 872-889
+    doi: 10.1016/j.ejor.2023.01.060
+    hal: hal-04317599
+    read: abstract
+    summary: Decides how to link the power and gas networks to each other when the probabilities of failure are not well known.
+    parts:
+      - {brings: Choice of the links between two systems, becomes: method, method: robust_links, status: planned, step: A5}
+  - id: yin_2025
+    title: A variational Bayesian deep reinforcement learning approach for resilient post-disruption recovery of distribution grids
+    authors: [Zhaoyuan Yin, Chao Fang, Yiping Fang, Min Xie]
+    year: 2025
+    journal: Reliability Engineering & System Safety, 257, 110840
+    doi: 10.1016/j.ress.2025.110840
+    hal: hal-05050541
+    read: abstract
+    summary: Learns in which order to repair a power distribution grid when repair times are uncertain.
+    parts:
+      - {brings: Learned repair policy, becomes: method, method: repair_policy, status: planned, step: A7}
+  - id: xuan_2025
+    title: "Condition-Based Maintenance for Large-Scale Fleets under Multiple Constraints: A Constrained MDP Model with Primal-Dual Solution"
+    authors: [Zehui Xuan, Yiping Fang, Adam Abdin, Anne Barros]
+    year: 2025
+    journal: ESREL 2025 and SRA-E 2025 conference
+    doi: 10.3850/978-981-94-3281-3_esrel-sra-e2025-p7937-cd
+    hal: hal-05464713
+    read: abstract
+    summary: Decides when to maintain each component of a large fleet, with limited resources and a required availability.
+    parts:
+      - {brings: Maintenance policy for a large fleet, becomes: method, method: fleet_maintenance, status: planned, step: A8}

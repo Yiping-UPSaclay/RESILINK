@@ -40,6 +40,7 @@ class Applicability(_Frozen):
 class DataNeed(_Frozen):
     """A release table (and columns, with units) a model needs; checked before any compute (blueprint §6.9)."""
 
+    what: str = ""  # in words, e.g. "Line capacities"
     table: str
     columns: dict[str, str] = Field(default_factory=dict)  # column -> unit
 

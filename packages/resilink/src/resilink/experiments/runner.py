@@ -8,6 +8,8 @@ yields a new run. Models are chosen by the experiment configuration and resolved
 
 from __future__ import annotations
 
+import shutil
+import tempfile
 import time
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
@@ -20,12 +22,13 @@ from resilink import __version__
 from resilink.domain.config import ExperimentConfig
 from resilink.domain.vocab import Tier
 from resilink.engine.compose import Composition, compose, instantiate
+from resilink.engine.plans import apply_plan
 from resilink.io.hashing import stable_hash
 from resilink.io.paths import git_state
 from resilink.io.release import Release, load_release
 from resilink.io.results import ResultsStore
 from resilink.network.compiled import compile_network
-from resilink.plugin_api import PLUGIN_API_VERSION
+from resilink.plugin_api import PLUGIN_API_VERSION, Plan
 from resilink.registry import get_registry
 from resilink.synthetic.territory import SYNTHETIC_RELEASE_ID, ensure_synthetic_release
 
@@ -53,7 +56,8 @@ def _system_pins(release: Release) -> dict[str, dict[str, Any]]:
     return {s: {"version": registry.system(s).version, **asdict(registry.pin("systems", s))} for s in present}
 
 
-def compute_run_id(cfg: ExperimentConfig, release: Release, composition: Composition | None = None) -> str:
+def compute_run_id(cfg: ExperimentConfig, release: Release, composition: Composition | None = None,
+                   plan: Plan | None = None) -> str:
     composition = composition or compose(cfg)
     payload = {
         # Components, orchestrator and design enter through `components` below, with their parameters validated
@@ -66,6 +70,8 @@ def compute_run_id(cfg: ExperimentConfig, release: Release, composition: Composi
         "plugin_api": PLUGIN_API_VERSION,
         "code": __version__,
     }
+    if plan is not None and plan.actions:  # a run without a plan keeps the identity it always had
+        payload["plan"] = plan.content()
     return "run-" + stable_hash(payload, n=16)
 
 
@@ -109,13 +115,18 @@ def check_tier(cfg: ExperimentConfig, data: Path | None = None) -> None:
 
 
 def run_experiment(
-    cfg: ExperimentConfig, *, store: ResultsStore | None = None, data: Path | None = None, force: bool = False
+    cfg: ExperimentConfig, *, store: ResultsStore | None = None, data: Path | None = None, force: bool = False,
+    plan: Plan | None = None, about_plan: dict[str, Any] | None = None,
 ) -> RunResult:
+    """Run an experiment, or find it if it ran before. With a plan, the same disasters are simulated with its actions in
+    place; a plan without any action is the run without a plan. ``about_plan`` is kept with the results (its cost, the
+    run it compares with); it does not change them."""
+    plan = plan if plan is not None and plan.actions else None
     store = store or ResultsStore(data)
     release = get_release(cfg.release, data)
     check_tier(cfg, data)
     composition = compose(cfg)
-    run_id = compute_run_id(cfg, release, composition)
+    run_id = compute_run_id(cfg, release, composition, plan)
     if store.exists(run_id) and not force:
         return RunResult(run_id, True, store.run_dir(run_id), store.manifest(run_id))
 
@@ -123,6 +134,8 @@ def run_experiment(
     t0 = time.perf_counter()
     net = compile_network(release)
     live = instantiate(composition, release, net, get_registry().system_catalog().systems)
+    if plan is not None:
+        live = apply_plan(live, net, plan)
     scenario_ids = [s.scenario_id for s in live.hazard.scenarios()]
     unknown = sorted(set(cfg.design.inner_by_scenario) - set(scenario_ids))
     if unknown:
@@ -157,11 +170,33 @@ def run_experiment(
             "tables": w.tables,
             "tier": cfg.outputs.tier,
         }
+        if plan is not None:  # the actions name assets: they stay in a file of their own
+            manifest["plan"] = {"actions": len(plan.actions), **(about_plan or {})}
+            w.json("plan", {"actions": plan.content()})
         w.json("manifest", manifest)
     return RunResult(run_id, False, store.run_dir(run_id), manifest)
+
+
+def stored_plan(store: ResultsStore, run_id: str) -> Plan | None:
+    kept = store.plan(run_id)
+    return Plan.model_validate(kept) if kept else None
 
 
 def results_hash(store: ResultsStore, run_id: str) -> str:
     """Hash of result table contents (for `resilink reproduce`): independent of timings and git state."""
     m = store.manifest(run_id)
     return stable_hash({k: v["sha256"] for k, v in sorted(m["tables"].items())}, n=64)
+
+
+def reproduce_run(run_id: str, data: Path | None = None) -> tuple[str, str]:
+    """The hash of a run's results, and that of the same run computed again in a scratch folder, with the plan it was
+    given. Neither a method nor a language model is asked (invariant I3)."""
+    store = ResultsStore(data)
+    cfg = ExperimentConfig.model_validate(store.manifest(run_id)["config"])
+    scratch = Path(tempfile.mkdtemp(prefix="resilink-repro-"))
+    try:
+        again = ResultsStore(scratch)
+        res = run_experiment(cfg, store=again, data=data, force=True, plan=stored_plan(store, run_id))
+        return results_hash(store, run_id), results_hash(again, res.run_id)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)

@@ -1,4 +1,4 @@
-"""Registries of system packs, slot definitions and models, discovered through Python entry points.
+"""Registries of system packs, slot definitions, models and methods, discovered through Python entry points.
 
 ADR-0008 §1-§4, blueprint §6.13. Built-in and external plugins take the same path. A plugin that fails to load,
 or fails a check, is reported as unavailable with the reason; it never stops the platform. Every registered
@@ -16,12 +16,21 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from resilink.plugin_api import PLUGIN_API_VERSION, ModelPlugin, SlotDefinition, SystemPack, satisfies
+from resilink.plugin_api import (
+    PLUGIN_API_VERSION,
+    MethodPlugin,
+    ModelPlugin,
+    SlotDefinition,
+    SystemPack,
+    satisfies,
+)
 from resilink.registry.catalog import SystemCatalog
 from resilink.registry.policy import PluginPolicy, load_policy
 
-GROUPS = {"systems": "resilink.systems", "slots": "resilink.slots", "models": "resilink.models"}
-_EXPECTED: dict[str, type] = {"systems": SystemPack, "slots": SlotDefinition, "models": ModelPlugin}
+GROUPS = {"systems": "resilink.systems", "slots": "resilink.slots", "models": "resilink.models",
+          "methods": "resilink.methods"}
+_EXPECTED: dict[str, type] = {"systems": SystemPack, "slots": SlotDefinition, "models": ModelPlugin,
+                              "methods": MethodPlugin}
 
 
 @dataclass(frozen=True)
@@ -79,6 +88,7 @@ class PluginRegistry:
         self.systems: dict[str, Registered] = {}
         self.slots: dict[str, Registered] = {}
         self.models: dict[str, Registered] = {}
+        self.methods: dict[str, Registered] = {}
         self.unavailable: dict[tuple[str, str], str] = {}
         self.warnings: list[str] = []
         self._hashes: dict[str, str] = {}
@@ -88,7 +98,7 @@ class PluginRegistry:
     def load(self) -> PluginRegistry:
         if self._loaded:
             return self
-        for kind in ("systems", "slots", "models"):
+        for kind in GROUPS:
             for ep in sorted(self._entry_points(GROUPS[kind]), key=lambda e: (e.name, e.value)):
                 self._add(kind, ep)
         self._cross_check()
@@ -120,7 +130,7 @@ class PluginRegistry:
             self._refuse(kind, ep.name, f"duplicate id {obj.id!r}: already provided by "
                                         f"{first.distribution or first.value}")
             return
-        if kind == "models":
+        if kind in ("models", "methods"):
             card = obj.card
             if not satisfies(PLUGIN_API_VERSION, card.api):
                 self._refuse(kind, ep.name, f"written for plugin API {card.api}; the installed API is "
@@ -190,6 +200,9 @@ class PluginRegistry:
     def model(self, ident: str) -> ModelPlugin:
         return self._get("models", ident).obj
 
+    def method(self, ident: str) -> MethodPlugin:
+        return self._get("methods", ident).obj
+
     def pin(self, kind: str, ident: str) -> Pin:
         return self._get(kind, ident).pin
 
@@ -212,6 +225,8 @@ class PluginRegistry:
             "slots": rows("slots", lambda s: {"question": s.question, "cardinality": s.cardinality}),
             "models": rows("models", lambda m: {"slot": m.card.slot, "maturity": m.card.maturity,
                                                 "summary": m.card.summary}),
+            "methods": rows("methods", lambda m: {"title": m.card.title, "questions": list(m.card.questions),
+                                                  "maturity": m.card.maturity, "summary": m.card.summary}),
             "unavailable": [{"group": g, "name": n, "reason": why} for (g, n), why in sorted(self.unavailable.items())],
             "warnings": list(self.warnings),
         }

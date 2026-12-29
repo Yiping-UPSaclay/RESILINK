@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { MeasureId, Run, Scenario } from "./api";
 import { formatValue, SYSTEMS } from "./labels";
 import { usePlaceResults, useRuns, useShown, useSources } from "./queries";
-import { measured, named, range, rounded, runDate, runTitle } from "./results";
+import { isAvoided, measured, named, range, rounded, runDate, runTitle } from "./results";
 import { useWorkspace, YEAR } from "./store";
 
 const count = (n: number | null | undefined) => (n ?? 0).toLocaleString("en-GB");
@@ -15,7 +15,7 @@ function Runs({ text }: { text: string }) {
   const item = (r: Run) => (
     <MenuItem key={r.run_id} roleStructure="listoption" selected={r.run_id === run} multiline
       text={<>
-        <span className="source-title">{runTitle(r)}, {runDate(r)}</span>
+        <span className="source-title">{runTitle(r)}, {runDate(r)}{r.plan && ", with a plan"}</span>
         <span className="source-about">
           {count(r.scenarios)} scenarios, {count(r.worlds)} simulated worlds · {r.experiment}
           {r.release !== release && <><br />Made on {r.release}: the whole screen moves to that data</>}
@@ -130,6 +130,7 @@ function About() {
           The range after a figure holds 90% of the results when the uncertain inputs vary.</p>
         <p>The results use the links between systems that this run was given, not the ones chosen above the map.</p>
         <div className="actions">
+          {data.plan?.study && <Button size="small" icon="comparison" text="Open its study" onClick={() => select({ type: "study", id: data.plan!.study!, release: null })} />}
           <Button size="small" icon="play" text="Open the run" onClick={() => select({ type: "run", id: data.run_id, release: null })} />
           {own && <Button size="small" icon="flow-branch" text={links === own.id ? "Its links are shown" : "Show its links"} disabled={links === own.id} onClick={() => setLinks(own.id)} />}
         </div>
@@ -145,7 +146,8 @@ export function ScenarioBar() {
   const { run, showResults } = useWorkspace();
   const { data: runs } = useRuns();
   const shown = useShown();
-  const { data, error, loss, system, measure, measures, yearly } = shown;
+  const { data, error, loss, avoided, system, measure, measures, yearly } = shown;
+  const ofPlan = !!measure && isAvoided(measure); // the figures say the same thing as the map
   const known = runs?.find((r) => r.run_id === run);
   if (!run)
     return (
@@ -157,7 +159,7 @@ export function ScenarioBar() {
   return (
     <section className="scenario-bar" aria-label="Results">
       <div className="scenario-line">
-        <Runs text={known ? runTitle(known) : "Run"} />
+        <Runs text={known ? `${runTitle(known)}${known.plan ? ", with a plan" : ""}` : "Run"} />
         <Scenarios />
         <span className="grow" />
         {measure && (
@@ -175,12 +177,12 @@ export function ScenarioBar() {
       {data && !error && (
         <div className="systems" role="radiogroup" aria-label="System">
           {data.systems.map((s) => {
-            const band = loss?.[s];
+            const band = (ofPlan ? avoided : loss)?.[s];
             return (
               <button key={s} role="radio" aria-checked={s === system} className={s === system ? "system active" : "system"} onClick={() => showResults({ system: s })}>
                 <span><i className="dot" style={{ background: SYSTEMS[s]?.color }} /> {SYSTEMS[s]?.label ?? s}</span>
-                <strong>{band?.value ? rounded(band.value) : "Nothing lost"}</strong>
-                <span className="quiet">{band?.value ? <>people-hours{yearly ? " a year" : ""}, {range(band)}</> : " "}</span>
+                <strong>{band?.value ? `${rounded(band.value)} people-hours` : ofPlan ? "Nothing avoided" : "Nothing lost"}</strong>
+                <span className="quiet">{band?.value ? `${ofPlan ? "avoided" : "lost"}${yearly ? " a year" : ""}, ${range(band)}` : " "}</span>
               </button>
             );
           })}

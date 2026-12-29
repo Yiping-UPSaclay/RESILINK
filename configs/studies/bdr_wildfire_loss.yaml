@@ -1,0 +1,5 @@
+id: bdr_wildfire_loss
+title: Who loses service in a wildfire?
+question: who_loses_service
+about: The fires mapped since 2016 on Bouches-du-Rhône and its 30 km surroundings, each at its yearly rate.
+simulation: configs/experiments/bdr_wildfire_effis.yaml

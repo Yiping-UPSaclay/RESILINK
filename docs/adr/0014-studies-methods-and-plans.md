@@ -1,7 +1,7 @@
 # ADR-0014 — Questions, methods, studies and plans: where the team's research plugs in
-Status: proposed (2026-12-29). Nothing here is built. The maintainer has agreed to the chain Question → Method → Study →
-Result, and has set its aim: "I don't want to replicate the case studies in those papers [...] the main idea is the
-implement the methodologies and frameworks in our lab for targeted more realistic systems." The rest is for review.
+Status: accepted (2026-12-29). Step A1 is built; see "What A1 built". The maintainer set its aim: "I don't want to
+replicate the case studies in those papers [...] the main idea is the implement the methodologies and frameworks in our
+lab for targeted more realistic systems", and agreed that Bouches-du-Rhône, with its 30 km buffer, is the first one.
 
 **Context.** Research models can plug in *inside* the simulation (the slots of ADR-0008). A method that works *on top*
 of it, such as ranking assets, choosing investments or planning repairs, has no such place. ADR-0008 lets it in as an
@@ -229,6 +229,24 @@ Sensitivity analysis and new campaigns wait for A1. They then enter as methods a
 - Reproducing a study calls neither a solver nor a language model.
 - In a real browser: open a study, compare two plans, open the method behind one, and reach its paper.
 
+## What A1 built
+
+- **Registers:** `knowledge/questions.yaml`, `papers.yaml` and `methods.yaml`. An installed method brings its own card
+  (entry-point group `resilink.methods`; it imports only `resilink.plugin_api`).
+- **Studies:** a file in `configs/studies/`, or one kept on this computer. It names its question, the simulation that
+  judges, the actions and limits, and the answers to compute. Runs that no study asked for are listed as studies too.
+- **The case:** eight tables made from the study's own simulation, exported as CSV files with a guide for whoever solves
+  it elsewhere.
+- **Plans:** two actions so far, *protect* (A-PLAN-01) and *add backup* (A-PLAN-02). A plan is applied after the random
+  draws, so world by world it meets the same disaster as *do nothing*. A difference that chance could give is shown as
+  "not clear".
+- **One installed method**, *most affected first*: the simple plan that a paper's method should beat.
+- **What stays restricted on a real territory:** the actions of a plan and the exported case; what a plan changes in a
+  200 m square, because the square points at the asset; and evaluating chosen assets, because trying them one by one
+  would rank them. Totals and effects by commune are `internal`.
+- **Not built yet:** curves are shown as tables (their drawing comes with A3); policies come with A7; a study is computed
+  from the terminal, because the workspace only reads (UI4 brings actions with approval).
+
 ## Consequences and limits
 
 - **The judge must be good enough.** The lab's simulation checks whether an asset is still *connected* to a source, not
@@ -246,8 +264,6 @@ Sensitivity analysis and new campaigns wait for A1. They then enter as methods a
 
 ## Open questions for the maintainer
 
-1. Is Bouches-du-Rhône, with its 30 km buffer, the right first realistic system? It is the only real territory in the
-   lab today. A larger one, such as the whole region, would make the edge matter less but needs a new release.
-2. Is the list of questions complete for the team's work, now that it has findings as well as plans?
-3. Which solver may the lab rely on? Proposed: HiGHS, which is open source and already comes with SciPy. A commercial
-   solver stays possible through files.
+1. Is the list of questions complete for the team's work, now that it has findings as well as plans?
+2. Which solver may the lab rely on? Proposed: HiGHS, which is open source and already comes with SciPy. A commercial
+   solver stays possible through files. Needed by A4.

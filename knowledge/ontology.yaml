@@ -121,6 +121,58 @@ object_types:
     geometry: true
     shapes: {table: hazard_footprints, key: scenario_id}
     tier: public
+  question:
+    label: Question
+    description: What the lab can be asked, in the order of a crisis. Methods answer it, studies ask it on a territory.
+    source: {kind: questions}
+    key: question_id
+    title: text
+    properties: [text, about, when, gives, actions]
+    search: [text, about]
+    filters: [when, gives]
+    tier: public
+  study:
+    label: Study
+    description: A question asked on one territory, its answers compared side by side on the same simulated disasters.
+    source: {kind: studies}
+    key: study_id
+    title: title
+    properties: [title, question, release, answers, computed, limits, about, origin, problem, question_id]
+    search: [title, question, about, release]
+    filters: [question, release, origin]
+    tier: public
+    row_tier: tier
+  result:
+    label: Result
+    description: An answer of a study - what the lab simulated, a plan (what to do) or a finding (what explains). Which assets a plan names is restricted on a real territory.
+    source: {kind: results}
+    key: result_id
+    title: title
+    properties: [title, study, method, kind, actions, cost, created_at, created_by, release, notes, study_id, method_id, run_id]
+    search: [title, study, method]
+    filters: [kind, method, release]
+    tier: public
+    row_tier: tier
+  method:
+    label: Method
+    description: One way to answer a question - its paper, what it needs, how far it is validated. Planned ones say what they wait for.
+    source: {kind: methods}
+    key: method_id
+    title: title
+    properties: [title, way, question, gives, maturity, version, summary, step, paper_id, question_ids, assumption_ids]
+    search: [title, summary]
+    filters: [question, way, gives, maturity]
+    tier: public
+  paper:
+    label: Paper
+    description: A publication of the team, with every part the lab takes from it.
+    source: {kind: papers}
+    key: paper_id
+    title: title
+    properties: [short, title, authors, year, journal, summary, brings, read, doi_url, hal_url]
+    search: [title, authors, summary, short]
+    filters: [year, read]
+    tier: public
   release:
     label: Release
     description: An immutable, validated data release of one territory.
@@ -148,7 +200,7 @@ object_types:
     source: {kind: benchmark_scores}
     key: score_id
     title: benchmark
-    properties: [benchmark, release, run_id, computed_at, observed]
+    properties: [benchmark, release, run_id, method_id, computed_at, observed]
     search: [score_id, benchmark]
     filters: [benchmark, release]
     tier: internal
@@ -241,6 +293,15 @@ link_types:
   release_sources: {from: release, to: source, keys: sources, label: built from, reverse_label: releases built from it, lineage: true}
   run_release: {from: run, to: release, key: release, label: release, reverse_label: runs, lineage: true}
   score_run: {from: benchmark_score, to: run, key: run_id, label: run scored, reverse_label: scores, lineage: true}
+  score_method: {from: benchmark_score, to: method, key: method_id, label: method checked, reverse_label: checks against observed events}
+  study_question: {from: study, to: question, key: question_id, label: question it asks, reverse_label: studies asking it}
+  study_release: {from: study, to: release, key: release, label: release, reverse_label: studies, lineage: true}
+  result_study: {from: result, to: study, key: study_id, label: study, reverse_label: answers}
+  result_method: {from: result, to: method, key: method_id, label: method, reverse_label: results}
+  result_run: {from: result, to: run, key: run_id, label: evaluated by, reverse_label: result it evaluates, lineage: true}
+  method_questions: {from: method, to: question, keys: question_ids, label: question it answers, reverse_label: methods answering it}
+  method_paper: {from: method, to: paper, key: paper_id, label: comes from, reverse_label: methods it brings, lineage: true}
+  method_assumptions: {from: method, to: assumption, keys: assumption_ids, label: assumptions, reverse_label: methods relying on it}
   source_rules: {from: dependency_source, to: rule, keys: rule_ids, label: rules used, reverse_label: dependency sources using it}
   rule_assumptions: {from: rule, to: assumption, keys: assumption_ids, label: assumptions, reverse_label: rules}
   rule_evidence: {from: rule, to: evidence, keys: evidence_ids, label: evidence, reverse_label: rules citing it, lineage: true}

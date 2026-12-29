@@ -289,3 +289,17 @@ assumptions:
     grade: C
     sensitivity: true
     evidence_ids: []
+  - id: A-PLAN-01
+    title: A protected asset is not damaged by the hazard
+    statement: An asset or a line that a plan protects is never damaged by the hazard of the study, at any intensity. It can still lose service because another asset it relies on fails.
+    rationale: Real protections (raised equipment, flood barriers, buried lines, cleared vegetation) work up to a design level and can fail. Full protection is the upper bound of what a plan can bring, and keeps plans comparable until a method states a design level. To be refined with the first method that needs partial protection.
+    grade: C
+    sensitivity: true
+    evidence_ids: []
+  - id: A-PLAN-02
+    title: Added backup power lasts the hours it is given
+    statement: An asset that a plan gives backup power holds that many more hours without the other systems it relies on, on top of what it already had, for every link it has.
+    rationale: A generator or a larger battery always starts and is never refuelled during the event. Failures to start and refuelling are left out until evidence is entered.
+    grade: C
+    sensitivity: true
+    evidence_ids: []
