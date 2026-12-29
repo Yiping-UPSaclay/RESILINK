@@ -1,0 +1,5 @@
+id: bdr_flood_loss
+title: Who loses service in a flood?
+question: who_loses_service
+about: The flood maps of 2020 (rivers and sea, 10 to 1,000 years) on Bouches-du-Rhône and its 30 km surroundings.
+simulation: configs/experiments/bdr_flood_tri2020.yaml

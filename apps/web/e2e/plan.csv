@@ -1,0 +1,3 @@
+action,asset,hours
+protect,elec.sub_mv_lv:fp:p891330_6243556,
+add_backup,telecom.mobile_site:syn:S01,8

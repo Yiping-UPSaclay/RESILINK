@@ -2,8 +2,9 @@
 // table and object panel all read it, so choosing something in one shows it in the others.
 import { create } from "zustand";
 import type { MeasureId, Ref } from "./api";
+import { isPage } from "./studies";
 
-export type View = "map" | "graph" | "table";
+export type View = "page" | "map" | "graph" | "table";
 export type Filters = Record<string, string[]>;
 
 export interface Exploration {
@@ -16,6 +17,7 @@ export interface Place extends Exploration {
   release: string;
   view: View;
   selected: Ref | null;
+  page: Ref | null; // the study, method, paper or question in the middle of the screen; none: all the questions
   links: string; // the dependency source the links come from; empty: the approved one
   run: string; // the run whose results are shown; empty: none
   scenario: string; // one of its scenarios, or YEAR; empty: the costliest
@@ -50,6 +52,16 @@ interface Workspace extends Place {
 export const sameRef = (a: Ref | null | undefined, b: Ref | null | undefined): boolean =>
   !!a && !!b && a.type === b.type && a.id === b.id && (a.release ?? null) === (b.release ?? null);
 
+const MEASURES: MeasureId[] = ["p_disruption", "mean_outage_h", "people_hours", "avoided_h", "avoided_people_hours"];
+const SCOPED = ["asset", "line", "commune", "hazard_scenario"]; // what belongs to a release, and lies on the map
+
+/** What the middle of the screen shows once an object is opened: its page, or the map for what lies on one. Anything else
+ * (a run, an assumption) opens beside what is being read. */
+export function shownFor(ref: Ref | null, s: Pick<Place, "view" | "page">): Partial<Place> {
+  if (ref && isPage(ref.type)) return { page: ref, ...(s.view === "graph" ? {} : { view: "page" as View }) };
+  return ref && s.view === "page" && SCOPED.includes(ref.type) ? { view: "map" } : {};
+}
+
 export const refKey = (r: Ref): string => `${r.type}:${r.release ?? ""}:${r.id}`;
 
 /** The state worth sharing, as the page's address: a copied link opens the same objects. */
@@ -71,6 +83,7 @@ export function toHash(p: Place): string {
     q.set("open", `${p.selected.type}:${p.selected.id}`);
     if (p.selected.release && p.selected.release !== p.release) q.set("openRelease", p.selected.release);
   }
+  if (p.view === "page" && p.page && !sameRef(p.page, p.selected)) q.set("page", `${p.page.type}:${p.page.id}`);
   return `#${q.toString()}`;
 }
 
@@ -83,7 +96,7 @@ export function fromHash(hash: string): Partial<Place> {
   if (type) place.type = type;
   if (q.has("q")) place.query = q.get("q") ?? "";
   const view = q.get("view");
-  if (view === "graph" || view === "table" || view === "map") place.view = view;
+  if (view === "graph" || view === "table" || view === "map" || view === "page") place.view = view;
   const links = q.get("links");
   if (links) place.links = links;
   const run = q.get("run");
@@ -91,19 +104,22 @@ export function fromHash(hash: string): Partial<Place> {
     place.run = run;
     place.scenario = q.get("scenario") ?? "";
     place.system = q.get("system") ?? "elec";
-    const measure = q.get("measure");
-    if (measure === "p_disruption" || measure === "mean_outage_h" || measure === "people_hours") place.measure = measure;
+    const measure = MEASURES.find((m) => m === q.get("measure"));
+    if (measure) place.measure = measure;
   }
   const filters: Filters = {};
   for (const [k, v] of q) if (k.startsWith("f.")) (filters[k.slice(2)] ??= []).push(v);
   if (Object.keys(filters).length) place.filters = filters;
-  const open = q.get("open");
-  const cut = open?.indexOf(":") ?? -1;
-  if (open && cut > 0) {
-    const t = open.slice(0, cut);
-    const scoped = ["asset", "line", "commune", "hazard_scenario"].includes(t);
-    place.selected = { type: t, id: open.slice(cut + 1), release: q.get("openRelease") ?? (scoped ? release : null) };
-  }
+  const named = (key: string): Ref | null => {
+    const text = q.get(key) ?? "";
+    const cut = text.indexOf(":");
+    return cut > 0 ? { type: text.slice(0, cut), id: text.slice(cut + 1), release: null } : null;
+  };
+  const open = named("open");
+  if (open) place.selected = { ...open, release: q.get("openRelease") ?? (SCOPED.includes(open.type) ? release : null) };
+  const page = named("page") ?? (isPage(open?.type) ? open : null);
+  if (page) place.page = page;
+  if (page && !view) place.view = "page";
   return place;
 }
 
@@ -130,6 +146,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
   filters: {},
   view: "map",
   selected: null,
+  page: null,
   links: "",
   run: "",
   scenario: "",
@@ -144,6 +161,8 @@ export const useWorkspace = create<Workspace>((set, get) => ({
       type: next.type ?? s.type,
       query: next.query ?? (next.type && next.type !== s.type ? "" : s.query),
       filters: next.filters ?? (next.type && next.type !== s.type ? {} : s.filters),
+      ...(next.type && isPage(next.type) ? { view: "page" as View, page: null } : {}), // the questions, the methods
+      ...(next.type && s.view === "page" && SCOPED.includes(next.type) ? { view: "map" as View } : {}),
     })),
   toggleFilter: (property, value) =>
     set((s) => {
@@ -156,20 +175,20 @@ export const useWorkspace = create<Workspace>((set, get) => ({
   select: (ref) =>
     set((s) =>
       sameRef(ref, s.selected)
-        ? {}
-        : { selected: ref, past: s.selected ? [...s.past.slice(-49), s.selected] : s.past, future: [] },
+        ? shownFor(ref, s)
+        : { ...shownFor(ref, s), selected: ref, past: s.selected ? [...s.past.slice(-49), s.selected] : s.past, future: [] },
     ),
   back: () =>
     set((s) => {
       const prev = s.past.at(-1);
       return prev
-        ? { selected: prev, past: s.past.slice(0, -1), future: s.selected ? [s.selected, ...s.future] : s.future }
+        ? { ...shownFor(prev, s), selected: prev, past: s.past.slice(0, -1), future: s.selected ? [s.selected, ...s.future] : s.future }
         : {};
     }),
   forward: () =>
     set((s) => {
       const [next, ...rest] = s.future;
-      return next ? { selected: next, future: rest, past: s.selected ? [...s.past, s.selected] : s.past } : {};
+      return next ? { ...shownFor(next, s), selected: next, future: rest, past: s.selected ? [...s.past, s.selected] : s.past } : {};
     }),
   hover: (hovered) => set((s) => (hovered === s.hovered || sameRef(hovered, s.hovered) ? {} : { hovered })),
   setView: (view) => set({ view }),
@@ -181,7 +200,7 @@ export const useWorkspace = create<Workspace>((set, get) => ({
     set({ run, scenario: "" });
   },
   showResults: (what) => set(what),
-  setClearance: (clearance) => set({ clearance, selected: null, links: "", run: "", scenario: "", past: [], future: [] }),
+  setClearance: (clearance) => set({ clearance, selected: null, page: null, links: "", run: "", scenario: "", past: [], future: [] }),
   toggleDark: () =>
     set((s) => {
       remember("resilink.dark", s.dark ? "0" : "1");

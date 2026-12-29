@@ -1,0 +1,17 @@
+# What to protect before a flood, on the small synthetic territory: seconds to compute, used by the demo and the tests.
+id: synthetic_flood_protection
+title: What should be protected before a flood?
+question: what_to_protect
+about: The synthetic territory, to try the lab. Which five actions leave the fewest people without service?
+simulation:
+  schema: 2
+  experiment: synthetic_flood_protection
+  release: synthetic-2026.11.0
+  design: {sampler: nested_mc, outer: 8, inner: 25, seed: 20261229, workers: 1}
+  components:
+    dependency: {model: proximity_softmax, params: {rules: configs/dependencies/synthetic_v1.yaml}}
+  outputs: {keep_traces: 0, tier: internal}
+actions: [protect, add_backup]
+limits: {max_actions: 5}
+answers:
+  - {method: most_affected_first}

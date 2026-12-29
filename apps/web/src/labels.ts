@@ -20,15 +20,21 @@ export const HAZARDS: Record<string, { label: string; plural: string; color: str
 export const colorOf = (group: unknown, otherwise = NEUTRAL): string =>
   SYSTEMS[String(group)]?.color ?? HAZARDS[String(group)]?.color ?? otherwise;
 
-export type Family = "infrastructure" | "knowledge" | "data";
+export type Family = "infrastructure" | "analyse" | "knowledge" | "data";
 
-export const TYPES: Record<string, { icon: IconName; plural: string; family: Family; color: string }> = {
+/** `inside`: not in the left bar; found through a study or a method, and by searching. */
+export const TYPES: Record<string, { icon: IconName; plural: string; family: Family; color: string; inside?: boolean }> = {
   asset: { icon: "office", plural: "Assets", family: "infrastructure", color: NEUTRAL },
   line: { icon: "flow-linear", plural: "Lines", family: "infrastructure", color: NEUTRAL },
   commune: { icon: "map", plural: "Communes", family: "infrastructure", color: "#5f6b7c" },
   hazard_scenario: { icon: "warning-sign", plural: "Hazards", family: "infrastructure", color: "#2171b5" },
-  run: { icon: "play", plural: "Runs", family: "data", color: "#7961db" },
-  benchmark_score: { icon: "endorsed", plural: "Scores", family: "data", color: "#00998c" },
+  study: { icon: "comparison", plural: "Studies", family: "analyse", color: "#7961db" },
+  method: { icon: "wrench", plural: "Methods", family: "analyse", color: "#00998c" },
+  question: { icon: "help", plural: "Questions", family: "analyse", color: "#5f6b7c", inside: true },
+  result: { icon: "timeline-bar-chart", plural: "Results", family: "analyse", color: "#7961db", inside: true },
+  run: { icon: "play", plural: "Runs", family: "analyse", color: "#7961db", inside: true },
+  benchmark_score: { icon: "endorsed", plural: "Scores", family: "analyse", color: "#00998c", inside: true },
+  paper: { icon: "manual", plural: "Papers", family: "knowledge", color: "#1c6e42" },
   release: { icon: "box", plural: "Releases", family: "data", color: "#9881f3" },
   source: { icon: "database", plural: "Sources", family: "data", color: "#147eb3" },
   rule: { icon: "function", plural: "Rules", family: "knowledge", color: "#b04fb0" },
@@ -40,7 +46,7 @@ export const TYPES: Record<string, { icon: IconName; plural: string; family: Fam
 };
 
 export const typeInfo = (type: string) =>
-  TYPES[type] ?? { icon: "cube" as IconName, plural: type, family: "data" as Family, color: NEUTRAL };
+  TYPES[type] ?? { icon: "cube" as IconName, plural: type, family: "data" as Family, color: NEUTRAL, inside: false };
 
 const PROPERTY_LABELS: Record<string, string> = {
   layer: "System",
@@ -80,6 +86,15 @@ const PROPERTY_LABELS: Record<string, string> = {
   doc_id: "Document",
   problem: "Cannot be used",
   rule_ids: "Rules used",
+  way: "In the lab",
+  gives: "Gives",
+  when: "When",
+  step: "Planned for step",
+  read: "Read so far",
+  short: "Cited as",
+  doi_url: "Publisher's page",
+  hal_url: "Open version",
+
 };
 
 /** Codes of the lab's hazard tables, as people say them. */
@@ -91,8 +106,12 @@ const VALUE_LABELS: Record<string, Record<string, string>> = {
     effis_burnt_areas: "Past fires (EFFIS)",
   },
   set_kind: { return_periods: "By return period", event_catalogue: "Past event" },
+  origin: { lab: "Kept with the lab", runs: "Runs that no study asked for", problem: "Cannot be read" },
+  way: { simulation: "The lab's simulation", reference: "Reference", installed: "Runs in the lab", "by file": "By file", planned: "Planned" },
   im_type: { depth_m: "Water depth", burnt: "Burnt area" },
 };
+/** Codes that a link of the object already shows, or its own title: left out of its properties. */
+export const CODES = new Set(["title", "text", "question_id", "question_ids", "study_id", "method_id", "paper_id", "assumption_ids", "run_id", "brings"]);
 /** Filters whose values have an order of their own, the latest first; the others go by number of objects. */
 export const LATEST_FIRST = new Set(["season"]);
 
@@ -123,7 +142,7 @@ export function formatValue(name: string, value: Value | undefined, classLabels:
   if (typeof value === "boolean" || value === "True" || value === "False")
     return value === true || value === "True" ? "Yes" : "No";
   if (VALUE_LABELS[name]) return VALUE_LABELS[name][String(value)] ?? String(value).replaceAll("_", " ");
-  if (name === "season") return String(value);
+  if (name === "season" || name === "year") return String(value);
   if (name === "layer") return SYSTEMS[String(value)]?.label ?? String(value);
   if (name === "class") return classLabels[String(value)] ?? String(value).replaceAll("_", " ");
   if (typeof value === "number") {

@@ -2,9 +2,9 @@ import { Button, ButtonGroup, Callout, HTMLTable, Icon, Section, SectionCard, Sp
 import { useState } from "react";
 import type { Brief, DependencySource, LabObject, ObjectLink } from "./api";
 import { Difference, Known, useSourceInUse } from "./LinksFrom";
-import { formatValue, inOrder, percent, propertyLabel, SYSTEMS, typeInfo } from "./labels";
+import { CODES, formatValue, inOrder, percent, propertyLabel, SYSTEMS, typeInfo } from "./labels";
 import { useLinked, useObject, useOntology, usePlaceResults, useRunOf, useShown, useSources } from "./queries";
-import { measured } from "./results";
+import { inBrief, measured } from "./results";
 import { refKey, useWorkspace, type Exploration, type View } from "./store";
 
 function Linked({ o }: { o: Brief }) {
@@ -49,11 +49,11 @@ function Links({ obj, link }: { obj: LabObject; link: ObjectLink }) {
   );
 }
 
-const STARTS: { text: string; icon: "cell-tower" | "offline" | "warning-sign" | "play" | "flow-branch"; go: Partial<Exploration>; view: View }[] = [
+const STARTS: { text: string; icon: "cell-tower" | "offline" | "warning-sign" | "help" | "flow-branch"; go: Partial<Exploration>; view: View }[] = [
+  { text: "Questions the lab can answer", icon: "help", go: { type: "study", query: "", filters: {} }, view: "page" },
   { text: "Mobile sites on the map", icon: "cell-tower", go: { type: "asset", query: "", filters: { class: ["mobile_site"] } }, view: "map" },
   { text: "Primary substations", icon: "offline", go: { type: "asset", query: "", filters: { class: ["sub_primary"] } }, view: "map" },
   { text: "Flood scenarios and past fires", icon: "warning-sign", go: { type: "hazard_scenario", query: "", filters: {} }, view: "map" },
-  { text: "Risk runs", icon: "play", go: { type: "run", query: "", filters: {} }, view: "table" },
   { text: "Who relies on whom: rules, files, models", icon: "flow-branch", go: { type: "dependency_source", query: "", filters: {} }, view: "table" },
 ];
 
@@ -102,7 +102,7 @@ function ResultsHere({ code }: { code: string }) {
           <>
             <p className="quiet pad">{title}</p>
             <HTMLTable compact className="properties by-system">
-              <thead><tr><th>System</th>{measures.map((m) => <th key={m.id} title={m.unit}>{m.label}</th>)}</tr></thead>
+              <thead><tr><th>System</th>{inBrief(measures).map((m) => <th key={m.id} title={m.unit}>{m.label}</th>)}</tr></thead>
               <tbody>{data.systems.map((s) => <SystemHere key={s} system={s} code={code} />)}</tbody>
             </HTMLTable>
           </>
@@ -119,7 +119,7 @@ function SystemHere({ system, code }: { system: string; code: string }) {
   return (
     <tr>
       <th scope="row">{SYSTEMS[system]?.label ?? system}</th>
-      {measures?.map((m) => <td key={m.id} title={error?.message}>{error ? "–" : !data ? "…" : place ? measured(m, place[m.id]) : "0"}</td>)}
+      {inBrief(measures ?? []).map((m) => <td key={m.id} title={error?.message}>{error ? "–" : !data ? "…" : place ? measured(m, place[m.id]) : "0"}</td>)}
     </tr>
   );
 }
@@ -159,6 +159,7 @@ export function ObjectPanel() {
   const source = useAsSource(obj);
   const place = obj?.geometry?.lon != null;
   const rows = obj ? inOrder(obj.properties, onto, obj.type)
+    .filter(([k]) => !(CODES.has(k) && ["study", "result", "method", "question", "paper", "benchmark_score"].includes(obj.type)))
     .map(([k, v]) => [k, formatValue(k, v, onto?.class_labels)] as const).filter(([, v]) => v !== "") : [];
   const kind = obj && (formatValue("class", obj.properties.class, onto?.class_labels) || obj.label);
   return (

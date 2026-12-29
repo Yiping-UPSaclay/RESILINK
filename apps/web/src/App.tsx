@@ -6,9 +6,11 @@ import { GraphView } from "./GraphView";
 import { LinksFrom } from "./LinksFrom";
 import { MapView } from "./MapView";
 import { ObjectPanel } from "./ObjectPanel";
+import { PageView } from "./Pages";
 import { useSession } from "./queries";
 import { Rail } from "./Rail";
 import { ScenarioBar } from "./ScenarioBar";
+import { PAGES } from "./studies";
 import { fromHash, toHash, useWorkspace, type View } from "./store";
 import { TableView } from "./TableView";
 import { TopBar } from "./TopBar";
@@ -22,7 +24,7 @@ function useAddress(firstRelease: string | null | undefined) {
     const write = () => history.replaceState(null, "", toHash(useWorkspace.getState()));
     write();
     const stop = useWorkspace.subscribe(write);
-    const read = () => go({ filters: {}, query: "", selected: null, links: "", run: "", scenario: "", ...fromHash(location.hash) });
+    const read = () => go({ filters: {}, query: "", selected: null, page: null, view: "map", links: "", run: "", scenario: "", ...fromHash(location.hash) });
     addEventListener("hashchange", read);
     return () => {
       stop();
@@ -33,7 +35,7 @@ function useAddress(firstRelease: string | null | undefined) {
 
 export function App() {
   const { data: session, error, refetch } = useSession();
-  const { dark, release, view, setView } = useWorkspace();
+  const { dark, release, view, page, setView } = useWorkspace();
   useAddress(session?.release);
   useEffect(() => {
     document.body.classList.toggle("bp6-dark", dark); // menus and dialogs open on the body
@@ -70,23 +72,25 @@ export function App() {
                   value={view}
                   onValueChange={(v) => setView(v as View)}
                   options={[
+                    { label: page ? PAGES[page.type]!.label : "Questions", value: "page", icon: page ? PAGES[page.type]!.icon : "help" },
                     { label: "Map", value: "map", icon: "map" },
                     { label: "Graph", value: "graph", icon: "graph" },
                     { label: "Table", value: "table", icon: "th" },
                   ]}
                 />
                 <span className="grow" />
-                <LinksFrom />
+                {view !== "page" && <LinksFrom />}
               </div>
               <div className="stage-view">
                 {/* the map stays alive behind the other views: coming back does not load it again */}
                 <div className={view === "map" ? "layer" : "layer away"}>
                   <MapView basemap={session.basemap} />
                 </div>
+                {view === "page" && <PageView />}
                 {view === "graph" && <GraphView />}
                 {view === "table" && <TableView />}
               </div>
-              <ScenarioBar />
+              {view !== "page" && <ScenarioBar />}
             </main>
           </Panel>
           <Separator className="separator" />

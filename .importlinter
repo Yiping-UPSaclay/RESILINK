@@ -12,10 +12,11 @@ layers =
     ops
     objects
     views
+    studies
     experiments | benchmarks
     engine
     risk
-    cascade | fragility | dependencies | hazards | service | restoration | consequence
+    cascade | fragility | dependencies | hazards | service | restoration | consequence | methods
     network
     synthetic | knowledge | etl
     registry
@@ -63,12 +64,14 @@ source_modules =
     resilink.dependencies
     resilink.fragility
     resilink.hazards
+    resilink.methods
     resilink.restoration
     resilink.service
 forbidden_modules =
     resilink.cli
     resilink.ops
     resilink.views
+    resilink.studies
     resilink.experiments
     resilink.engine
     resilink.risk

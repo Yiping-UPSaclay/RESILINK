@@ -14,7 +14,7 @@ import { across, BURNT, depth, DEPTHS, FIRES, floodOf, hazardsShown, often, OFTE
 import { formatValue, HAZARDS, inOrder, propertyLabel, SYSTEMS, typeInfo } from "./labels";
 import { baseStyle, drawingLayers, height, layerOf, planPaint, type Basemap } from "./mapStyle";
 import { useLinked, useObject, useOntology, usePositions, useResultsMap, useShown, useTilesets } from "./queries";
-import { classes, fill, measured, OPACITY, RAMP } from "./results";
+import { classes, fill, measured, OPACITY, rampOf, touched } from "./results";
 import { refKey, sameRef, useWorkspace } from "./store";
 
 setWorkerUrl(workerUrl); // built with the pages, so it comes from this server
@@ -110,15 +110,15 @@ function PlaceCard({ at, place, about, measures }: {
   );
 }
 
-function ResultsLegend({ measure, system, level, dark, burnt }: { measure: Measure; system: string; level: Level; dark: boolean; burnt?: string }) {
+function ResultsLegend({ measure, system, level, finest, dark, burnt }: { measure: Measure; system: string; level: Level; finest: boolean; dark: boolean; burnt?: string }) {
   return (
     <div className="results-legend" role="note">
       <b>{measure.label}</b>
       <p className="quiet">{systemLabel(system)}: {measure.unit}</p>
       {classes(measure).map((label, i) => (
-        <div key={label} className="step"><i style={{ background: RAMP[dark ? "dark" : "light"][i], opacity: OPACITY }} /> {label}</div>
+        <div key={label} className="step"><i style={{ background: rampOf(measure, dark)[i], opacity: OPACITY }} /> {label}</div>
       ))}
-      <p className="quiet" style={{ marginBottom: 0 }}>{level === "cell" ? "By 200 m square with inhabitants." : "By commune. Zoom in for 200 m squares."} No colour: nothing lost.</p>
+      <p className="quiet" style={{ marginBottom: 0 }}>{level === "cell" ? "By 200 m square with inhabitants." : finest ? "By commune. Zoom in for 200 m squares." : "By commune only: finer would show which assets the plan protects."} No colour: nothing {measure.id.startsWith("avoided") ? "avoided" : "lost"}.</p>
       {burnt && <div className="step" style={{ marginTop: 6 }}><i style={{ boxSizing: "border-box", border: `2px solid ${burnt}` }} /> Burnt area</div>}
     </div>
   );
@@ -179,7 +179,8 @@ export function MapView({ basemap }: { basemap: string }) {
   const supports = useLinked(selected, "relies_on", "reverse", isAsset);
   const geographic = onto?.types.find((t) => t.id === type)?.geometry ?? false;
   const shown = useShown();
-  const level: Level = zoom >= CELLS_FROM ? "cell" : "commune";
+  const finest = shown.data?.levels.includes("cell") ?? true; // a plan on a real territory: by commune only
+  const level: Level = finest && zoom >= CELLS_FROM ? "cell" : "commune";
   const { data: results, isFetching: reading } = useResultsMap(level);
   const layers = useMemo(() => (tilesets ?? []).map(layerOf), [tilesets]);
   const resultsShown = !!shown.run && !shown.error;
@@ -305,8 +306,10 @@ export function MapView({ basemap }: { basemap: string }) {
   useEffect(() => {
     if (!map || !measure) return;
     map.setPaintProperty("results", "fill-color", fill(measure, dark && base !== "photo"));
+    for (const id of ["results", "results-edge"]) map.setFilter(id, touched(measure));
     map.setPaintProperty("results-edge", "line-color", dark && base !== "photo" ? "#1c2127" : "#ffffff");
-  }, [map, measure, dark, base]);
+    map.setLayerZoomRange("results-edge", 0, finest ? CELLS_FROM : 24); // outlines are for communes
+  }, [map, measure, dark, base, finest]);
   useEffect(() => {
     if (map?.getLayer(`t:${FIRES}:event`)) map.setFilter(`t:${FIRES}:event`, ["==", ["get", "scenario_id"], event ?? ""]);
   }, [map, tilesets, event]);
@@ -511,7 +514,7 @@ export function MapView({ basemap }: { basemap: string }) {
       </PopoverNext>
       {hints.length > 0 && <p className="hint">{waiting.length > 0 && <Icon icon="zoom-in" size={12} />} {hints.join(". ")}</p>}
       <div className="legends">
-      {measure && drawn && <ResultsLegend measure={measure} system={ofSystem} level={drawn.level} dark={dark && base !== "photo"}
+      {measure && drawn && <ResultsLegend measure={measure} system={ofSystem} level={drawn.level} finest={finest} dark={dark && base !== "photo"}
         burnt={shown.chosen?.hazard === "wildfire" && !shown.yearly && !burnt ? BURNT[onDark ? "dark" : "light"] : undefined} />}
       {(floods.length > 0 || burnt) && <HazardLegend floods={floods} fires={burnt} dark={onDark} />}
       {pairs.length > 0 && (

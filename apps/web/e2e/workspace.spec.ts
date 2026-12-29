@@ -101,7 +101,8 @@ test("AC5: hazards are on the map, and lead to who loses service", async ({ page
 
 for (const [family, kinds] of Object.entries({
   "infrastructure and data": ["Lines", "Hazards", "Releases", "Sources"],
-  knowledge: ["Rules", "Link sources", "Assumptions", "Evidence", "Documents"],
+  "studies and knowledge": ["Studies", "Methods", "Papers", "Rules", "Link sources"],
+  "knowledge, continued": ["Assumptions", "Evidence", "Documents"],
 }))
   test(`every kind of object the lab knows can be listed and opened: ${family}`, async ({ page }) => {
     await open(page);
@@ -128,7 +129,7 @@ test("a lower clearance hides what others may not see", async ({ page }) => {
     expect(r.request().headers()["x-resilink-clearance"]).toBe("public");
     await r.continue();
   });
-  await page.locator(".rail").getByText("Scores", { exact: true }).click();
+  await page.evaluate(() => (location.hash = "#release=synthetic-2026.11.0&type=benchmark_score"));
   await expect(page.locator(".explorer")).toContainText("clearance");
   problems = problems.filter((p) => !p.includes("403")); // the refusal itself
 });
@@ -185,8 +186,10 @@ test("ADR-0013: a run's results colour the map; a place says its figures, and op
   await pointAt(page, 40, 40);
   await expect(page.locator(".hover-card")).toContainText("200 m square, Commune");
 
-  for (const _ of [1, 2, 3]) await page.locator(".maplibregl-ctrl-zoom-out").click({ delay: 50 });
-  await expect(page.locator(".results-legend")).toContainText("By commune");
+  await expect(async () => { // a click during the map's movement counts for less than a step
+    await page.locator(".maplibregl-ctrl-zoom-out").click({ delay: 50 });
+    await expect(page.locator(".results-legend")).toContainText("By commune", { timeout: 700 });
+  }).toPass();
   await page.waitForTimeout(1200);
   const [x, y] = await pointAt(page, 8, 8);
   const card = page.locator(".hover-card");
@@ -213,7 +216,7 @@ test("ADR-0013: the scenario, the system and the measure are choices, and the ad
 
   await page.getByRole("button", { name: /^Scenario:/ }).click();
   await page.getByRole("listbox", { name: "Scenarios" }).getByText("An average year").click();
-  await expect(page.locator(".system.active")).toContainText("people-hours a year");
+  await expect(page.locator(".system.active")).toContainText("lost a year");
   await expect(page.locator(".results-legend")).toContainText("in an average year"); // no chance for a year: the hours
   await page.getByRole("button", { name: "Most affected" }).click();
   const worst = page.locator(".affected tbody tr").first();
@@ -235,4 +238,86 @@ test("ADR-0013: a run opens like any object, shows its results, and they can be 
   await page.getByRole("button", { name: "Hide the results" }).click();
   await expect(page.locator(".results-legend")).toHaveCount(0);
   expect(page.url()).not.toContain("run=");
+});
+
+const openPage = async (page: Page, hash: string) => { // the map behind it need not be ready
+  await page.goto(`/${hash}`);
+  await expect(page.locator(".page h1")).toBeVisible();
+};
+const STUDY = "#release=synthetic-2026.11.0&type=study&open=study:browser_study";
+const answer = (page: Page, name: string) => page.locator(".answers tbody tr", { hasText: name });
+
+test("ADR-0014: from a question to its study, two plans compared, the method behind one, and its paper", async ({ page }) => {
+  await open(page);
+  await page.locator(".rail").getByText("Studies", { exact: true }).click();
+  await expect(page.locator(".page h1")).toHaveText("What do you want to know?");
+  const asked = page.locator(".question", { hasText: "What should be protected, within a budget?" });
+  await asked.getByRole("button", { name: /What should be protected here/ }).click();
+  await expect(page.locator(".page h1")).toHaveText("What should be protected here?");
+  await expect(title(page)).toHaveText("What should be protected here?"); // the panel beside follows
+
+  await expect(page.locator(".answers tbody tr")).toHaveCount(3);
+  await expect(answer(page, "Do nothing")).toContainText("–"); // compared with itself
+  for (const plan of ["Most affected first", "By a colleague"]) await expect(answer(page, plan).locator(".change")).not.toHaveText("–");
+  await expect(answer(page, "Most affected first")).toContainText("3 protected");
+  await expect(answer(page, "By a colleague")).toContainText("1 protected, 1 given backup power");
+  const [yearly] = await answer(page, "Do nothing").locator(".loss b").allInnerTexts();
+  await page.getByLabel("Scenario").selectOption({ label: "River flood, 100 years" });
+  await expect(answer(page, "Do nothing").locator(".loss b")).not.toHaveText(yearly!);
+  await expect(page.locator(".answers thead")).toContainText("In a bad case");
+
+  await answer(page, "By a colleague").click();
+  await expect(page.locator(".content").first()).toContainText("Add backup power");
+  await expect(title(page)).toHaveText("By a colleague");
+
+  await answer(page, "Most affected first").click();
+  await page.locator(".object-body").getByText("Most affected first", { exact: true }).last().click(); // its method
+  await expect(page.locator(".page")).toContainText("How far it is validated");
+  await expect(page.locator(".checks").first()).toContainText("Does what its equations say");
+
+  await page.locator(".page header .link").first().click(); // the question it answers
+  await page.locator(".method-line", { hasText: "Robust planning before a hazard" }).click(); // planned: from a paper
+  await expect(page.locator(".checks").last()).toContainText("Missing in synthetic-2026.11.0");
+  await page.locator(".page header").getByText("Fang and Zio, 2019").click();
+  await expect(page.locator(".page h1")).toContainText("An adaptive robust framework");
+  await expect(page.locator(".content")).toContainText("Robust planning within a budget");
+  await page.reload();
+  await expect(page.locator(".page h1")).toContainText("An adaptive robust framework"); // the address keeps it
+});
+
+test("ADR-0014: what a plan avoids is on the map, and leads back to its study", async ({ page }) => {
+  await openPage(page, STUDY);
+  await page.getByLabel("System", { exact: true }).selectOption({ label: "Gas" });
+  await page.getByRole("button", { name: "Show Most affected first on the map" }).click();
+  await expect(page.locator(".results-legend")).toContainText("People-hours avoided");
+  await expect(page.locator(".results-legend")).toContainText("Gas:");
+  await expect(page.locator(".system.active")).toContainText("avoided a year"); // the figures say the same as the map
+  await page.getByRole("button", { name: "Most affected", exact: true }).click();
+  await expect(page.locator(".affected thead")).toContainText("Hours of outage avoided");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "About these results" }).click();
+  await page.getByRole("button", { name: "Open its study" }).click();
+  await expect(page.locator(".page h1")).toHaveText("What should be protected here?");
+  await expect(page.locator(".scenario-bar")).toHaveCount(0);
+});
+
+test("ADR-0014: what is read stays while details open beside it; a place takes back to the map", async ({ page }) => {
+  await openPage(page, STUDY);
+  await page.locator(".page").getByRole("button", { name: "A-PLAN-01" }).click();
+  await expect(page.locator(".object-body")).toContainText("A-PLAN-01");
+  await expect(page.locator(".page h1")).toHaveText("What should be protected here?");
+  expect(page.url()).toContain("page=study");
+  await answer(page, "By a colleague").click();
+  await page.locator(".content").getByText("Mobile site S01").click();
+  await expect(title(page)).toHaveText("Mobile site S01");
+  await expect(page.locator('.stage-bar [aria-checked="true"]')).toHaveText("Map");
+  await page.getByRole("button", { name: "Previous object" }).click();
+  await expect(page.locator(".page h1")).toHaveText("What should be protected here?");
+});
+
+test("ADR-0014: a study not computed yet says how to compute it, and a file can answer it", async ({ page }) => {
+  await openPage(page, "#release=synthetic-2026.11.0&type=study&open=study:synthetic_flood_protection");
+  await expect(answer(page, "Most affected first")).toContainText("Not computed yet");
+  await expect(page.locator(".command").first()).toContainText("resilink studies compute synthetic_flood_protection");
+  await expect(page.locator(".command").nth(1)).toContainText("resilink studies export synthetic_flood_protection");
 });

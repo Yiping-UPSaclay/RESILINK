@@ -1,0 +1,109 @@
+# Methods that are not an installed Python package (ADR-0014). Installed ones (entry points `resilink.methods`) describe
+# themselves in their card and need no entry here. `way`: simulation (the lab's own judge), reference, by file, or planned.
+# `needs`: tables and columns of the case; what a territory lacks is named before anything is computed.
+# `equations`: the automatic test showing that the code does what the paper's equations say.
+methods:
+  - id: lab_simulation
+    title: The lab's simulation
+    way: simulation
+    version: 0.1.0
+    maturity: experimental
+    questions: [who_loses_service]
+    gives: finding
+    summary: Draws which assets a flood or a fire breaks, follows the failures through each network and from one system to another until repair, and counts the people without service. It also judges every plan.
+    equations: "tests/unit/test_cascade_analytic.py: small networks whose outages are known by hand"
+    judges: true
+    settings_about: Any of the simulation's models or their parameters (components, orchestrator), as in an experiment file.
+  - id: do_nothing
+    title: Do nothing
+    way: reference
+    version: 1.0.0
+    maturity: reference
+    questions: [what_to_protect]
+    gives: plan
+    summary: No action at all. Every plan is compared with it, on the same simulated disasters.
+    equations: "tests/acceptance/test_adr0014.py: a plan without actions gives exactly the same results"
+  - id: by_hand
+    title: A plan made by hand
+    way: by file
+    version: 1.0.0
+    maturity: experimental
+    questions: [what_to_protect]
+    gives: plan
+    summary: A list of actions written by a person, or made by a program the lab does not know yet. The lab checks it and evaluates it like any other plan.
+  - id: failure_curves
+    title: Failure curves of linked networks
+    way: planned
+    step: A3
+    paper: belle_2022
+    maturity: experimental
+    questions: [how_failures_spread]
+    gives: finding
+    summary: Removes a growing share of the power lines at random, many times, and measures what is left of each service, with and without cascades and links between systems.
+    needs:
+      - {what: Capacity of the power lines, table: edges, columns: {capacity_mw: MW}}
+      - {what: Reactance of the power lines, table: edges, columns: {reactance_ohm: ohm}}
+      - {what: Power demand at each substation, table: nodes, columns: {demand_mw: MW}}
+      - {what: Power that each plant can give, table: nodes, columns: {generation_mw: MW}}
+  - id: robust_planning
+    title: Robust planning before a hazard
+    way: planned
+    step: A4
+    paper: fang_zio_2019
+    maturity: experimental
+    questions: [what_to_protect]
+    gives: plan
+    summary: Chooses what to protect within a budget so that the likely worst failures of the hazard do the least harm, the operators then making the best use of what still works.
+    actions: [protect]
+    needs:
+      - {what: Capacity of the power lines, table: edges, columns: {capacity_mw: MW}}
+      - {what: Reactance of the power lines, table: edges, columns: {reactance_ohm: ohm}}
+      - {what: Power demand at each substation, table: nodes, columns: {demand_mw: MW}}
+      - {what: Power that each plant can give, table: nodes, columns: {generation_mw: MW}}
+      - {what: Cost of each protection, table: costs, columns: {cost: ""}}
+      - {what: How likely each asset is to fail, table: failures, columns: {p_fail: ""}}
+  - id: worst_disruptions
+    title: Search for the worst disruptions
+    way: planned
+    step: A6
+    paper: li_2026
+    maturity: experimental
+    questions: [what_matters_most, what_to_protect]
+    gives: finding
+    summary: Finds the set of failures that would do the most harm, and how to reduce it. To be described from the full text of the paper.
+  - id: robust_links
+    title: Robust choice of the links between systems
+    way: planned
+    step: A5
+    paper: belle_2023
+    maturity: experimental
+    questions: [how_to_link]
+    gives: plan
+    summary: Chooses which asset of one system supplies which asset of the other, when the probabilities of failure are not well known.
+    needs:
+      - {what: Capacity of the power lines, table: edges, columns: {capacity_mw: MW}}
+      - {what: Power demand at each substation, table: nodes, columns: {demand_mw: MW}}
+      - {what: Gas demand by place, table: nodes, columns: {gas_demand_mw: MW}}
+      - {what: Capacity of the gas pipelines, table: edges, columns: {gas_capacity_mw: MW}}
+  - id: repair_policy
+    title: Learned repair policy
+    way: planned
+    step: A7
+    paper: yin_2025
+    maturity: experimental
+    questions: [repair_order]
+    gives: plan
+    summary: Learns by simulation which repair to start next, given what is known so far of the damage and of the repair times.
+    needs:
+      - {what: Number of repair crews, table: crews, columns: {crews: ""}}
+  - id: fleet_maintenance
+    title: Maintenance of a large fleet
+    way: planned
+    step: A8
+    paper: xuan_2025
+    maturity: experimental
+    questions: [when_to_replace]
+    gives: plan
+    summary: Decides each year which components to maintain, given their condition, the people and spare parts available and the availability required.
+    needs:
+      - {what: Condition and wear of the components, table: nodes, columns: {condition: ""}}

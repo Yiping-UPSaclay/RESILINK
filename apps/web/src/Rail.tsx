@@ -4,7 +4,7 @@ import { TYPES, typeInfo, type Family } from "./labels";
 import { useOntology } from "./queries";
 import { useWorkspace } from "./store";
 
-const FAMILIES: Family[] = ["infrastructure", "data", "knowledge"];
+const FAMILIES: Family[] = ["infrastructure", "analyse", "knowledge", "data"];
 
 /** The kinds of objects the lab knows, one click each. */
 export function Rail() {
@@ -17,7 +17,7 @@ export function Rail() {
       {FAMILIES.map((family) => (
         <Fragment key={family}>
           {known
-            .filter((t) => typeInfo(t.id).family === family)
+            .filter((t) => typeInfo(t.id).family === family && !typeInfo(t.id).inside)
             .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
             .map((t) => (
               <Tooltip key={t.id} content={t.description} placement="right" hoverOpenDelay={600} className="rail-item">

@@ -177,9 +177,9 @@ def _scores(root: Path | None) -> pd.DataFrame:
     from resilink.benchmarks import list_scores
 
     rows = [{"score_id": f"{s.benchmark}/{s.run_id}", "benchmark": s.benchmark, "release": s.release_id,
-             "run_id": s.run_id, "computed_at": s.computed_at, "observed": (s.truth or {}).get("observed"), "tier": s.tier}
+             "run_id": s.run_id, "method_id": "lab_simulation", "computed_at": s.computed_at, "observed": (s.truth or {}).get("observed"), "tier": s.tier}
             for s in list_scores(root)]
-    return _newest_first(pd.DataFrame(rows, columns=["score_id", "benchmark", "release", "run_id", "computed_at",
+    return _newest_first(pd.DataFrame(rows, columns=["score_id", "benchmark", "release", "run_id", "method_id", "computed_at",
                                                      "observed", "tier"]), "computed_at")
 
 
@@ -281,6 +281,78 @@ def _dependency_sources(root: Path | None) -> pd.DataFrame:
                          for s in list_sources(root, runs=False)])
 
 
+def _questions() -> pd.DataFrame:
+    from resilink.studies.registers import registers
+
+    return pd.DataFrame([{"question_id": q.id, "text": q.text, "when": q.when, "about": q.about, "gives": " or ".join(q.gives),
+                          "actions": q.actions} for q in registers().questions.values()])
+
+
+def _papers() -> pd.DataFrame:
+    from resilink.studies.registers import registers
+
+    return pd.DataFrame([{"paper_id": p.id, "title": p.title, "short": p.short, "authors": ", ".join(p.authors), "year": p.year,
+                          "journal": p.journal, "summary": p.summary, "read": p.read,
+                          "brings": [f"{x.brings} ({x.becomes}, {x.status})" for x in p.parts],
+                          "doi_url": f"https://doi.org/{p.doi}", "hal_url": f"https://hal.science/{p.hal}" if p.hal else None}
+                         for p in registers().papers.values()])
+
+
+def _methods() -> pd.DataFrame:
+    from resilink.studies.registers import registers
+
+    reg = registers()
+    return pd.DataFrame([{"method_id": m.id, "title": m.title, "way": m.way, "gives": m.gives,
+                          "maturity": None if m.way == "planned" else m.maturity,
+                          "version": m.version or None, "summary": m.summary, "paper_id": m.paper, "question_ids": m.questions,
+                          "question": next(reg.question(q).text for q in m.questions), "step": m.step or None,
+                          "assumption_ids": m.assumptions} for m in reg.methods.values()])
+
+
+STUDY_COLUMNS = ["study_id", "title", "question", "question_id", "release", "answers", "computed", "limits", "about", "origin",
+                 "problem", "tier"]
+
+
+def _studies(root: Path | None) -> pd.DataFrame:
+    from resilink.studies import service
+
+    rows = []
+    for s in service.list_studies(root):
+        found = service.answers_of(s)
+        limits = s.definition.limits if s.definition else None
+        rows.append({"study_id": s.id, "title": s.title, "question": s.ask().text if s.question else None,
+                     "question_id": s.question or None, "release": s.release_id or None, "answers": len(found),
+                     "computed": sum(bool(a.run_id) or a.kind == "finding" for a in found), "about": s.about, "origin": s.origin,
+                     "limits": None if limits is None else " and ".join(x for x in (
+                         f"at most {limits.max_actions} actions" if limits.max_actions else "",
+                         f"{limits.budget:g} {limits.unit}".strip() if limits.budget else "") if x) or None,
+                     "problem": s.problem or None, "tier": service.study_tier(s).label})
+    return pd.DataFrame(rows, columns=STUDY_COLUMNS)
+
+
+RESULT_COLUMNS = ["result_id", "title", "study", "study_id", "method", "method_id", "kind", "actions", "cost", "run_id",
+                  "created_at", "created_by", "release", "notes", "tier"]
+
+
+def _results(root: Path | None) -> pd.DataFrame:
+    """The answers of every study: totals only, never which assets a plan names."""
+    from resilink.domain.vocab import Tier
+    from resilink.studies import service
+    from resilink.studies.registers import registers
+
+    reg, rows = registers(), []
+    for s in service.list_studies(root):
+        for a in service.answers_of(s):
+            if not (a.run_id or a.kind == "finding"):
+                continue
+            rows.append({"result_id": f"{s.id}/{a.id}", "title": a.title, "study": s.title, "study_id": s.id,
+                         "method": reg.method(a.method).title, "method_id": a.method, "kind": a.kind, "actions": a.actions,
+                         "cost": a.cost, "run_id": a.run_id, "created_at": a.created_at, "created_by": a.created_by or None,
+                         "release": a.release_id, "notes": list(a.notes),
+                         "tier": max(a.tier, service.study_tier(s), Tier.PUBLIC).label})
+    return pd.DataFrame(rows, columns=RESULT_COLUMNS)
+
+
 def _assumptions() -> pd.DataFrame:
     from resilink.io.paths import load_yaml
 
@@ -364,7 +436,9 @@ def frame(t: ObjectType, release_id: str | None, root: Path | None) -> pd.DataFr
     readers = {"releases": lambda: _releases(root), "runs": lambda: _runs(root), "benchmark_scores": lambda: _scores(root),
                "data_sources": _sources, "documents": lambda: _documents(root), "evidence": lambda: _evidence(root),
                "dependency_rules": _rules, "assumptions": _assumptions,
-               "dependency_sources": lambda: _dependency_sources(root), "proposals": lambda: _proposals(root)}
+               "dependency_sources": lambda: _dependency_sources(root), "proposals": lambda: _proposals(root),
+               "questions": _questions, "papers": _papers, "methods": _methods, "studies": lambda: _studies(root),
+               "results": lambda: _results(root)}
     return _finish(readers[kind](), t, t.tier)
 
 

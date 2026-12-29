@@ -5,22 +5,23 @@ from __future__ import annotations
 
 import getpass
 import json
-import shutil
 import sys
-import tempfile
 from pathlib import Path
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 import pandas as pd
 import typer
 
 from resilink.domain.vocab import Tier
-from resilink.experiments.runner import results_hash, run_experiment
+from resilink.experiments.runner import reproduce_run, run_experiment
 from resilink.io.paths import load_env_file, load_experiment
 from resilink.io.results import ResultsStore
 from resilink.knowledge.store import KnowledgeStore
 from resilink.ops import REGISTRY, SideEffect, call, load_builtin_ops
 from resilink.ops.recording import make_context
+
+if TYPE_CHECKING:
+    from resilink.studies.model import Study
 
 app = typer.Typer(no_args_is_help=True, help="RESILINK digital lab")
 ops_app = typer.Typer(no_args_is_help=True, help="Operation Registry (same ops as MCP / agents / UI)")
@@ -46,6 +47,136 @@ app.add_typer(bench_app, name="benchmark")
 tiles_app = typer.Typer(no_args_is_help=True, help="Vector tiles of a release (PMTiles, served by Martin)")
 app.add_typer(tiles_app, name="tiles")
 app.add_typer(plugins_app, name="plugins")
+
+
+studies_app = typer.Typer(no_args_is_help=True, help="Studies: a question, its methods, and answers compared (ADR-0014)")
+app.add_typer(studies_app, name="studies")
+
+
+def _the_study(study_id: str) -> Study:
+    from resilink.studies.service import get_study
+
+    try:
+        return get_study(study_id)
+    except ValueError as exc:
+        raise typer.BadParameter(f"{exc}. See them with: resilink studies list") from None
+
+
+def _refuse(exc: Exception) -> typer.Exit:
+    typer.echo(f"Refused: {exc}", err=True)
+    return typer.Exit(1)
+
+
+@studies_app.command("list")
+def studies_list() -> None:
+    """Show every study with its question, and how many of its answers are computed."""
+    from resilink.studies.service import answers_of, list_studies
+
+    for s in list_studies():
+        found = answers_of(s)
+        done = sum(bool(a.run_id) or a.kind == "finding" for a in found)
+        typer.echo(f"{s.id}\n    {s.title} [{s.release_id or '?'}] - {done} of {len(found)} answers computed")
+        if s.problem:
+            typer.echo(f"    cannot be used: {s.problem}")
+
+
+@studies_app.command("show")
+def studies_show(study_id: str, scenario: str = "", system: str = "all") -> None:
+    """Compare the answers of a study, for an average year or one scenario."""
+    from resilink.studies.service import compare
+
+    s = _the_study(study_id)
+    try:
+        found = compare(s, scenario or None, system)
+    except ValueError as exc:
+        raise _refuse(exc) from None
+    title = next((x["title"] for x in found["scenarios"] if x["scenario_id"] == found["scenario_id"]), "")
+    typer.echo(f"{s.title}\n{s.ask().text}\n{title}, {'all systems' if system == 'all' else system} ({found['unit']})\n")
+    for a in found["answers"]:
+        loss = f"{a['loss']['value']:>14,.0f}" if a["loss"] else f"{'not computed':>14}"
+        d = a["change"]
+        change = "" if not d else f"  {d['value']:+,.0f}" + (f" ({d['share']:+.1%})" if d["share"] is not None else "") + (
+            "" if d["clear"] else ", not clear")
+        actions = "" if a["actions"] is None else f"  {a['actions']} actions"
+        typer.echo(f"{a['title']:<34}{loss}{change}{actions}")
+        for note in a["notes"]:
+            typer.echo(f"    {note}")
+
+
+@studies_app.command("keep")
+def studies_keep(path: Path, replace: Annotated[bool, typer.Option(help="Change the study already kept")] = False) -> None:
+    """Keep a study written in a YAML file on this computer (examples in configs/studies/)."""
+    from resilink.studies.model import keep_study
+
+    try:
+        s = keep_study(path, replace_existing=replace)
+    except (ValueError, FileNotFoundError) as exc:
+        raise _refuse(exc) from None
+    typer.echo(f"Kept {s.id}. Next: resilink studies compute {s.id}")
+
+
+@studies_app.command("export")
+def studies_export(study_id: str, folder: Annotated[str, typer.Option(help="Where to; an empty folder")] = "") -> None:
+    """Write the case of a study as CSV files that any program can read, with a guide (README.md)."""
+    from resilink.io.paths import data_root
+    from resilink.studies.case import export_case
+    from resilink.studies.service import content_tier
+
+    s = _the_study(study_id)
+    where = Path(folder) if folder else data_root() / "cases" / s.id
+    private = content_tier(s.release_id, "plan") >= Tier.RESTRICTED
+    try:
+        case = export_case(s, where, private)
+    except ValueError as exc:
+        raise _refuse(exc) from None
+    typer.echo(f"{case.case_id} written to {where}" + ("\nPrivate: it says how likely each asset is to fail." if private else ""))
+
+
+@studies_app.command("import")
+def studies_import(study_id: str, path: Path,
+                   method: Annotated[str, typer.Option(help="The method that made it (knowledge/methods.yaml)")] = "by_hand",
+                   title: Annotated[str, typer.Option(help="Its name in the comparison")] = "",
+                   value_name: Annotated[str, typer.Option(help="For a finding: what the value is")] = "Value",
+                   unit: Annotated[str, typer.Option(help="For a finding: the unit of the value")] = "",
+                   workers: int | None = None) -> None:
+    """Add a plan or a finding made elsewhere: it is checked, a plan is evaluated, and it joins the comparison."""
+    from resilink.studies.files import read_answer
+    from resilink.studies.service import add_answer
+
+    s = _the_study(study_id)
+    try:
+        f = read_answer(path, title, value_name, unit)
+        a = add_answer(s, f.answer, method=method, title=title or path.stem.replace("_", " "), case_id=f.case_id,
+                       settings=f.settings, solve_s=f.solve_s, created_by=getpass.getuser(), workers=workers)
+    except ValueError as exc:
+        raise _refuse(exc) from None
+    for note in a.notes:
+        typer.echo(note)
+    typer.echo(f"Added {a.id}. Compare it with: resilink studies show {s.id}")
+
+
+@studies_app.command("compute")
+def studies_compute(study_id: str, workers: int | None = None) -> None:
+    """Compute the answers a study asks for, and evaluate every plan on the same disasters."""
+    from resilink.studies.service import compute
+
+    s = _the_study(study_id)
+    try:
+        compute(s, workers=workers, created_by=getpass.getuser(), tell=typer.echo)
+    except ValueError as exc:
+        raise _refuse(exc) from None
+    studies_show(study_id)
+
+
+@studies_app.command("reproduce")
+def studies_reproduce(study_id: str) -> None:
+    """Simulate every answer again with its kept plan and compare the results. No method is asked again."""
+    from resilink.studies.service import reproduce
+
+    found = reproduce(_the_study(study_id), tell=typer.echo)
+    for answer_id, same in found.items():
+        typer.echo(f"{answer_id}: {'IDENTICAL' if same else 'DIFFERENT'}")
+    raise typer.Exit(0 if found and all(found.values()) else 1)
 
 
 deps_app = typer.Typer(no_args_is_help=True, help="Dependency sources: where the links between systems come from (ADR-0012)")
@@ -294,18 +425,9 @@ def run(config: str, force: bool = False) -> None:
 @app.command()
 def reproduce(run_id: str) -> None:
     """Re-execute a run in a scratch store and compare result-table hashes (no LLM involved, invariant I3)."""
-    from resilink.domain.config import ExperimentConfig
-
-    store = ResultsStore()
-    cfg = ExperimentConfig.model_validate(store.manifest(run_id)["config"])
-    scratch = Path(tempfile.mkdtemp(prefix="resilink-repro-"))
-    try:
-        res = run_experiment(cfg, store=ResultsStore(scratch), force=True)
-        a, b = results_hash(store, run_id), results_hash(ResultsStore(scratch), res.run_id)
-        typer.echo(f"original {a[:16]}  reproduced {b[:16]}  -> {'IDENTICAL' if a == b else 'DIFFERENT'}")
-        raise typer.Exit(0 if a == b else 1)
-    finally:
-        shutil.rmtree(scratch, ignore_errors=True)
+    a, b = reproduce_run(run_id)
+    typer.echo(f"original {a[:16]}  reproduced {b[:16]}  -> {'IDENTICAL' if a == b else 'DIFFERENT'}")
+    raise typer.Exit(0 if a == b else 1)
 
 
 @ops_app.command("list")

@@ -70,6 +70,11 @@ class ResultsStore:
     def manifest(self, run_id: str) -> dict[str, Any]:
         return json.loads((self.run_dir(run_id) / "manifest.json").read_text(encoding="utf-8"))
 
+    def plan(self, run_id: str) -> dict[str, Any] | None:
+        """The plan a run was given (None: nothing was done). It names assets: restricted on a real territory."""
+        f = self.run_dir(run_id) / "plan.json"
+        return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None
+
     def read(self, run_id: str, table: str) -> pd.DataFrame:
         return gpq.read_table(self.run_dir(run_id) / f"{table}.parquet")
 
@@ -82,7 +87,7 @@ class ResultsStore:
             data = json.loads(m.read_text(encoding="utf-8"))
             out.append({"run_id": data["run_id"], "experiment": data["config"]["experiment"],
                         "release": data["config"]["release"], "created": data.get("finished_at"),
-                        "tier": run_tier(data).label})
+                        "tier": run_tier(data).label, "plan": bool(data.get("plan"))})
         return out
 
     def visible_runs(self, clearance: Tier) -> list[dict[str, Any]]:

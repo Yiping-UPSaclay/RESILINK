@@ -5,8 +5,9 @@ import { emptyGraph, lineageAsGraph, openInGraph } from "./graph";
 import { depth, DEPTHS, floodOf, hazardsShown, often, OFTEN, WATER } from "./hazards";
 import { formatValue, propertyLabel } from "./labels";
 import { height, layerOf } from "./mapStyle";
-import { classes, fill, measured, named, RAMP, range, rounded } from "./results";
+import { AVOIDED, classes, fill, inBrief, measured, named, RAMP, range, rounded, touched } from "./results";
 import { fromHash, toHash, useWorkspace, type Place as Address } from "./store";
+import { changeText, limitsText, planText, studyOf, took, whereText } from "./studies";
 
 const brief = (id: string, p?: number): Brief => ({
   type: "asset", id, release: "r", title: id.toUpperCase(), summary: { layer: "elec", class: "sub_mv_lv" }, p,
@@ -78,11 +79,71 @@ describe("address", () => {
   it("brings back what was on screen", () => {
     const place: Address = { release: "r-1", type: "asset", query: "berre étang", view: "graph", links: "from_a_file",
       filters: { class: ["mobile_site", "exchange"] }, selected: { type: "asset", id: "x:y:1", release: "r-1" },
-      run: "run-1", scenario: "annual", system: "gas", measure: "people_hours" };
-    expect(fromHash(toHash(place))).toEqual(place);
+      run: "run-1", scenario: "annual", system: "gas", measure: "people_hours", page: null };
+    expect({ page: null, ...fromHash(toHash(place)) }).toEqual(place);
   });
   it("keeps objects outside releases free of one", () => {
     expect(fromHash("#release=r&type=rule&open=rule:R-TEL-01").selected).toEqual({ type: "rule", id: "R-TEL-01", release: null });
+  });
+});
+
+describe("pages", () => {
+  const at = () => useWorkspace.getState();
+  const study: Ref = { type: "study", id: "s", release: null };
+  it("opens a study in the middle, keeps it while details open beside, and leaves it for a place", () => {
+    at().go({ view: "map", page: null, selected: null });
+    at().select(study);
+    expect(at()).toMatchObject({ view: "page", page: study });
+    at().select({ type: "assumption", id: "A-1", release: null });
+    expect(at()).toMatchObject({ view: "page", page: study });
+    expect(fromHash(toHash(at()))).toMatchObject({ view: "page", page: study, selected: { type: "assumption", id: "A-1" } });
+    at().select({ type: "asset", id: "x", release: "r" });
+    expect(at().view).toBe("map");
+    at().back(); at().back();
+    expect(at()).toMatchObject({ view: "page", page: study, selected: study });
+  });
+  it("does not leave a graph that is being followed", () => {
+    at().go({ view: "graph", selected: null });
+    at().select({ type: "method", id: "m", release: null });
+    expect(at().view).toBe("graph");
+  });
+  it("starts from the questions, and goes back to the map for what lies on it", () => {
+    at().explore({ type: "study" });
+    expect(at()).toMatchObject({ view: "page", page: null });
+    at().explore({ type: "asset" });
+    expect(at().view).toBe("map");
+  });
+  it("opens the page of a copied link that says only what is open", () => {
+    expect(fromHash("#type=study&open=study:s")).toMatchObject({ view: "page", page: study });
+    expect(studyOf({ type: "result", id: "s/plan-1", release: null })).toEqual({ study: "s", answer: "plan-1" });
+  });
+});
+
+describe("a comparison", () => {
+  const change = (value: number, p05: number, p95: number, clear = true, share: number | null = value / 1000) => ({ value, p05, p95, clear, share });
+  it("says less or more, and never sells chance as an effect", () => {
+    expect(changeText(change(-370, -500, -200))).toEqual({ main: "37% less", about: "200 to 500 less", tone: "good" });
+    expect(changeText(change(120, 50, 180))).toMatchObject({ main: "12% more", tone: "bad" });
+    expect(changeText(change(-20, -60, 30, false))).toEqual({ main: "Not clear", about: "20 less: could be chance", tone: "none" });
+    expect(changeText(change(-90, -300, 40)).about).toBe("90 less on average, but not always");
+    expect(changeText(change(0, 0, 0, false))).toMatchObject({ main: "No change" });
+    expect(changeText(null).main).toBe("");
+    const mostly = (most_share: number, clear = true) => whereText({ ...change(-370, -500, -200, clear), most_in: "gas", most_share });
+    expect([mostly(0.99), mostly(0.7), mostly(0.4), mostly(0.99, false)]).toEqual(["nearly all in gas", "mostly in gas", "", ""]);
+  });
+  it("says what a plan does and what limits it", () => {
+    expect(planText({ actions: 3, by_action: { protect: 2, add_backup: 1 } })).toBe("2 protected, 1 given backup power");
+    expect(planText({ actions: 0, by_action: {} })).toBe("No action");
+    expect(limitsText({ max_actions: 20 })).toBe("at most 20 actions");
+    expect(limitsText({ budget: 60, unit: "M€" })).toBe("a budget of 60 M€");
+    expect([0.02, 45, 1731, null].map(took)).toEqual(["under 1 s", "45 s", "29 min", ""]);
+  });
+  it("colours what is avoided in another hue, and leaves out what is not touched", () => {
+    const m: Measure = { id: "avoided_h", label: "", unit: "", breaks: [1, 6] };
+    expect(fill(m, false)).toEqual(["step", ["to-number", ["get", "avoided_h"]], AVOIDED.light[0], 1, AVOIDED.light[1], 6, AVOIDED.light[2]]);
+    expect(classes(m)).toEqual(["under 1 h", "1 to 6 h", "6 h or more"]);
+    expect(touched(m)).toEqual(["!=", ["to-number", ["get", "avoided_h"]], 0]);
+    expect(inBrief([{ ...m, id: "people_hours" }, { ...m, id: "mean_outage_h" }, m]).map((x) => x.id)).toEqual(["mean_outage_h", "avoided_h"]);
   });
 });
 

@@ -20,6 +20,7 @@ import {
   type Run,
   type RunScenarios,
 } from "./api";
+import type { AnswerContent, Method, Paper, Question, Study } from "./studies";
 import { useWorkspace, YEAR } from "./store";
 
 export const PAGE = 100;
@@ -174,6 +175,7 @@ export function useShown() {
     id: yearly ? YEAR : (chosen?.scenario_id ?? ""),
     title: yearly ? "An average year" : (chosen?.title ?? scenario),
     loss: (yearly ? data.year : chosen?.loss) ?? {},
+    avoided: data.avoided?.[yearly ? YEAR : (chosen?.scenario_id ?? "")] ?? {},
     system: data.systems.includes(system) ? system : data.systems[0]!,
     measures: about,
     measure: about.find((m) => m.id === measure) ?? about.find((m) => m.id === "mean_outage_h")!,
@@ -187,7 +189,7 @@ export function useRunOf(hazard: LabObject | null) {
   const { data: runs, isPending } = useRuns();
   const has = (d: RunScenarios | undefined) => !!hazard && !!d?.scenarios.some((s) => s.scenario_id === hazard.id);
   const here = has(data) && data?.release === hazard?.release;
-  const such = here ? [] : (runs ?? []).filter((r) => r.hazards.includes(String(hazard?.properties.hazard)));
+  const such = here ? [] : (runs ?? []).filter((r) => !r.plan && r.hazards.includes(String(hazard?.properties.hazard)));
   const newest = such.find((r) => r.release === hazard?.release) ?? such[0];
   const other = useScenariosOf(newest?.run_id ?? "");
   const found = here ? data : has(other.data) ? other.data : undefined;
@@ -233,6 +235,47 @@ export const useFind = (text: string) => {
     placeholderData: keepPreviousData,
   });
 };
+
+export const useQuestions = () => {
+  const { clearance } = useWorkspace();
+  return useQuery({
+    queryKey: ["questions", clearance],
+    queryFn: ({ signal }) => callOp<{ questions: Question[] }>("studies.questions", {}, clearance, signal),
+  });
+};
+
+export const useStudy = (id: string, scenario: string, system: string) => {
+  const { clearance } = useWorkspace();
+  return useQuery({
+    queryKey: ["study", clearance, id, scenario, system],
+    queryFn: ({ signal }) =>
+      callOp<Study>("studies.compare", { study_id: id, scenario_id: scenario || null, system }, clearance, signal),
+    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === id ? previous : undefined),
+  });
+};
+
+export const useAnswer = (study: string, answer: string | null) => {
+  const { clearance } = useWorkspace();
+  return useQuery({
+    queryKey: ["answer", clearance, study, answer],
+    queryFn: ({ signal }) => callOp<AnswerContent>("studies.answer", { study_id: study, answer_id: answer }, clearance, signal),
+    enabled: !!answer,
+  });
+};
+
+export const useMethod = (id: string) => {
+  const { clearance, release } = useWorkspace();
+  return useQuery({
+    queryKey: ["method", clearance, release, id],
+    queryFn: ({ signal }) => callOp<Method>("methods.get", { method_id: id, release }, clearance, signal),
+  });
+};
+
+export const usePaper = (id: string) =>
+  useQuery({
+    queryKey: ["paper", id],
+    queryFn: ({ signal }) => callOp<Paper>("papers.get", { paper_id: id }, "public", signal),
+  });
 
 export const useTilesets = () => {
   const { clearance, release } = useWorkspace();

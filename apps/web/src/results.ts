@@ -1,5 +1,5 @@
 // How results are written and coloured. The numbers and the class limits come from the lab (experiments.* operations).
-import type { ExpressionSpecification } from "maplibre-gl";
+import type { ExpressionSpecification, FilterSpecification } from "maplibre-gl";
 import type { Band, Measure, Run } from "./api";
 import { HAZARDS } from "./labels";
 
@@ -8,6 +8,23 @@ export const RAMP = {
   light: ["#baabf2", "#9c87ea", "#7f66df", "#6447c9", "#4a2fa3", "#301a74"],
   dark: ["#5746aa", "#6c5bc4", "#8573da", "#a092ea", "#bdb2f3", "#ded8fc"],
 };
+
+/** What a plan avoids: another hue, so that more avoided is never read as more lost. */
+export const AVOIDED = {
+  light: ["#a7dcd5", "#7cc6bd", "#52aea4", "#2f9287", "#17736a", "#08524b"],
+  dark: ["#1f6b63", "#2c857b", "#3f9f94", "#5fb8ad", "#8accc3", "#bde5df"],
+};
+const HOURS = new Set(["mean_outage_h", "avoided_h"]);
+export const isAvoided = (m: Pick<Measure, "id">) => m.id.startsWith("avoided");
+export const rampOf = (m: Pick<Measure, "id">, dark: boolean) => (isAvoided(m) ? AVOIDED : RAMP)[dark ? "dark" : "light"];
+
+/** The places a measure has something to say of: a place that a plan spares altogether loses nothing. */
+export const touched = (m: Pick<Measure, "id">): FilterSpecification =>
+  isAvoided(m) ? ["!=", ["to-number", ["get", m.id]], 0] : [">", ["to-number", ["get", "mean_outage_h"]], 0];
+
+/** The few measures a narrow panel has room for: those of a plan, when there is one. */
+export const inBrief = (measures: Measure[]): Measure[] =>
+  measures.some(isAvoided) ? measures.filter((m) => m.id !== "p_disruption" && m.id !== "people_hours") : measures;
 
 export const OPACITY = 0.72; // on the map; the legend shows the same
 
@@ -42,7 +59,7 @@ export function duration(hours: number): string {
 export function measured(measure: Pick<Measure, "id">, value: number | null | undefined): string {
   if (value === null || value === undefined) return "–";
   if (measure.id === "p_disruption") return value > 0 && value < 0.01 ? "<1%" : `${Math.round(value * 100)}%`;
-  return measure.id === "mean_outage_h" ? duration(value) : rounded(value);
+  return HOURS.has(measure.id) ? duration(value) : rounded(value);
 }
 
 export function range(b: Band | undefined): string {
@@ -54,7 +71,7 @@ export function range(b: Band | undefined): string {
 
 /** The classes of a legend: from the first limit down to the last one up. */
 export function classes(m: Measure): string[] {
-  const at = (v: number) => (m.id === "p_disruption" ? `${Math.round(v * 100)}%` : m.id === "mean_outage_h" ? duration(v) : v.toLocaleString("en-GB"));
+  const at = (v: number) => (m.id === "p_disruption" ? `${Math.round(v * 100)}%` : HOURS.has(m.id) ? duration(v) : v.toLocaleString("en-GB"));
   const between = (a: string, b: string) => {
     const [, unit] = /(%| \D+)$/.exec(b) ?? [];
     return `${unit && a.endsWith(unit) ? a.slice(0, -unit.length) : a} to ${b}`; // '1 to 6 h', but '10 min to 1 h'
@@ -64,6 +81,6 @@ export function classes(m: Measure): string[] {
 }
 
 export const fill = (m: Measure, dark: boolean): ExpressionSpecification => {
-  const ramp = RAMP[dark ? "dark" : "light"];
+  const ramp = rampOf(m, dark);
   return ["step", ["to-number", ["get", m.id]], ramp[0]!, ...m.breaks.flatMap((b, i) => [b, ramp[i + 1]!])] as unknown as ExpressionSpecification;
 };

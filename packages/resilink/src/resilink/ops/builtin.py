@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from resilink.cascade.explain import explain
 from resilink.domain.config import ExperimentConfig
-from resilink.domain.vocab import Tier
+from resilink.domain.vocab import SYNTHETIC_TERRITORIES, Tier
 from resilink.engine.compose import CompositionError, compose
 from resilink.etl.staging import list_staged
 from resilink.experiments import places
@@ -39,7 +39,6 @@ from resilink.objects.data import compiled_network, dependency_frame
 from resilink.ops.registry import OpContext, OpDenied, SideEffect, op
 from resilink.views import ViewSpec, required_tier, validate_view
 
-SYNTHETIC_TERRITORIES = {"synthetic"}
 DEPENDENCIES = "Where the links between systems come from: an id from network.dependency_sources; the approved ones when omitted"
 
 
@@ -784,6 +783,12 @@ class RunIn(BaseModel):
 class RunScenariosOut(BaseModel):
     run_id: str
     release: str
+    plan: dict[str, Any] | None = Field(None, description="When the run evaluates a plan: how many actions, its study and its "
+                                                          "cost. Never the assets")
+    against: str | None = Field(None, description="The run of the same disasters without the plan")
+    avoided: dict[str, dict[str, Any]] | None = Field(None, description="What the plan avoids, by scenario ('annual': an average "
+                                                      "year) then system (and 'all'): people-hours with their 5-95 % band")
+    levels: list[str] = Field(description="How finely the results may be seen: commune, cell (200 m squares)")
     experiment: str
     maturity: str | None
     finished_at: str | None
@@ -800,18 +805,27 @@ class RunScenariosOut(BaseModel):
                                                                   "scenario and for a year: label, unit, map classes")
 
 
-def _territory_results(ctx: OpContext, run_id: str) -> dict[str, Any]:
+def _territory_results(ctx: OpContext, run_id: str, level: str = "commune") -> dict[str, Any]:
     manifest = _run_results(ctx, run_id)[1]
     _require_tier(ctx, manifest["release_id"], Tier.INTERNAL, "results by place")
+    if level not in _levels(ctx, manifest):
+        raise OpDenied("what a plan changes in a 200 m square of a real territory points at the assets it protects: that needs "
+                       "'restricted' clearance. Its effect by commune does not")
     return manifest
+
+
+def _levels(ctx: OpContext, manifest: dict[str, Any]) -> list[str]:
+    """How finely this caller may see the results of a run."""
+    plan = manifest.get("plan") and manifest["release_id"].split("-", 1)[0] not in SYNTHETIC_TERRITORIES
+    return ["commune"] if plan and ctx.tier < Tier.RESTRICTED else list(places.LEVELS)
 
 
 @op("experiments.run_scenarios", side_effect=SideEffect.READ, min_tier="public", cost_hint="ms")
 def run_scenarios(inp: RunIn, ctx: OpContext) -> RunScenariosOut:
     """The scenarios of a run by name ('River flood, 100 years', 'Martigues fire, 4 August 2020'), past events costliest
     first, with their mean loss. Call when the user names a flood or a fire, to find its scenario_id in a run."""
-    _territory_results(ctx, inp.run_id)
-    return RunScenariosOut(**places.run_scenarios(inp.run_id, ctx.data))
+    manifest = _territory_results(ctx, inp.run_id)
+    return RunScenariosOut(**places.run_scenarios(inp.run_id, ctx.data), levels=_levels(ctx, manifest))
 
 
 class PlaceResultsIn(BaseModel):
@@ -839,10 +853,10 @@ class PlaceResultsOut(BaseModel):
 def results_by_place(inp: PlaceResultsIn, ctx: OpContext) -> PlaceResultsOut:
     """Which communes (or 200 m cells) lose service in a run, worst first, for one scenario or an average year. Call for
     'where' questions: the most affected communes, or what a run says about one commune."""
-    _territory_results(ctx, inp.run_id)
+    _territory_results(ctx, inp.run_id, inp.level)
     found = places.results_by_place(inp.run_id, inp.scenario_id, inp.system, inp.level, inp.commune, ctx.data)
     return PlaceResultsOut(run_id=inp.run_id, scenario_id=inp.scenario_id, system=inp.system, level=inp.level,
-                           affected=len(found.places), total_people_hours=found.total,
+                           affected=found.affected, total_people_hours=found.total,
                            places=_records(found.places, inp.limit))
 
 
@@ -863,10 +877,10 @@ class ResultsMapOut(BaseModel):
 def results_map(inp: ResultsMapIn, ctx: OpContext) -> ResultsMapOut:
     """The same results as experiments.results_by_place with the outline of every affected place, for drawing a map. For
     drawing, not for reading: to answer a question, use experiments.results_by_place."""
-    manifest = _territory_results(ctx, inp.run_id)
+    manifest = _territory_results(ctx, inp.run_id, inp.level)
     found = places.results_by_place(inp.run_id, inp.scenario_id, inp.system, inp.level, None, ctx.data)
     where = (manifest["release_id"], inp.level, ctx.data)
-    return ResultsMapOut(affected=len(found.places), bounds=places.bounds(found, *where),
+    return ResultsMapOut(affected=found.affected, bounds=places.bounds(found, *where),
                          features=places.outlined(found, *where))
 
 

@@ -1,0 +1,37 @@
+# What to protect before a river flood, at the real size of Bouches-du-Rhône (ADR-0014, step A1). The models are those of
+# the flood campaign (configs/experiments/bdr_flood_tri2020.yaml); river floods only and fewer simulated worlds, so that
+# one plan is evaluated in minutes. No costs: open data give none (ADR-0014), hence a number of actions, not a budget.
+id: bdr_flood_protection
+title: What should be protected before a river flood?
+question: what_to_protect
+about: Bouches-du-Rhône and its 30 km surroundings, river floods of 10, 100 and 1,000 years. Which 20 assets come first?
+simulation:
+  schema: 2
+  experiment: bdr_flood_protection
+  release: bdr-2027.02.0
+  orchestrator: {model: episode, params: {horizon_h: 72.0}}
+  design: {sampler: nested_mc, outer: 10, inner: 16, seed: 20270301, workers: 12}
+  components:
+    hazard:
+      model: flood_footprints
+      params:
+        scenarios: [tri2020_river_rp10, tri2020_river_rp100, tri2020_river_rp1000]
+        skip_edge_classes: [backhaul_logical]
+    fragility: {model: lognormal_library, params: {library: configs/fragility/v1.yaml}}
+    dependency:
+      model: known_links
+      version: "==1.0.0"
+      params:
+        links: knowledge/dependency_links.yaml
+        rules: knowledge/dependency_rules.yaml
+        lambda_scale: {prior: lognormal, median: 1.0, gsd: 1.5}
+        backup_scale: {prior: lognormal, median: 1.0, gsd: 1.4}
+    service: {default: {model: connectivity}}
+    propagation: {model: topological_temporal, params: {time_step_h: 0.25}}
+    restoration: {model: independent_repair}
+    consequence: [{model: people_hours, params: {disruption_threshold_h: 4}}]
+  outputs: {keep_traces: 0, tier: internal}
+actions: [protect, add_backup]
+limits: {max_actions: 20}
+answers:
+  - {method: most_affected_first}
